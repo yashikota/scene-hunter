@@ -13,7 +13,8 @@ import {
   type GmAction,
   type GmState,
 } from "./gmMachine";
-import { clearGm, loadGm, saveGm } from "./gmPersist";
+import { newGameId } from "./ids";
+import { loadGm, loadLink, saveGm, saveLink, type KeyValueStorage, type Link } from "./gmPersist";
 import { LinkWatch } from "./linkWatch";
 import type { Me } from "./membership";
 import { applySnapshot, initialView, type PlayerView } from "./playerView";
@@ -23,19 +24,19 @@ import { encodeFrame, keepStarting } from "./wire";
 // 状態が変わるたびと 5 秒ごとに state にスナップショットを書き、localStorage に保存する。
 // プレイヤーの p/{pid} は announce で見つけて GmInbox で受ける。
 
-export const TICK_MS = 250;
-export const SNAPSHOT_EVERY_MS = 5000;
+const TICK_MS = 250;
+const SNAPSHOT_EVERY_MS = 5000;
 /** resync の要求に応えてスナップショットを書く最短の間隔。 */
 const RESYNC_MIN_MS = 1000;
 /** この時間、何のメッセージも届かなかったプレイヤーを away にする（プレイヤーは PING_EVERY_MS ごとに ping を送る）。 */
-export const PRESENCE_TIMEOUT_MS = 20_000;
+const PRESENCE_TIMEOUT_MS = 20_000;
 /** away の判定を見直す間隔。 */
 const PRESENCE_CHECK_MS = 1000;
 /**
  * 前の判定からこれより長く空いたら、GM のタブが止まっていた（画面のロックなど）とみなす。
  * その間はプレイヤーのメッセージも処理できていないので、全員の最後の時刻を今にし直す。
  */
-export const PRESENCE_SUSPEND_GAP_MS = 5000;
+const PRESENCE_SUSPEND_GAP_MS = 5000;
 /**
  * away のメッセージは、その人の away を前に切り替えてからこの間隔の間は受け付けない
  * （away と ping を交互に送って、GM にスナップショットやロビーのイベントを書かせ続けることができないように）。
@@ -49,9 +50,9 @@ const PLAYER_PREFIX = "p/";
  * 切れたセッションが RECONNECT_STABLE_MS 以上続いていればすぐ、そうでなければ RECONNECT_MIN_MS から倍々
  * （上限 RECONNECT_MAX_MS）待ってからつなぐ（つないではすぐ切れる回線で epoch を上げ続けないように）。
  */
-export const RECONNECT_STABLE_MS = 30_000;
-export const RECONNECT_MIN_MS = 1000;
-export const RECONNECT_MAX_MS = 8000;
+const RECONNECT_STABLE_MS = 30_000;
+const RECONNECT_MIN_MS = 1000;
+const RECONNECT_MAX_MS = 8000;
 /**
  * gm/{epoch} の events は、lobby と gm_turn の直前（それより前の経過はスナップショットが持つ）と、
  * このフレーム数かこの時間を超えたときに新しいグループに切り替える。新しく購読した人（後から入った人、
@@ -61,51 +62,10 @@ export const RECONNECT_MAX_MS = 8000;
  * GM_EVENTS_MAX_AGE_MS まで読み切るので取りこぼさない。
  */
 export const GM_GROUP_MAX_FRAMES = 32;
-export const GM_GROUP_MAX_MS = 60_000;
-
-/** gm/{epoch} の epoch と、イベントとスナップショットそれぞれの最後の seq。GM の状態と一緒に保存する。 */
-interface Link {
-  epoch: number;
-  eventSeq: number;
-  snapshotSeq: number;
-}
-
-const linkKey = (room: string) => `sh:gmlink:${room}`;
-
-function loadLink(room: string): Link {
-  try {
-    const o = JSON.parse(localStorage.getItem(linkKey(room)) ?? "null") as Partial<Link> | null;
-    if (
-      o &&
-      Number.isInteger(o.epoch) &&
-      Number.isInteger(o.eventSeq) &&
-      Number.isInteger(o.snapshotSeq)
-    ) {
-      return o as Link;
-    }
-  } catch {
-    // 壊れていれば最初から
-  }
-  return { epoch: 0, eventSeq: -1, snapshotSeq: -1 };
-}
-
-function saveLink(room: string, link: Link): void {
-  try {
-    localStorage.setItem(linkKey(room), JSON.stringify(link));
-  } catch {
-    // 保存できなければ再読み込みからの復元ができないだけ
-  }
-}
+const GM_GROUP_MAX_MS = 60_000;
 
 /** この部屋の GM としての保存（状態と epoch）を消す。解散や GM の交代の後に使う。 */
-export function forgetGm(room: string): void {
-  clearGm(room);
-  try {
-    localStorage.removeItem(linkKey(room));
-  } catch {
-    // 消せなくても、epoch が大きめから始まるだけ
-  }
-}
+export { forgetGm } from "./gmPersist";
 
 export interface GmEngineDeps {
   onAdminGmRequest?(pid: string): void;
@@ -116,6 +76,10 @@ export interface GmEngineDeps {
   now: () => number;
   /** GM の画面の言語。ゲームを始めるときにヒントの言語一覧の先頭にする。無ければ部屋の言語。 */
   uiLocale?: () => Locale;
+  /** 状態と epoch の保存先。省略時は localStorage。 */
+  storage?: KeyValueStorage;
+  /** Admin の start で使う GameId。省略時は newGameId。 */
+  newGameId?: () => string;
 }
 
 export class GmEngine {
@@ -154,8 +118,8 @@ export class GmEngine {
   constructor(me: Me, deps: GmEngineDeps) {
     this.#me = me;
     this.#deps = deps;
-    this.#link = loadLink(me.code);
-    const saved = loadGm(me.code);
+    this.#link = loadLink(me.code, deps.storage);
+    const saved = loadGm(me.code, deps.storage);
     this.state =
       saved && saved.room === me.code && saved.gmPid === me.pid
         ? saved
@@ -209,7 +173,7 @@ export class GmEngine {
   #open(minEpoch: number, delayMs: number): void {
     this.epoch = Math.max(this.#link.epoch, minEpoch) + 1;
     this.#link.epoch = this.epoch;
-    saveLink(this.#me.code, this.#link);
+    saveLink(this.#me.code, this.#link, this.#deps.storage);
 
     const session = new MoqSession(this.#me.moqUrl, this.#deps.connector);
     this.#session = session;
@@ -275,7 +239,7 @@ export class GmEngine {
     if (step.state === this.state && step.emit.length === 0) return;
     this.state = step.state;
     for (const e of step.emit) this.#writeEvent(e);
-    saveGm(this.#me.code, this.state);
+    saveGm(this.#me.code, this.state, this.#deps.storage);
     this.#writeSnapshot();
     this.#notify();
   }
@@ -383,7 +347,7 @@ export class GmEngine {
         } else if (e.command === "start")
           this.dispatch({
             type: "start",
-            gameId: crypto.randomUUID().replaceAll("-", ""),
+            gameId: (this.#deps.newGameId ?? newGameId)(),
             ...(e.locale ? { locales: [e.locale] } : {}),
           });
         else this.dispatch({ type: e.command });
@@ -443,7 +407,7 @@ export class GmEngine {
     if (this.#groupFrames === 0) this.#groupStartedAt = now;
     this.#groupFrames++;
     const seq = ++this.#link.eventSeq;
-    saveLink(this.#me.code, this.#link);
+    saveLink(this.#me.code, this.#link, this.#deps.storage);
     // epoch は書く時点のもの（接続が切れて epoch を上げた後に書くフレームも、新しい gm/{epoch} に合わせる）。
     this.#enqueue(
       () => ({
@@ -461,7 +425,7 @@ export class GmEngine {
     // スナップショットには解散の印が無いので、解散の後に書くと受け手がロビーに戻ってしまう。
     if (this.#stopped || this.state.dissolved) return;
     const seq = ++this.#link.snapshotSeq;
-    saveLink(this.#me.code, this.#link);
+    saveLink(this.#me.code, this.#link, this.#deps.storage);
     const body: Omit<GmSnapshot, "epoch"> = {
       ...snapshotOf(this.state, this.#deps.now()),
       hostRole: this.#me.role === "admin" ? "admin" : "gm",

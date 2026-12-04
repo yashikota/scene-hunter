@@ -22,7 +22,7 @@ describe("room token (HMAC)", () => {
 
   it("issues the documented base64url(payload).base64url(sig) format", async () => {
     const token = await issueRoomToken(SECRET, payload);
-    const [body, sig, ...rest] = token.split(".");
+    const [body = "", sig, ...rest] = token.split(".");
     expect(rest).toEqual([]);
     expect(JSON.parse(base64urlDecode(body))).toEqual(payload);
     expect(sig).toMatch(/^[A-Za-z0-9_-]+$/);
@@ -30,7 +30,7 @@ describe("room token (HMAC)", () => {
 
   it("returns null when one character of the payload is tampered with", async () => {
     const token = await issueRoomToken(SECRET, payload);
-    const [body, sig] = token.split(".");
+    const [body = "", sig] = token.split(".");
     const tampered = body.startsWith("A") ? "B" + body.slice(1) : "A" + body.slice(1);
     expect(await verifyRoomToken(SECRET, `${tampered}.${sig}`, NOW)).toBeNull();
   });

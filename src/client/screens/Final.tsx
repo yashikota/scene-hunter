@@ -31,7 +31,7 @@ const PODIUM = [
   { index: 2, height: 72, bg: "var(--color-surface)", at: 0.3 },
 ] as const;
 /** 表彰台を順位の順に並べ、見た目の列（1 から）を添える。 */
-const PODIUM_BY_RANK = PODIUM.map((p, i) => ({ ...p, column: i + 1 })).sort(
+const PODIUM_BY_RANK = PODIUM.map((p, i) => ({ ...p, column: i + 1 })).toSorted(
   (a, b) => a.index - b.index,
 );
 /** 1 位の台が伸びきって、紙吹雪を出すまでの秒数。 */

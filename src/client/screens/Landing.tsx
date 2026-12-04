@@ -133,6 +133,10 @@ function LandingPage({ locale }: { locale: Locale }) {
           <Flow />
         </Section>
 
+        <Section title={m.lp_shots_title()}>
+          <Shots locale={locale} />
+        </Section>
+
         <Section title={m.lp_howto_title()}>
           <ol className="lp-steps">
             {Array.from({ length: RULE_STEPS }, (_, i) => (
@@ -140,10 +144,10 @@ function LandingPage({ locale }: { locale: Locale }) {
                 <RulesArt step={i} />
                 <h3 className="lp-step-title">
                   <span className="sh-rule-num">{i + 1}</span>
-                  <Phrase>{titles[i]}</Phrase>
+                  <Phrase>{titles[i] ?? ""}</Phrase>
                 </h3>
                 <p className="lp-step-text">
-                  <Phrase>{rules[i]}</Phrase>
+                  <Phrase>{rules[i] ?? ""}</Phrase>
                 </p>
               </mo.li>
             ))}
@@ -398,6 +402,63 @@ function Flow() {
         <Phrase>{m.lp_flow_3()}</Phrase>
       </mo.li>
     </ol>
+  );
+}
+
+/**
+ * LP に並べる実際の画面。画像は public/lp/screens/{言語}/{id}.webp で、
+ * 開発用の画面の一覧を本物の UI のまま撮ったもの（scripts/lp-screens/capture.mjs）。写真の風景だけはめ込み。
+ */
+const SHOTS = [
+  { id: "lobby-gm", gm: true, caption: m.lp_shot_1 },
+  { id: "gm-turn", gm: true, caption: m.lp_shot_2 },
+  { id: "hint-ready-gm", gm: true, caption: m.lp_shot_3 },
+  { id: "player-turn", gm: false, caption: m.lp_shot_4 },
+  { id: "player-submitted", gm: false, caption: m.lp_shot_5 },
+  { id: "results-pick", gm: true, caption: m.lp_shot_6 },
+  { id: "results-reveal", gm: false, caption: m.lp_shot_7 },
+  { id: "final", gm: false, caption: m.lp_shot_8 },
+] as const;
+
+/** 撮った画像の大きさ（390 × 844 の画面を幅 480 に縮めたもの）。 */
+const SHOT_W = 480;
+const SHOT_H = 1039;
+
+/** 実際の画面を、ゲームの順にスマホの枠で並べる。狭い画面では横にすべらせて見る。 */
+function Shots({ locale }: { locale: Locale }) {
+  return (
+    <div className="lp-shots-wrap">
+      <p className="lp-note">
+        <Phrase>{m.lp_shots_lead()}</Phrase>
+      </p>
+      <mo.ol className="lp-shots" tabIndex={0} aria-label={m.lp_shots_title()} {...RISE}>
+        {SHOTS.map(({ id, gm, caption }, i) => (
+          <li key={id} className="lp-shot">
+            <figure>
+              <div className="lp-shot-phone">
+                <img
+                  src={`/lp/screens/${locale}/${id}.webp`}
+                  alt={caption()}
+                  width={SHOT_W}
+                  height={SHOT_H}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+              <figcaption>
+                <span className={`lp-shot-who lp-shot-who--${gm ? "gm" : "player"}`}>
+                  {gm ? m.lp_shot_gm() : m.lp_shot_player()}
+                </span>
+                <span className="lp-shot-caption">
+                  <span className="sh-rule-num">{i + 1}</span>
+                  <Phrase>{caption()}</Phrase>
+                </span>
+              </figcaption>
+            </figure>
+          </li>
+        ))}
+      </mo.ol>
+    </div>
   );
 }
 

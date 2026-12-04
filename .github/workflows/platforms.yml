@@ -4,12 +4,37 @@ on:
   push:
     branches: [main]
   pull_request:
-permissions:
-  contents: read
+concurrency:
+  group: platforms-${{ github.ref }}
+  cancel-in-progress: true
+permissions: {}
 jobs:
+  # 変わったのが画像やドキュメントだけなら、6 つの環境での e2e を飛ばす（飛ばしたジョブは成功扱い）
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      e2e: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: decide
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: .github/scripts/e2e-needed.sh
   # OS ごとに 1 台のランナーで、ブラウザを並べて流す（手元の moq-relay と SH_E2E の void dev は 1 つを共有する）。
   # projects の名前は playwright.config.ts の PROJECTS。safari は Playwright の WebKit ではなく、本物の Safari.app。
   gameplay:
+    needs: changes
+    if: ${{ needs.changes.outputs.e2e == 'true' }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -27,15 +52,22 @@ jobs:
     timeout-minutes: 45
     env:
       SH_E2E_PROJECTS: ${{ matrix.projects }}
+      PLAYWRIGHT_INSTALL: ${{ matrix.install }}
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6.1.0
       - uses: actions/setup-node@v7.1.0
         with:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps ${{ matrix.install }}
+      # 空白区切りのブラウザ名を別々の引数として渡す
+      - run: |
+          read -ra browsers <<<"$PLAYWRIGHT_INSTALL"
+          pnpm exec playwright install --with-deps "${browsers[@]}"
+        shell: bash
       - if: runner.os == 'macOS'
         run: sudo safaridriver --enable
       # tests/e2e/game.spec.ts と tests/safari/game.spec.ts（safari のプロジェクトだけが持つ）

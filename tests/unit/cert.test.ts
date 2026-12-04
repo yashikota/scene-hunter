@@ -166,9 +166,11 @@ describe("canonicalJson unsupported types", () => {
       NaN,
       { a: new Date(0) },
     ]) {
-      await expect(sign(kp.privateKey, v)).rejects.toThrow();
+      await expect(sign(kp.privateKey, v)).rejects.toThrow(/^canonicalJson: /);
       expect(await verify(pub, v, good)).toBe(false);
     }
-    await expect(sign(kp.privateKey, { a: () => 1 })).rejects.toThrow();
+    await expect(sign(kp.privateKey, { a: () => 1 })).rejects.toThrow(
+      "canonicalJson: unsupported type function",
+    );
   });
 });

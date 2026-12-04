@@ -35,7 +35,7 @@ describe("startCamera", () => {
     const getUserMedia = stubUserMedia(() => Promise.resolve(stream));
     const video = fakeVideo();
     const r = await startCamera(video as unknown as HTMLVideoElement);
-    expect(getUserMedia.mock.calls[0][0]?.video).toEqual({ facingMode: { ideal: "environment" } });
+    expect(getUserMedia.mock.calls[0]![0]?.video).toEqual({ facingMode: { ideal: "environment" } });
     expect(video.srcObject).toBe(stream);
     if ("error" in r) throw new Error("unexpected error");
     r.stop();

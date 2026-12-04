@@ -41,7 +41,7 @@ export async function closeAll(people: Person[]): Promise<void> {
 /** 部屋の番号を URL（/r/{code}）から取り出す。 */
 export function roomCode(page: Page): string {
   const m = /\/r\/(\d{6})/.exec(page.url());
-  if (!m) throw new Error(`not in a room: ${page.url()}`);
+  if (!m?.[1]) throw new Error(`not in a room: ${page.url()}`);
   return m[1];
 }
 

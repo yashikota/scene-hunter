@@ -7,6 +7,7 @@ import { createPresigner } from "./presign";
 import type { PhotoDeps } from "./services/photos";
 import type { RoomDeps } from "./services/rooms";
 import { AuthError, NotFoundError } from "./services/rooms";
+import { PayloadTooLargeError, RateLimitedError } from "./services/hintInput";
 import type { Limiter } from "./limits";
 import {
   createE2ePresigner,
@@ -89,7 +90,9 @@ export function limiter(c: Context, name: LimiterName): Limiter {
     if (!l) e2eLimiters.set(name, (l = createMemoryLimiter(E2E_LIMITS[name])));
     return l;
   }
-  return (c.env as Record<string, Limiter>)[name];
+  const l = (c.env as Partial<Record<string, Limiter>>)[name];
+  if (!l) throw new Error(`rate limiter binding ${name} is missing`);
+  return l;
 }
 
 export function clientIp(c: Context): string {
@@ -106,6 +109,8 @@ export function errorResponse(c: Context, e: unknown): Response {
   if (e instanceof RangeError) return c.json({ error: "bad_request", message: e.message }, 400);
   if (e instanceof AuthError) return c.json({ error: "unauthorized" }, 401);
   if (e instanceof NotFoundError) return c.json({ error: "not_found" }, 404);
+  if (e instanceof PayloadTooLargeError) return c.json({ error: "payload_too_large" }, 413);
+  if (e instanceof RateLimitedError) return tooMany(c);
   throw e;
 }
 

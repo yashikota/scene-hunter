@@ -10,9 +10,9 @@ export interface RoomRecord {
   createdAt: number;
   /** 現在の GM のプレイヤー ID。交代で書き換わる。 */
   gmPid: string;
-  adminPid?: string;
+  adminPid?: string | undefined;
   /** GM 未指定の管理者がロビーを配信するときは admin。 */
-  hostRole?: "gm" | "admin";
+  hostRole?: "gm" | "admin" | undefined;
   /** 現在の GM になった時刻（UNIX 秒）。これより前に発行された交代証は使えない。 */
   gmSince: number;
 }
@@ -58,7 +58,8 @@ function secureRoomNumber(): number {
   const buf = new Uint32Array(1);
   for (;;) {
     crypto.getRandomValues(buf);
-    if (buf[0] < UNBIASED_LIMIT) return buf[0] % 1_000_000;
+    const n = buf[0] ?? UNBIASED_LIMIT;
+    if (n < UNBIASED_LIMIT) return n % 1_000_000;
   }
 }
 

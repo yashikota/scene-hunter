@@ -14,7 +14,7 @@ import {
   SEQ_BLOCK,
   TRANSFER_GRACE_MS,
 } from "../../src/client/game/playerEngine";
-import { newGameId } from "../../src/client/game/useRoom";
+import { newGameId } from "../../src/client/game/ids";
 import { issueCert, issueTransfer, type Cert } from "../../src/shared/cert";
 import { FakeRelay, flush } from "./fakeMoq";
 import { PLAYER_TRACK_MAX_AGE_MS } from "../../src/client/moq/gmInbox";
@@ -30,7 +30,7 @@ const meOf = (id: Identity, role: "gm" | "player" | "admin", seq = 0): Me => ({
   name: id.cert.body.name,
   role,
   roomToken: "t",
-  cert: id.cert as Cert,
+  cert: id.cert,
   privateKey: "",
   pubkey: id.cert.body.pubkey,
   moqUrl: "https://relay/x",
@@ -292,7 +292,9 @@ describe("GM の交代（偽の Relay）", () => {
     };
     const alice = player(aliceId);
     const bob = player(bobId);
-    await vi.waitFor(() => expect(Object.keys(gm.state.players).sort()).toEqual(["alice", "bob"]));
+    await vi.waitFor(() =>
+      expect(Object.keys(gm.state.players).toSorted()).toEqual(["alice", "bob"]),
+    );
     await vi.waitFor(() => expect(bob.view.players).toHaveLength(2));
     expect(bob.gmPid).toBe("gm");
 
@@ -310,7 +312,7 @@ describe("GM の交代（偽の Relay）", () => {
     await vi.waitFor(() => expect(bob.gmPid).toBe("alice"));
     expect(bob.view.lastSeq).toBe(-1); // 新しい GM の seq は 0 から
     // 交代先は保存して、再読み込みしても交代先だけに従う
-    expect(pinned.sort()).toEqual(["alice:alice", "bob:alice"]);
+    expect(pinned.toSorted()).toEqual(["alice:alice", "bob:alice"]);
     gm.close();
 
     // 1 回目の claim は通信の失敗。やり直しで GM の参加証を受け取る。
@@ -748,7 +750,7 @@ describe("部屋を出る、通信が切れる（偽の Relay）", () => {
       key: CryptoKey,
       cert: Cert,
     ) => g.writeFrame(encodeFrame(await seal(body, key, cert)));
-    const alice = { key: aliceId.kp.privateKey, cert: aliceId.cert as Cert };
+    const alice = { key: aliceId.kp.privateKey, cert: aliceId.cert };
     await write(
       aliceTrack,
       { pid: "alice", seq: 0, type: "join", name: "x" },
@@ -759,9 +761,12 @@ describe("部屋を出る、通信が切れる（偽の Relay）", () => {
       malloryTrack,
       { pid: "mallory", seq: 0, type: "join", name: "x" },
       malloryId.kp.privateKey,
-      malloryId.cert as Cert,
+      malloryId.cert,
     );
-    await vi.waitFor(() => expect(Object.keys(gm.state.players)).toEqual(["alice", "mallory"]));
+    // 2 つの Track の join は署名の確かめが非同期に進むので、どちらが先に入るかは決まらない
+    await vi.waitFor(() =>
+      expect(Object.keys(gm.state.players).toSorted()).toEqual(["alice", "mallory"]),
+    );
 
     // alice の参加証に mallory の鍵で署名した leave
     await write(
@@ -775,20 +780,27 @@ describe("部屋を出る、通信が切れる（偽の Relay）", () => {
       aliceTrack,
       { pid: "alice", seq: 2, type: "leave" },
       forged.kp.privateKey,
-      forged.cert as Cert,
+      forged.cert,
     );
     // mallory の Track に載せた、alice を名乗る leave（mallory 本人の署名）
     await write(
       malloryTrack,
       { pid: "alice", seq: 1, type: "leave" },
       malloryId.kp.privateKey,
-      malloryId.cert as Cert,
+      malloryId.cert,
     );
     // 偽のフレームが処理し終わったことを、後に続く本物の away（届くと away になる）で確かめる
     await write(aliceTrack, { pid: "alice", seq: 3, type: "away" }, alice.key, alice.cert);
     await vi.waitFor(() => expect(gm.state.players.alice?.away).toBe(true));
-    await new Promise((r) => setTimeout(r, 50)); // mallory の Track の分
-    expect(Object.keys(gm.state.players)).toEqual(["alice", "mallory"]);
+    // mallory の Track の偽のフレームも、後に続く mallory 本人の away で処理し終わったことを確かめる
+    await write(
+      malloryTrack,
+      { pid: "mallory", seq: 1, type: "away" },
+      malloryId.kp.privateKey,
+      malloryId.cert,
+    );
+    await vi.waitFor(() => expect(gm.state.players.mallory?.away).toBe(true));
+    expect(Object.keys(gm.state.players).toSorted()).toEqual(["alice", "mallory"]);
     expect(gm.state.left).toEqual([]);
 
     await write(aliceTrack, { pid: "alice", seq: 4, type: "leave" }, alice.key, alice.cert);
@@ -832,11 +844,11 @@ describe("部屋を出る、通信が切れる（偽の Relay）", () => {
     p.start();
     await vi.waitFor(() => expect(p.view.players).toHaveLength(1));
     window.dispatchEvent(new Event("pagehide"));
-    await vi.waitFor(() => expect(gm.state.players.alice.away).toBe(true));
-    await vi.waitFor(() => expect(p.view.players[0].away).toBe(true));
+    await vi.waitFor(() => expect(gm.state.players.alice!.away).toBe(true));
+    await vi.waitFor(() => expect(p.view.players[0]!.away).toBe(true));
     p.send({ type: "ping" });
-    await vi.waitFor(() => expect(gm.state.players.alice.away).toBe(false));
-    await vi.waitFor(() => expect(p.view.players[0].away).toBe(false));
+    await vi.waitFor(() => expect(gm.state.players.alice!.away).toBe(false));
+    await vi.waitFor(() => expect(p.view.players[0]!.away).toBe(false));
     p.close();
     gm.close();
   });
@@ -1022,12 +1034,12 @@ describe("プレイヤーの Track のグループと seq（偽の Relay）", ()
     const gs = groups();
     expect(gs.length).toBeGreaterThanOrEqual(3);
     for (const g of gs) expect(g.length).toBeLessThanOrEqual(GROUP_MAX_FRAMES);
-    for (const g of gs.slice(1)) expect(decode(g[0]).type).toBe("join");
+    for (const g of gs.slice(1)) expect(decode(g[0]!).type).toBe("join");
     // seq は区切りをまたいで 1 ずつ増え続ける
     const seqs = gs.flat().map((b) => decode(b).seq);
     expect(seqs).toEqual(seqs.map((_, i) => i));
     // 最後の away が届いた（区切りの後も、送り手ごとの seq で捨てられていない）
-    await vi.waitFor(() => expect(gm.state.players.alice.away).toBe(true));
+    await vi.waitFor(() => expect(gm.state.players.alice!.away).toBe(true));
 
     // 後から購読した人には最新のグループだけが届き、それは join から始まる
     const late: string[] = [];
@@ -1065,8 +1077,8 @@ describe("プレイヤーの Track のグループと seq（偽の Relay）", ()
     await p.flush();
     const gs = groups();
     expect(gs).toHaveLength(2);
-    expect(gs[0].map((b) => decode(b).type).slice(-2)).toEqual(["shutter", "submit"]);
-    expect(gs[1].map((b) => decode(b).type)).toEqual(["join", "ping"]);
+    expect(gs[0]!.map((b) => decode(b).type).slice(-2)).toEqual(["shutter", "submit"]);
+    expect(gs[1]!.map((b) => decode(b).type)).toEqual(["join", "ping"]);
     await vi.waitFor(() => expect(gm.state.submissions.alice).toBeDefined());
     // GM はプレイヤーの Track を、古いグループも読み切るよう maxAge を付けて購読する
     const subs = relay.connections.flatMap((c) => c.subscribes).filter((x) => x.path === "p/alice");
@@ -1087,7 +1099,7 @@ describe("プレイヤーの Track のグループと seq（偽の Relay）", ()
     p.send({ type: "ping" });
     await p.flush();
     expect(groups()).toHaveLength(2);
-    expect(groups()[1].map((b) => decode(b).type)).toEqual(["join", "ping"]);
+    expect(groups()[1]!.map((b) => decode(b).type)).toEqual(["join", "ping"]);
     p.close();
     gm.close();
   });
@@ -1110,7 +1122,7 @@ describe("プレイヤーの Track のグループと seq（偽の Relay）", ()
     const again = mk(saved.at(-1)!);
     again.start();
     again.send({ type: "away" });
-    await vi.waitFor(() => expect(gm.state.players.alice.away).toBe(true));
+    await vi.waitFor(() => expect(gm.state.players.alice!.away).toBe(true));
     again.close();
     gm.close();
   });

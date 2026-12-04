@@ -36,7 +36,7 @@ export const HINT_SCHEMA = {
   required: ["hints"],
 } as const;
 
-export const LOCALE_ENGLISH_NAMES: Record<Locale, string> = {
+const LOCALE_ENGLISH_NAMES: Record<Locale, string> = {
   ja: "Japanese",
   en: "English",
   "zh-Hans": "Simplified Chinese",

@@ -30,7 +30,7 @@ export interface RoundScore {
   bonus: number;
   streak: number;
   /** 出し直しによる減点（points から引いた後の値が points）。出し直していなければ 0。 */
-  penalty?: number;
+  penalty?: number | undefined;
 }
 
 export function scoreRound(input: {

@@ -11,7 +11,10 @@ export function Screen({
   title,
   children,
   ...rest
-}: HTMLAttributes<HTMLElement> & { variant?: "top" | "room"; title?: string }) {
+}: HTMLAttributes<HTMLElement> & {
+  variant?: "top" | "room" | undefined;
+  title?: string | undefined;
+}) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const active = document.activeElement;

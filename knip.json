@@ -1,0 +1,26 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "routes/**/*.ts",
+    "crons/**/*.ts",
+    "env.ts",
+    "void.config.ts",
+    "scripts/**/*.mjs",
+    "src/client/prerender.tsx",
+    "tests/unit/**/*.test.{ts,tsx}",
+    "tests/e2e/**/*.spec.ts",
+    "tests/prod/**/*.spec.ts",
+    "playwright*.config.ts"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "routes/**/*.ts",
+    "crons/**/*.ts",
+    "tests/**/*.{ts,tsx}",
+    "scripts/**/*.mjs",
+    "*.ts"
+  ],
+  "ignore": ["src/client/routeTree.gen.ts"],
+  "ignoreDependencies": ["axe-core"],
+  "ignoreBinaries": ["ffmpeg"]
+}

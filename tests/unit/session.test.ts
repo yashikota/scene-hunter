@@ -28,9 +28,9 @@ describe("MoqSession", () => {
       expect(relay.connections).toHaveLength(1);
       await vi.advanceTimersByTimeAsync(1);
       expect(relay.connections).toHaveLength(2);
-      expect(relay.connections[0].closed).toBe(true);
-      expect(relay.connections[1].subscribes.map((x) => x.path)).toEqual(["gm/1"]);
-      expect(relay.connections[1].publishes).toEqual([{ path: "p/me", track: "state" }]);
+      expect(relay.connections[0]!.closed).toBe(true);
+      expect(relay.connections[1]!.subscribes.map((x) => x.path)).toEqual(["gm/1"]);
+      expect(relay.connections[1]!.publishes).toEqual([{ path: "p/me", track: "state" }]);
       await vi.advanceTimersByTimeAsync(60_000);
       expect(relay.connections).toHaveLength(3);
       expect(statuses).toEqual(["up", "down", "up", "down", "up"]);
@@ -70,14 +70,16 @@ describe("MoqSession", () => {
 
     // 生きている購読を 3 本
     const got: string[][] = [[], [], []];
-    for (let i = 0; i < 3; i++) s.subscribe("gm/1", "events", (b) => got[i].push(text(b)));
+    for (let i = 0; i < 3; i++) s.subscribe("gm/1", "events", (b) => got[i]!.push(text(b)));
     // 存在しないパスへの購読（すぐ終わる）を 33 本で予算 40 に達する
     const ended: unknown[] = [];
+    let countAt32 = 0;
     for (let i = 0; i < 34; i++) {
       s.subscribe(`gm/${100 + i}`, "state", () => {}, { blind: true, onEnd: (e) => ended.push(e) });
       await flush();
-      if (i === 32) expect(s.requestCount).toBe(39);
+      if (i === 32) countAt32 = s.requestCount;
     }
+    expect(countAt32).toBe(39);
     // 1 + 3 + 3 + 34 = 41 件目の購読（全体で 41 回目の購読）で張り直す
     expect(s.requestCount).toBe(40);
     expect(relay.connections).toHaveLength(1);
@@ -87,11 +89,11 @@ describe("MoqSession", () => {
 
     expect(relay.connections).toHaveLength(2);
     const [c1, c2] = relay.connections;
-    expect(c1.closed).toBe(true);
-    expect(c1.subscribes).toHaveLength(37);
+    expect(c1!.closed).toBe(true);
+    expect(c1!.subscribes).toHaveLength(37);
     // 新しい接続で、生きている 3 本と待っていた 1 本を購読し、publish をやり直す
-    expect(c2.subscribes.map((x) => x.path)).toEqual(["gm/1", "gm/1", "gm/1", "gm/200"]);
-    expect(c2.publishes).toEqual([{ path: "p/me", track: "events" }]);
+    expect(c2!.subscribes.map((x) => x.path)).toEqual(["gm/1", "gm/1", "gm/1", "gm/200"]);
+    expect(c2!.publishes).toEqual([{ path: "p/me", track: "events" }]);
     expect(s.requestCount).toBe(1 + 2 + 4);
     expect(ended).toHaveLength(34);
 
@@ -139,7 +141,7 @@ describe("MoqSession", () => {
     s.subscribe("a", "t", () => {}); // 張り直し
     await flush();
     await flush();
-    expect(relay.connections[1].subscribes.map((x) => x.path)).toEqual(["a", "a"]);
+    expect(relay.connections[1]!.subscribes.map((x) => x.path)).toEqual(["a", "a"]);
     s.close();
   });
 });
@@ -164,7 +166,7 @@ describe("MoqSession：接続が切れたとき", () => {
 
       let open!: () => void;
       relay.gate = new Promise((r) => (open = r));
-      relay.connections[0].drop();
+      relay.connections[0]!.drop();
       await flush();
       expect(statuses).toEqual(["up", "down"]);
       // つながるまでの書き込みは貯め、区切り（rotate）ごとに別のグループで書く
@@ -176,8 +178,8 @@ describe("MoqSession：接続が切れたとき", () => {
       await vi.waitFor(() => expect(statuses).toEqual(["up", "down", "up"]));
       expect(relay.connections).toHaveLength(2);
       const c2 = relay.connections[1];
-      expect(c2.subscribes.map((x) => x.path)).toEqual(["gm/1"]);
-      expect(c2.publishes).toEqual([{ path: "p/me", track: "events" }]);
+      expect(c2!.subscribes.map((x) => x.path)).toEqual(["gm/1"]);
+      expect(c2!.publishes).toEqual([{ path: "p/me", track: "events" }]);
       expect(relay.tracks.get("p/me#events")!.groups).toEqual([[bytes("b")], [bytes("c")]]);
       // 新しい接続で受け取り、書いた分は開いているグループに続ける
       await flush();
@@ -223,7 +225,7 @@ describe("MoqSession：接続が切れたとき", () => {
         if (st === "down") s.close();
       });
       await s.start();
-      relay.connections[0].drop();
+      relay.connections[0]!.drop();
       await flush();
       await flush();
       expect(relay.connections).toHaveLength(1);
@@ -244,8 +246,8 @@ describe("MoqSession の後始末と異常系", () => {
     w.write(bytes("x"));
     w.snapshot(bytes("y"));
     off();
-    expect(relay.connections[0].subscribes).toEqual([]);
-    expect(relay.connections[0].publishes).toEqual([]);
+    expect(relay.connections[0]!.subscribes).toEqual([]);
+    expect(relay.connections[0]!.publishes).toEqual([]);
   });
 
   it("gives up connecting after 10 seconds", async () => {
@@ -253,6 +255,8 @@ describe("MoqSession の後始末と異常系", () => {
     try {
       const s = new MoqSession("https://relay/x", { connect: () => new Promise(() => {}) });
       const started = s.start();
+      // タイマーを進める前に拒否を待ち受けておき、進めた後で await する
+      // oxlint-disable-next-line vitest/valid-expect
       const assertion = expect(started).rejects.toThrow("タイムアウト");
       await vi.advanceTimersByTimeAsync(10_000);
       await assertion;
@@ -293,8 +297,8 @@ describe("GmInbox", () => {
     await flush();
     await flush();
     expect(relay.connections).toHaveLength(2);
-    expect(relay.connections[0].subscribes).toHaveLength(20);
-    expect(relay.connections[1].subscribes.map((x) => x.path)).toEqual(["p/p20"]);
+    expect(relay.connections[0]!.subscribes).toHaveLength(20);
+    expect(relay.connections[1]!.subscribes.map((x) => x.path)).toEqual(["p/p20"]);
     inbox.close();
   });
 

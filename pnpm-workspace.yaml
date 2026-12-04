@@ -2,5 +2,8 @@ allowBuilds:
   esbuild: true
   sharp: true
   workerd: true
-patchedDependencies:
-  void@1.1.11: patches/void@1.1.11.patch
+# 依存の脆弱性（pnpm audit --audit-level=high、CI の audit ジョブ）を直すための差し替え。
+# 元の依存が直った版を使うようになったら消す。
+overrides:
+  # miniflare（void → @cloudflare/vite-plugin 経由）が ws 8.21.0 に固定している（GHSA: ws < 8.23.0）
+  "ws@>=8.0.0 <8.23.0": "^8.23.1"

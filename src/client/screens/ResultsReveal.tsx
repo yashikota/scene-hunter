@@ -64,7 +64,7 @@ export function ResultsReveal({
     return p ? (p.left ? `${p.label} · ${m.status_left()}` : p.label) : "";
   };
   const named = (pid: string) => (pid === mePid ? m.you_tag({ name: label(pid) }) : label(pid));
-  const picked = scores.filter((s) => s.rank !== null).sort((a, b) => a.rank! - b.rank!);
+  const picked = scores.filter((s) => s.rank !== null).toSorted((a, b) => a.rank! - b.rank!);
   const mine = scores.find((s) => s.pid === mePid);
   const last = round >= rounds;
   const still = useStill();
@@ -82,7 +82,7 @@ export function ResultsReveal({
   const gained = (pid: string) => scores.find((x) => x.pid === pid)?.points ?? 0;
   const ordered = settled
     ? totals
-    : [...totals].sort((a, b) => a.rank + a.delta - (b.rank + b.delta));
+    : [...totals].toSorted((a, b) => a.rank + a.delta - (b.rank + b.delta));
   const after = still ? 0 : settleAt;
   return (
     <Screen>
@@ -206,7 +206,7 @@ function PickedCard({
   score: RoundScore;
   delay: number;
   name: string;
-  url?: string;
+  url?: string | undefined;
 }) {
   const ref = useRef<HTMLLIElement>(null);
   const first = s.rank === 1;

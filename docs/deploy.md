@@ -125,13 +125,17 @@ curl -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'content-type: 
 
 ## 既知の問題
 
-### Void 1.1.11：秘密情報があると Rate Limiting binding をアップロードできない
+### Void 1.1.11：秘密情報があると Rate Limiting binding をアップロードできない（1.2.0 で解決済み）
 
 - 上流の Issue：<https://github.com/voidzero-dev/void/issues/462>
-- 再現：`void.config.ts` の `cloudflare.ratelimits` に binding を 1 つ置き、`void secret put` で秘密情報を 1 つ登録してから `void deploy --platform cloudflare` を実行する。`Cloudflare binding RL_CREATE cannot be uploaded with pinned secrets.` で止まる。
-- 原因：Worker に秘密情報があると、Void は秘密情報を引き継ぐ専用のアップロード（`uploadPinnedCloudflareVersion`）を使う。そこで binding を API の形に直す `bindingsFromOutput` に Rate Limiting の case が無く、`default` で例外を投げる。
-- 対処：`patches/void@1.1.11.patch`（`pnpm-workspace.yaml` の `patchedDependencies`）で case を足した。ビルド出力では binding が `{ type: "rate-limit", namespace, simple: { limit, period } }` の形で来る（`@cloudflare/codemods` が `ratelimits` を `bindings.rateLimit({ namespace, simple })` に変え、`@cloudflare/config` の型は `type: "rate-limit"`）。これを API の `{ name, type: "ratelimit", namespace_id, simple }` に直す。Issue の修正案は `case "ratelimit"` と `namespaceId` を使っているが、1.1.11 の実際の出力とは名前が違う。
-- 上流で直ったら、Void を上げてパッチと `patchedDependencies` の行を消す。
+- 症状：`cloudflare.ratelimits` に binding を置き、`void secret put` で秘密情報を登録してから `void deploy --platform cloudflare` すると `Cloudflare binding RL_CREATE cannot be uploaded with pinned secrets.` で止まった。秘密情報を引き継ぐアップロードの `bindingsFromOutput` に Rate Limiting の case が無かったため。
+- 1.1.11 では `patches/void@1.1.11.patch` で case を足していたが、Void 1.2.0 以降は上流に `case "rate-limit"`（`{ name, type: "ratelimit", namespace_id, simple }` に変換）が入ったので、パッチと `patchedDependencies` は消した。
+
+### Void 1.13.1：秘密情報を環境変数で渡すと void dev が起動しない
+
+- 症状：`HMAC_SECRET` など `env.ts` で必須の秘密情報を環境変数（e2e の webServer など）で渡して `void dev` を動かすと、`Worker var HMAC_SECRET conflicts with a Cloudflare binding of the same name.` で止まる。1.13.0 までは起きない。
+- 原因：dev では環境変数を Worker の vars に入れるが、1.13.1 から必須の秘密情報も同じ名前の binding として足され、`toNativeCloudflareConfig` が名前の重なりを例外にするようになった。
+- 対処：Void は 1.13.0 に止めている（lockfile）。上流で直ったら上げる。Renovate の更新 PR で e2e が通るかで確かめられる。
 
 ### Rate Limiting は厳密ではない
 

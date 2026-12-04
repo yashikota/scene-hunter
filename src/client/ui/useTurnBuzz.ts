@@ -2,9 +2,9 @@ import { useEffect, useRef } from "react";
 import { defaultPatterns, WebHaptics } from "web-haptics";
 
 /** ヒントが届いたときの短いバイブレーション。 */
-export const HINT_BUZZ = defaultPatterns.success;
+const HINT_BUZZ = defaultPatterns.success;
 /** 残りが少なくなったときの長めのバイブレーション（3 回）。 */
-export const WARN_BUZZ = defaultPatterns.error;
+const WARN_BUZZ = defaultPatterns.error;
 
 /**
  * Android などは navigator.vibrate、vibrate の無い iOS の Safari は見えない `<input type="checkbox" switch>` を
@@ -19,6 +19,7 @@ function flash(strong: boolean): void {
   const cls = strong ? "sh-flash--warn" : "sh-flash";
   root.classList.remove("sh-flash", "sh-flash--warn");
   // 続けて付け直してもアニメーションがやり直されるよう、レイアウトを一度読む
+  // oxlint-disable-next-line typescript/no-meaningless-void-operator
   void root.offsetWidth;
   root.classList.add(cls);
   setTimeout(() => root.classList.remove(cls), strong ? 1500 : 700);

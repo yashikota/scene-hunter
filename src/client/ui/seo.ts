@@ -2,7 +2,11 @@ import { LOCALES, type Locale } from "../../shared/locales";
 import { MIN_PLAYERS } from "../game/gmMachine";
 import { m } from "../paraglide/messages";
 
-/** 本番のオリジン。canonical と hreflang、sitemap には絶対 URL が要る。 */
+/**
+ * 本番のオリジン。canonical と hreflang、sitemap には絶対 URL が要る。
+ * scripts/prerender-lp.mjs が ssrLoadModule で読む。
+ * @public
+ */
 export const SITE = "https://game.scene-hunter.workers.dev";
 
 /** 言語を決めた紹介のページの URL のパス。 */

@@ -8,7 +8,7 @@ const pid = v.string();
 const round = v.pipe(v.number(), v.integer(), v.minValue(1));
 const nonNegInt = v.pipe(v.number(), v.integer(), v.minValue(0));
 
-export const PhaseSchema = v.picklist([
+const PhaseSchema = v.picklist([
   "lobby",
   "gmTurn",
   "hinting",
@@ -25,7 +25,7 @@ export type Phase = v.InferOutput<typeof PhaseSchema>;
  * away：GM がしばらくこの人のメッセージを受け取っていない（通信が切れたらしい）。
  * 一覧には薄く出すが、人数、全員提出の判定、未提出の一覧には入れない。無ければ false。
  */
-export const LobbyPlayerSchema = v.object({
+const LobbyPlayerSchema = v.object({
   pid,
   name: v.string(),
   label: v.string(),
@@ -35,7 +35,7 @@ export const LobbyPlayerSchema = v.object({
 });
 export type LobbyPlayer = v.InferOutput<typeof LobbyPlayerSchema>;
 
-export const RoundScoreSchema = v.object({
+const RoundScoreSchema = v.object({
   pid,
   rank: v.nullable(v.union([v.literal(1), v.literal(2), v.literal(3)])),
   tMs: v.nullable(v.number()),
@@ -47,7 +47,7 @@ export const RoundScoreSchema = v.object({
   penalty: v.optional(v.number()),
 });
 
-export const TotalSchema = v.object({
+const TotalSchema = v.object({
   pid,
   total: v.number(),
   rank: v.pipe(v.number(), v.integer(), v.minValue(1)),
@@ -55,7 +55,7 @@ export const TotalSchema = v.object({
 });
 export type Total = v.InferOutput<typeof TotalSchema>;
 
-export const ResultPhotoSchema = v.object({ pid, url: v.string(), valid: v.boolean() });
+const ResultPhotoSchema = v.object({ pid, url: v.string(), valid: v.boolean() });
 
 const TransferCertSchema = v.object({
   body: v.object({

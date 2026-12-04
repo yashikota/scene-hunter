@@ -1,0 +1,28 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":timezone(Asia/Tokyo)"],
+  "minimumReleaseAge": "1 day",
+  "internalChecksFilter": "strict",
+  "packageRules": [
+    {
+      "description": "Void 本体と @void/* はまとめて上げる",
+      "matchPackageNames": ["void", "@void/**"],
+      "groupName": "void"
+    },
+    {
+      "description": "vite（vite-plus-core の別名）と vite-plus は同じ版でそろえる",
+      "matchPackageNames": ["vite", "vite-plus", "@voidzero-dev/**"],
+      "groupName": "vite-plus"
+    },
+    {
+      "description": "TanStack Router 系はまとめて上げる",
+      "matchPackageNames": ["@tanstack/**"],
+      "groupName": "tanstack router"
+    },
+    {
+      "description": "GitHub Actions はまとめて上げる（actions.lock は Renovate が作り直す）",
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions"
+    }
+  ]
+}

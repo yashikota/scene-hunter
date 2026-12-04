@@ -60,7 +60,7 @@ export async function listRoundPhotos(
   const keys: string[] = [];
   let cursor: string | undefined;
   do {
-    const page = await d.storage.list({ prefix, cursor });
+    const page = await d.storage.list(cursor === undefined ? { prefix } : { prefix, cursor });
     keys.push(...page.objects.map((o) => o.key));
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);

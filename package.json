@@ -13,8 +13,11 @@
     "e2e:prod": "playwright test -c playwright.prod.config.ts",
     "pretypecheck": "pnpm i18n:compile",
     "typecheck": "void prepare && tsc --noEmit",
-    "lint": "vp lint",
+    "prelint": "pnpm i18n:compile && void prepare",
+    "lint": "vp lint --deny-warnings --report-unused-disable-directives-severity=error",
     "deploy:settings": "node scripts/apply-script-settings.mjs",
+    "knip": "knip",
+    "size": "node scripts/check-bundle-size.mjs",
     "fmt": "vp fmt",
     "fmt:check": "vp fmt --check"
   },
@@ -36,16 +39,18 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "@vitest/coverage-v8": "5.1.2",
     "aws4fetch": "^1.0.20",
     "axe-core": "4.13.0",
-    "happy-dom": "^20.14.6",
+    "happy-dom": "^21.0.4",
+    "knip": "^6.51.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
     "valibot": "^1.5.0",
-    "vite": "npm:@voidzero-dev/vite-plus-core@^1.3.0",
-    "vite-plus": "^1.3.0",
-    "void": "^1.1.11"
+    "vite": "npm:@voidzero-dev/vite-plus-core@^8.4.0",
+    "vite-plus": "^1.9.0",
+    "void": "^1.13.0"
   },
   "packageManager": "pnpm@12.10.1"
 }

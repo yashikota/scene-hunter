@@ -11,7 +11,7 @@ export function Thumb({
   height,
   dim = false,
 }: {
-  url?: string;
+  url?: string | undefined;
   alt?: string;
   height: number;
   dim?: boolean;
@@ -39,7 +39,7 @@ export function Thumb({
 }
 
 /** お題の写真。幅いっぱいに大きく出し、左上に「お題」の印を重ねる（見比べやすいように）。 */
-export function TopicCard({ url }: { url?: string }) {
+export function TopicCard({ url }: { url?: string | undefined }) {
   return (
     <Card raised style={{ position: "relative", padding: 8 }}>
       <Thumb url={url} alt={m.topic_photo()} height={180} />
