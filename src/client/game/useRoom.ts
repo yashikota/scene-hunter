@@ -68,7 +68,7 @@ export interface Room {
   view: PlayerView;
   /** この端末の画面の言語。部屋の人ごとに違ってよい。ヒントもこの言語で出す（あれば）。 */
   locale: Locale;
-  gm?: { state: GmState; dispatch(a: GmAction): void };
+  gm?: { state: GmState; dispatch(a: GmAction): void } | undefined;
   /**
    * GM の交代の途中なら、その段階（この間は部屋の画面の代わりに待ちの画面を出す）。
    * claiming：交代先として GM の参加証を取り直している。rejoining：GM を渡し、プレイヤーとして入り直している。

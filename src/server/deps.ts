@@ -89,7 +89,9 @@ export function limiter(c: Context, name: LimiterName): Limiter {
     if (!l) e2eLimiters.set(name, (l = createMemoryLimiter(E2E_LIMITS[name])));
     return l;
   }
-  return (c.env as Record<string, Limiter>)[name];
+  const l = (c.env as Partial<Record<string, Limiter>>)[name];
+  if (!l) throw new Error(`rate limiter binding ${name} is missing`);
+  return l;
 }
 
 export function clientIp(c: Context): string {

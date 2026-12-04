@@ -32,7 +32,7 @@ export interface PlayerView {
   locale: Locale;
   players: ViewPlayer[];
   gmPid: string;
-  hostRole?: "gm" | "admin";
+  hostRole?: "gm" | "admin" | undefined;
   gameId: string | null;
   /** ゲームの言語一覧の先頭の言語のヒント。 */
   hints: string[];

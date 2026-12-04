@@ -36,9 +36,9 @@ describe("relay api", () => {
     const { f, calls } = fakeFetch(201, created);
     const api = createRelayApi({ accountId: "acc", apiToken: "tok", fetch: f });
     expect(await api.create("sh-test")).toEqual({ uid: "uid-1", token: "PUB" });
-    expect(calls[0].url).toBe("https://api.cloudflare.com/client/v4/accounts/acc/moq/relays");
-    expect(calls[0].init.method).toBe("POST");
-    expect((calls[0].init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
+    expect(calls[0]!.url).toBe("https://api.cloudflare.com/client/v4/accounts/acc/moq/relays");
+    expect(calls[0]!.init.method).toBe("POST");
+    expect((calls[0]!.init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
   });
 
   it("throws on 4xx", async () => {
@@ -50,7 +50,7 @@ describe("relay api", () => {
 
   it("create throws when no publish token is present", async () => {
     const noPub = structuredClone(created);
-    noPub.result.issuers[0].cloudflare_tokens.shift();
+    noPub.result.issuers[0]!.cloudflare_tokens.shift();
     const { f } = fakeFetch(201, noPub);
     const api = createRelayApi({ accountId: "acc", apiToken: "tok", fetch: f });
     await expect(api.create("x")).rejects.toThrow(/publish token/);
@@ -66,15 +66,17 @@ describe("relay api", () => {
     const { f, calls } = fakeFetch(200, { success: true });
     const api = createRelayApi({ accountId: "acc", apiToken: "tok", fetch: f });
     await api.delete("a/b?c");
-    expect(calls[0].url.endsWith("/moq/relays/a%2Fb%3Fc")).toBe(true);
+    expect(calls[0]!.url.endsWith("/moq/relays/a%2Fb%3Fc")).toBe(true);
   });
 
   it("delete calls DELETE on the uid", async () => {
     const { f, calls } = fakeFetch(200, { success: true });
     const api = createRelayApi({ accountId: "acc", apiToken: "tok", fetch: f });
     await api.delete("uid-1");
-    expect(calls[0].url).toBe("https://api.cloudflare.com/client/v4/accounts/acc/moq/relays/uid-1");
-    expect(calls[0].init.method).toBe("DELETE");
+    expect(calls[0]!.url).toBe(
+      "https://api.cloudflare.com/client/v4/accounts/acc/moq/relays/uid-1",
+    );
+    expect(calls[0]!.init.method).toBe("DELETE");
   });
 
   it("delete は 404 を成功扱いにし、500 は失敗にする", async () => {
@@ -93,7 +95,7 @@ describe("relay api", () => {
     const { f, calls } = fakeFetch(200, { success: true, result: rows });
     const api = createRelayApi({ accountId: "acc", apiToken: "tok", fetch: f });
     expect(await api.list()).toEqual(rows);
-    expect(calls[0].url).toContain("/moq/relays?per_page=1000");
+    expect(calls[0]!.url).toContain("/moq/relays?per_page=1000");
   });
 
   it("moqUrl", () => expect(moqUrl("T")).toBe("https://draft-16.cloudflare.mediaoverquic.com/T"));

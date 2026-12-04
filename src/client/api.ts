@@ -45,7 +45,7 @@ export function createRoom(input: {
   name: string;
   pubkey: string;
   locale: Locale;
-  rounds?: number;
+  rounds?: number | undefined;
 }): Promise<Joined> {
   return fetch("/api/rooms", { method: "POST", body: input, retry: 0 }) as Promise<Joined>;
 }
@@ -57,7 +57,7 @@ export function createRoom(input: {
 export async function joinRoom(
   code: string,
   input: { name: string; pubkey: string },
-  opts: { onWaiting?: () => void; sleep?: (ms: number) => Promise<void> } = {},
+  opts: { onWaiting?: (() => void) | undefined; sleep?: (ms: number) => Promise<void> } = {},
 ): Promise<Joined> {
   const sleep = opts.sleep ?? sleepMs;
   for (let waited = 0; ; waited += JOIN_RETRY_MS) {

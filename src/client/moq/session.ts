@@ -15,7 +15,7 @@ export interface MoqConnection {
   subscribe(
     path: string,
     track: string,
-    opts: { announced: boolean; maxAgeMs?: number },
+    opts: { announced: boolean; maxAgeMs?: number | undefined },
     sink: TrackSink,
   ): () => void;
   /** announce の購読は接続を張ったときに 1 件だけ出す。ここでは受け取り口を足すだけ。 */
@@ -45,7 +45,7 @@ export interface TrackSink {
 
 export interface MoqConnector {
   /** 接続確立後に交換するまでの時間。省略時は定期交換しない。 */
-  readonly maxSessionAgeMs?: number;
+  readonly maxSessionAgeMs?: number | undefined;
   connect(url: string): Promise<MoqConnection>;
 }
 
@@ -64,14 +64,14 @@ export interface FrameWriter {
 
 export interface SubscribeOptions {
   /** announce を待たずに購読する。 */
-  blind?: boolean;
+  blind?: boolean | undefined;
   /** Track が終わったときに呼ぶ。この購読は終わったものとして扱い、張り直しでもやり直さない。 */
-  onEnd?: (error?: unknown) => void;
+  onEnd?: ((error?: unknown) => void) | undefined;
   /**
    * 最新でないグループを読み捨てるまでの時間（ミリ秒）。@moq/net の既定は 0 で、新しいグループが来ると
    * 読みかけの古いグループを捨てる。古いグループの最後のフレームまで要る Track（プレイヤーの events）で指定する。
    */
-  maxAgeMs?: number;
+  maxAgeMs?: number | undefined;
 }
 
 interface Sub {
@@ -79,18 +79,18 @@ interface Sub {
   track: string;
   onFrame: (bytes: Uint8Array) => void;
   opts: SubscribeOptions;
-  detach?: () => void;
+  detach?: (() => void) | undefined;
 }
 
 interface Pub {
   path: string;
   track: string;
-  writer?: MoqTrackWriter;
-  group?: MoqGroupWriter;
+  writer?: MoqTrackWriter | undefined;
+  group?: MoqGroupWriter | undefined;
   /** 接続が無い間に write されたフレーム。rotate の区切りごとに 1 グループ（最後のグループに追記する）。 */
   pending: Uint8Array[][];
   /** 張り直した接続で書き直す、最後のスナップショット。 */
-  lastSnapshot?: Uint8Array;
+  lastSnapshot?: Uint8Array | undefined;
 }
 
 /** 接続が切れたか、つながったか。MoqSession.onStatus で受け取る。 */
@@ -101,8 +101,8 @@ const RETRY_MAX_MS = 5000;
 const CONNECT_TIMEOUT_MS = 10_000;
 
 export class MoqSession {
-  #conn?: MoqConnection;
-  #opening?: Promise<void>;
+  #conn?: MoqConnection | undefined;
+  #opening?: Promise<void> | undefined;
   #requests = 0;
   #rotationTimer?: ReturnType<typeof setTimeout>;
   #closed = false;
@@ -492,7 +492,7 @@ export function createMoqNetConnector(): MoqConnector {
         const conn = await Moq.Connection.connect({
           url: new URL(url),
           websocket: { enabled: false },
-          transport,
+          ...(transport ? { transport } : {}),
           signal: controller.signal,
           publish: local.consume(),
           consume: remote,
@@ -540,7 +540,7 @@ class MoqNetConnection implements MoqConnection {
   subscribe(
     path: string,
     track: string,
-    opts: { announced: boolean; maxAgeMs?: number },
+    opts: { announced: boolean; maxAgeMs?: number | undefined },
     sink: TrackSink,
   ): () => void {
     let cancelled = false;

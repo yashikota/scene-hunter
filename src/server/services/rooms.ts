@@ -126,8 +126,8 @@ export async function createRoom(
     name: string;
     pubkey: string;
     locale: Locale;
-    rounds?: number;
-    role?: "gm" | "admin";
+    rounds?: number | undefined;
+    role?: "gm" | "admin" | undefined;
   },
 ): Promise<Joined> {
   const name = checkName(input.name);
@@ -315,7 +315,7 @@ export async function closeRoom(d: RoomDeps, token: string, code: string): Promi
   const prefix = `rooms/${p.room}/`;
   let cursor: string | undefined;
   do {
-    const page = await d.storage.list({ prefix, cursor });
+    const page = await d.storage.list(cursor === undefined ? { prefix } : { prefix, cursor });
     if (page.objects.length > 0) await d.storage.delete(page.objects.map((o) => o.key));
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);

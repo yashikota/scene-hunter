@@ -16,7 +16,7 @@ export interface ResultPhotoView {
 export interface ResultsPickProps {
   round: number;
   rounds: number;
-  gmPhotoUrl?: string;
+  gmPhotoUrl?: string | undefined;
   /** 写真の確認が終わるまでは null。 */
   photos: readonly ResultPhotoView[] | null;
   /** 出さなかった人の名前。 */

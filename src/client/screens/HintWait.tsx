@@ -20,7 +20,7 @@ export function HintWait({
   code: string;
   round: number;
   rounds: number;
-  gm?: boolean;
+  gm?: boolean | undefined;
   /** ヒントはできていて、GM の「探しに行く」を待っている（プレイヤーの画面）。 */
   ready?: boolean;
 }) {

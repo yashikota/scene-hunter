@@ -51,7 +51,7 @@ export function PlayerTiles({
   self,
 }: {
   gmName: string;
-  hostRole?: "gm" | "admin";
+  hostRole?: "gm" | "admin" | undefined;
   players: readonly LobbyMember[];
   /** プレイヤーとして見ているときの自分の pid。 */
   meId?: string;

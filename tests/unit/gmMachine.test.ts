@@ -894,7 +894,7 @@ describe("部屋を出た人と、通信が切れた人", () => {
     // 入り直すと新しい pid なので、普通に加わる（人数は重ならない）
     r = run(r.state, join("b2", "b"));
     expect(Object.keys(r.state.players)).toEqual(["a", "b2"]);
-    expect(r.state.players.b2.label).toBe("b");
+    expect(r.state.players.b2!.label).toBe("b");
   });
 
   it("知らない pid の playerLeft と presence は何もしない", () => {
@@ -971,11 +971,11 @@ describe("部屋を出た人と、通信が切れた人", () => {
       { type: "togglePick", pid: "b" },
       { type: "confirmPicks" },
     ).state;
-    const before = s.players.b.total;
+    const before = s.players.b!.total;
     expect(before).toBeGreaterThan(0);
     s = run(s, away("b"), { type: "nextRound" }).state;
-    expect(s.players.b.total).toBe(before);
-    expect(s.players.b.away).toBe(true);
+    expect(s.players.b!.total).toBe(before);
+    expect(s.players.b!.away).toBe(true);
     s = run(
       s,
       { type: "gmPhotoUploaded", key: "gm.jpg" },
@@ -1059,7 +1059,7 @@ describe("部屋を出た人と、通信が切れた人", () => {
 
   it("途中で出た人は得点がそのまま残り、以後は得点せず、全員提出の判定も待たない", () => {
     let s = inReveal();
-    const before = s.players.a.total;
+    const before = s.players.a!.total;
     expect(before).toBeGreaterThan(0);
     s = run(
       s,
@@ -1075,7 +1075,7 @@ describe("部屋を出た人と、通信が切れた人", () => {
     s = run(s, ...shutterAndSubmit("b", 6000, 2), ...shutterAndSubmit("c", 7000, 2)).state;
     expect(s.phase).toBe("picking"); // a を待たない
     s = run(s, { type: "togglePick", pid: "c" }, { type: "confirmPicks" }).state;
-    expect(s.players.a.total).toBe(before);
+    expect(s.players.a!.total).toBe(before);
     expect(s.lastRanking?.totals.find((t) => t.pid === "a")?.total).toBe(before);
   });
 

@@ -24,7 +24,7 @@ export class FakeRelay {
   readonly all = new Set<FakeConnection>();
 
   /** 設定している間は、connector の接続をこの Promise が解けるまで待たせる（つながらない間の再現）。 */
-  gate?: Promise<void>;
+  gate?: Promise<void> | undefined;
 
   readonly connector: MoqConnector = {
     connect: async () => {
@@ -50,8 +50,12 @@ export class FakeRelay {
 }
 
 export class FakeConnection implements MoqConnection {
-  readonly subscribes: { path: string; track: string; announced: boolean; maxAgeMs?: number }[] =
-    [];
+  readonly subscribes: {
+    path: string;
+    track: string;
+    announced: boolean;
+    maxAgeMs?: number | undefined;
+  }[] = [];
   readonly publishes: { path: string; track: string }[] = [];
   readonly listeners = new Set<(path: string, active: boolean) => void>();
   /** いま生きている購読（Track が見つかり、まだ外されていないもの）。 */
@@ -87,7 +91,7 @@ export class FakeConnection implements MoqConnection {
   subscribe(
     path: string,
     track: string,
-    opts: { announced: boolean; maxAgeMs?: number },
+    opts: { announced: boolean; maxAgeMs?: number | undefined },
     sink: TrackSink,
   ): () => void {
     this.subscribes.push({ path, track, announced: opts.announced, maxAgeMs: opts.maxAgeMs });

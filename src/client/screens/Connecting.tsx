@@ -27,7 +27,7 @@ export function Connecting({
 }: {
   kind?: WaitKind;
   preparing?: boolean;
-  onLeave?: () => void;
+  onLeave?: (() => void) | undefined;
 }) {
   const k = kind ?? (preparing ? "preparing" : "connecting");
   const failed = k === "claimFailed";

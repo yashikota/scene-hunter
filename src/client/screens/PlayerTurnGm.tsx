@@ -17,7 +17,7 @@ export interface PlayerTurnGmProps {
   /** 公開済みのヒントの数。 */
   shown: number;
   /** GM が撮った（選んだ）お題の写真。再読み込みなどで手元に無いときは undefined。 */
-  photoUrl?: string;
+  photoUrl?: string | undefined;
   /** GM を除くプレイヤー。 */
   players: readonly { pid: string; label: string; away?: boolean; left?: boolean }[];
   submitted: readonly string[];

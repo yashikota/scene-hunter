@@ -91,7 +91,7 @@ export class PlayerEngine {
   #groupFrames = 0;
   #groupStartedAt = 0;
   #pubSession?: MoqSession;
-  #writer?: FrameWriter;
+  #writer?: FrameWriter | undefined;
   #followSession?: MoqSession;
   #stopFollow?: () => void;
   #rejoinTimer?: ReturnType<typeof setInterval>;
@@ -105,7 +105,7 @@ export class PlayerEngine {
   /** close を呼んだ後（接続はまだ閉じていないこともある）。以後は何も送らない。 */
   #stopped = false;
   #transferred = false;
-  #goneTimer?: ReturnType<typeof setTimeout>;
+  #goneTimer?: ReturnType<typeof setTimeout> | undefined;
   /** 自分の 2 本のセッションが切れていないか（切れたらセッションが自分で張り直す）。 */
   readonly #link: LinkWatch;
 

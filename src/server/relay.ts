@@ -40,7 +40,7 @@ export function createRelayApi(opts: {
         Authorization: `Bearer ${opts.apiToken}`,
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     if (!res.ok && !okStatuses.includes(res.status)) {
       throw new Error(`Cloudflare MoQ API ${method} failed: HTTP ${res.status}`);

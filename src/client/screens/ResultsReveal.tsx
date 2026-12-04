@@ -206,7 +206,7 @@ function PickedCard({
   score: RoundScore;
   delay: number;
   name: string;
-  url?: string;
+  url?: string | undefined;
 }) {
   const ref = useRef<HTMLLIElement>(null);
   const first = s.rank === 1;

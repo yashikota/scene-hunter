@@ -153,7 +153,7 @@ describe("PlayerTurn", () => {
     fireEvent.click(await shoot());
     await waitFor(() => expect(screen.getByRole("heading", { name: m.sent_title() })).toBeTruthy());
     expect(onShutter).toHaveBeenCalledOnce();
-    expect(onShutter.mock.calls[0][0]).toBeInstanceOf(Blob);
+    expect(onShutter.mock.calls[0]![0]).toBeInstanceOf(Blob);
     expect(stop).toHaveBeenCalled();
   });
 
@@ -172,7 +172,7 @@ describe("PlayerTurn", () => {
     fireEvent.click(await screen.findByRole("button", { name: m.resend_button() }));
     await waitFor(() => expect(screen.getByRole("heading", { name: m.sent_title() })).toBeTruthy());
     expect(onShutter).toHaveBeenCalledTimes(2);
-    expect(onShutter.mock.calls[1][0]).toBe(onShutter.mock.calls[0][0]);
+    expect(onShutter.mock.calls[1]![0]).toBe(onShutter.mock.calls[0]![0]);
     expect(camera.captureFrame).toHaveBeenCalledOnce();
   });
 
@@ -434,7 +434,7 @@ describe("GmTurn", () => {
     fireEvent.click(screen.getByRole("button", { name: m.use_topic_photo() }));
     await settle();
     expect(onPhoto).toHaveBeenCalledTimes(2);
-    expect(onPhoto.mock.calls[1][0]).toBe(onPhoto.mock.calls[0][0]);
+    expect(onPhoto.mock.calls[1]![0]).toBe(onPhoto.mock.calls[0]![0]);
     expect(camera.captureFrame).toHaveBeenCalledOnce();
   });
 });

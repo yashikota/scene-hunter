@@ -58,19 +58,19 @@ export interface GmState {
    * 部屋を出た pid。以後この pid のメッセージはすべて無視する（保存が古ければ無い）。
    * ロビーで出た人は players からも消す。ゲームの途中で出た人は、それまでの得点で順位に残すため players に残す。
    */
-  left?: string[];
+  left?: string[] | undefined;
   gmPhotoKey: string | null;
   /** player_turn を送った時刻（GM の時計）。撮影秒数 t の起点。 */
   turnStartedAt: number | null;
   /** gameLocales の先頭の言語のヒント。 */
   hints: string[];
   /** hints と同じ並びの、言語ごとのヒント（1 言語だけのゲームや保存が古ければ無い）。 */
-  hintTexts?: HintTexts[];
+  hintTexts?: HintTexts[] | undefined;
   /**
    * ゲームを始めたときの参加者の画面の言語の一覧（先頭は GM の言語）。ヒントはこの全言語で作る。
    * ゲームの途中では変えない。ロビーと保存が古ければ無い。
    */
-  gameLocales?: Locale[];
+  gameLocales?: Locale[] | undefined;
   hintsSent: number;
   shutters: Record<string, { at: number; hash: string }>;
   submissions: Record<string, { key: string; at: number }>;

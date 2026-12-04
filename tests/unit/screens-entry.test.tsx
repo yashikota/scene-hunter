@@ -514,7 +514,7 @@ describe("遊び方", () => {
     expect(within(sheet).queryByRole("button", { name: m.rules_next() })).toBeNull();
     const closes = within(sheet).getAllByRole("button", { name: m.close() });
     expect(closes).toHaveLength(2);
-    fireEvent.click(closes[1]);
+    fireEvent.click(closes[1]!);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

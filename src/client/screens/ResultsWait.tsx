@@ -10,7 +10,7 @@ export interface ResultsWaitProps {
   round: number;
   rounds: number;
   gmName: string;
-  gmPhotoUrl?: string;
+  gmPhotoUrl?: string | undefined;
   /** まだ GM から届いていなければ null。 */
   photos: readonly ResultPhotoView[] | null;
   mePid: string;

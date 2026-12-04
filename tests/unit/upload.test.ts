@@ -34,7 +34,7 @@ describe("uploadPhoto", () => {
     expect(requestUpload).toHaveBeenCalledTimes(2);
     expect(requestUpload).toHaveBeenCalledWith({ ...meta, size: 1234 });
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["https://r2/one", "https://r2/two"]);
-    const init = fetchMock.mock.calls[1][1];
+    const init = fetchMock.mock.calls[1]![1];
     expect(init.method).toBe("PUT");
     expect(init.headers).toEqual({ "Content-Type": "image/jpeg" });
     expect(init.body).toBe(blob);

@@ -64,7 +64,7 @@ export async function verifyRoomToken(
   try {
     const parts = token.split(".");
     if (parts.length !== 2) return null;
-    const [body, sig] = parts;
+    const [body = "", sig = ""] = parts;
     const valid = await crypto.subtle.verify(
       "HMAC",
       await importKey(secret, "verify"),

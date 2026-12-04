@@ -48,9 +48,9 @@ function Photo({
   scene?: Scene;
 }) {
   const at = (px: number, py: number) => `${x + w * px} ${y + h * py}`;
-  const sun = { topic: [0.74, 0.3], near: [0.62, 0.36], far: [0.24, 0.28], sea: [0.5, 0.56] }[
-    scene
-  ];
+  const sun = (
+    { topic: [0.74, 0.3], near: [0.62, 0.36], far: [0.24, 0.28], sea: [0.5, 0.56] } as const
+  )[scene];
   return (
     <g className={className}>
       <rect x={x} y={y} width={w} height={h} rx={6} className="ra-sky" />
@@ -261,7 +261,7 @@ function Pick() {
 /** 5. 1 位 1000 点、2 位 700 点、3 位 400 点。遅く出すほど減り、時間ぎりぎりで半分。 */
 function Score() {
   const f = useFrame(8, 2);
-  const t = [0, 0, 0, 1 / 3, 2 / 3, 1, 1, 1][f];
+  const t = [0, 0, 0, 1 / 3, 2 / 3, 1, 1, 1][f] ?? 1;
   const grow = f >= 1 ? 1 : 0;
   return (
     <>
@@ -384,6 +384,7 @@ export const RULE_STEPS = ARTS.length;
 
 export function RulesArt({ step }: { step: number }) {
   const Art = ARTS[step];
+  if (!Art) return null;
   return (
     <svg viewBox="0 0 240 132" className="ra" aria-hidden="true" focusable="false">
       <Art />
