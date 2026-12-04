@@ -98,7 +98,10 @@ function useModal(open: boolean, dialog: RefObject<HTMLElement | null>, close: (
   const openerRef = useRef<HTMLElement | null>(null);
   if (open !== wasOpen.current) {
     wasOpen.current = open;
-    if (open) openerRef.current = document.activeElement as HTMLElement | null;
+    if (open) {
+      const active = document.activeElement;
+      openerRef.current = active instanceof HTMLElement ? active : null;
+    }
   }
   useEffect(() => {
     if (!open) return;

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { ForgeInput, StoredGm } from "./browser/forgeTools";
 import { closeAll, createRoom, expectLobbyCount, joinByCode, newPerson } from "./helpers";
 
 // なりすまし：部屋の moqUrl を知る第三者が、GM の次の epoch（gm/{epoch + 1}）に「解散」のイベントを流す。
@@ -6,37 +7,32 @@ import { closeAll, createRoom, expectLobbyCount, joinByCode, newPerson } from ".
 // プレイヤーは従わない。最後に、同じ道で本物の GM の鍵で署名したものを流し、プレイヤーに届く道であることを確かめる
 // （届いていないから従わなかった、という空振りでないことの確認）。
 //
-// 封筒の作り方とフレームの形はアプリのモジュール（void dev が配る /src/...）をそのまま使う。
+// 封筒の作り方とフレームの形はアプリのモジュールをそのまま使う（browser/forgeTools.ts を void dev が配る）。
 
-interface StoredMe {
-  pid: string;
-  cert: unknown;
-  privateKey: string;
-  moqUrl: string;
+const FORGE_TOOLS = "/tests/e2e/browser/forgeTools.ts";
+
+/** ページに forgeTools.ts を読み込む（window.__shForge に入る）。 */
+async function loadTools(page: Page): Promise<void> {
+  await page.evaluate(async (url) => {
+    await import(/* @vite-ignore */ url);
+  }, FORGE_TOOLS);
 }
 
-async function readGm(page: Page, code: string): Promise<StoredMe & { epoch: number }> {
+async function readGm(page: Page, code: string): Promise<StoredGm> {
+  await loadTools(page);
   return page.evaluate((c) => {
-    const me = JSON.parse(sessionStorage.getItem(`sh:me:${c}`) ?? "null");
-    const link = JSON.parse(localStorage.getItem(`sh:gmlink:${c}`) ?? "null");
-    return { ...me, epoch: link?.epoch ?? 0 };
+    if (!window.__shForge) throw new Error("forge tools are not loaded");
+    return window.__shForge.readGm(c);
   }, code);
 }
 
 /** 第三者のページで、gm/{epoch} の state と events を publish し始める。 */
 async function startForger(page: Page, moqUrl: string, epoch: number): Promise<void> {
+  await loadTools(page);
   await page.evaluate(
     async ({ moqUrl, epoch }) => {
-      const load = (p: string) => import(/* @vite-ignore */ p);
-      const { MoqSession, createMoqNetConnector } = await load("/src/client/moq/session.ts");
-      const paths = await load("/src/client/moq/paths.ts");
-      const session = new MoqSession(moqUrl, createMoqNetConnector());
-      await session.start();
-      (window as unknown as { __forge: unknown }).__forge = {
-        session,
-        state: session.publish(paths.gmPath(epoch), paths.STATE_TRACK),
-        events: session.publish(paths.gmPath(epoch), paths.EVENTS_TRACK),
-      };
+      if (!window.__shForge) throw new Error("forge tools are not loaded");
+      await window.__shForge.startForger(moqUrl, epoch);
     },
     { moqUrl, epoch },
   );
@@ -46,46 +42,10 @@ async function startForger(page: Page, moqUrl: string, epoch: number): Promise<v
  * 封筒を作って state（スナップショット）と events に流す。
  * privateKey を省けば第三者自身の鍵で署名する。fakeGmCert なら、自分で署名した GM の参加証を付ける。
  */
-async function forge(
-  page: Page,
-  o: { body: Record<string, unknown>; cert?: unknown; privateKey?: string; fakeGmCert?: string },
-): Promise<void> {
-  await page.evaluate(async ({ body, cert, privateKey, fakeGmCert }) => {
-    const load = (p: string) => import(/* @vite-ignore */ p);
-    const crypto = await load("/src/shared/crypto.ts");
-    const { seal } = await load("/src/shared/envelope.ts");
-    const { encodeFrame } = await load("/src/client/game/wire.ts");
-    let key: CryptoKey;
-    if (privateKey) {
-      key = await crypto.importPrivateKey(privateKey);
-    } else {
-      const pair = await crypto.generateKeyPair();
-      key = pair.privateKey;
-      if (fakeGmCert) {
-        const now = Math.floor(Date.now() / 1000);
-        const certBody = {
-          room: fakeGmCert,
-          pid: body.pid,
-          name: "forger",
-          role: "gm",
-          pubkey: await crypto.exportPublicKey(pair.publicKey),
-          iat: now,
-          exp: now + 3600,
-        };
-        cert = { body: certBody, sig: await crypto.sign(key, { typ: "cert", body: certBody }) };
-      }
-    }
-    const frame = encodeFrame(await seal(body, key, cert));
-    const f = (
-      window as unknown as {
-        __forge: {
-          state: { snapshot(b: Uint8Array): void };
-          events: { write(b: Uint8Array): void };
-        };
-      }
-    ).__forge;
-    f.state.snapshot(frame);
-    f.events.write(frame);
+async function forge(page: Page, o: ForgeInput): Promise<void> {
+  await page.evaluate(async (input) => {
+    if (!window.__shForge) throw new Error("forge tools are not loaded");
+    await window.__shForge.forge(input);
   }, o);
 }
 

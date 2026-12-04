@@ -6,13 +6,14 @@ import { TopBar } from "../ui/TopBar";
 import { RoomBadge } from "../ui/RoomCode";
 import { LobbyLanguage, PlayerTiles, type LobbyLanguageProps, type LobbyMember } from "./LobbyGm";
 import { RulesButton } from "./Rules";
+import type { HostRole } from "../../shared/cert";
 
 export interface LobbyPlayerProps {
   code: string;
   /** name は自分で付けた名前（名前を変えるシートに入れておく）。 */
   me: LobbyMember & { name: string };
   gmName: string;
-  hostRole?: "gm" | "admin" | undefined;
+  hostRole?: HostRole | undefined;
   players: readonly LobbyMember[];
   rounds: number;
   limitSec: number;

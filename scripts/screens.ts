@@ -1,6 +1,6 @@
 // 画面の一覧（/__screens）をスクリーンショットに撮る。
 // 先に `SH_CLIENT_ONLY=1 npx vp dev --port 5199` を起動しておく。
-// 使い方: node scripts/screens.mjs <出力先> [言語,...] [画面の id,...]
+// 使い方: node scripts/screens.ts <出力先> [言語,...] [画面の id,...]
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -25,8 +25,11 @@ await page.goto(base);
 await page.waitForSelector("main li a");
 const ids = only
   ? only.split(",")
-  : await page.$$eval("main li a", (as) =>
-      as.map((a) => new URL(a.href).searchParams.get("screen")),
+  : await page.$$eval("main li a[href]", (links) =>
+      links.flatMap(
+        (a) =>
+          new URL(a.getAttribute("href") ?? "", location.href).searchParams.get("screen") ?? [],
+      ),
     );
 
 for (const lang of langs.split(",")) {

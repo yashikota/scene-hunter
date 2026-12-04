@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import * as v from "valibot";
 import { SafariSession } from "./webdriver";
 
 // 本物の Safari（safaridriver）で、手元の moq-relay と SH_E2E の void dev を相手に遊ぶ。
@@ -60,12 +61,9 @@ test.afterEach(async () => {
     for (const [i, handle] of (await safari.windows().catch(() => [])).entries()) {
       try {
         await safari.switchTo(handle);
-        await info.attach(`window-${i}.png`, {
-          body: await safari.screenshot(),
-          contentType: "image/png",
-        });
         const trace = await safari
-          .exec<string>(
+          .exec(
+            v.string(),
             "return JSON.stringify({ installedAt: window.__mediaTraceAt || null, trace: window.__mediaTrace || null })",
           )
           .catch(() => "?");
@@ -80,19 +78,29 @@ test.afterEach(async () => {
   safari = undefined;
 });
 
-interface ProbeResult {
-  error?: string;
-  stages: unknown[];
-  samples: { seconds: number; received: number; last: number; connections: number }[];
-  transports: {
-    url: string;
-    pinned: boolean;
-    offered: string[];
-    protocol?: string;
-    error?: string;
-  }[];
-  websockets: string[];
-}
+const ProbeResult = v.object({
+  error: v.optional(v.string()),
+  stages: v.array(v.unknown()),
+  samples: v.array(
+    v.object({
+      seconds: v.number(),
+      received: v.number(),
+      last: v.number(),
+      connections: v.number(),
+    }),
+  ),
+  transports: v.array(
+    v.object({
+      url: v.string(),
+      pinned: v.boolean(),
+      offered: v.array(v.string()),
+      protocol: v.optional(v.string()),
+      error: v.optional(v.string()),
+    }),
+  ),
+  websockets: v.array(v.string()),
+});
+type ProbeResult = v.InferOutput<typeof ProbeResult>;
 
 /**
  * Safari のページで、アプリの MoQ の接続（createMoqNetConnector + MoqSession）を 2 本張り、
@@ -105,7 +113,8 @@ async function deliveryProbe(
   { rotate, seconds }: { rotate: boolean; seconds: number },
 ): Promise<ProbeResult> {
   await s.goto(baseURL);
-  return s.execAsync<ProbeResult>(
+  return s.execAsync(
+    ProbeResult,
     `
     const [rotate, seconds] = arguments;
     const done = arguments[arguments.length - 1];
@@ -202,7 +211,7 @@ test("本物の Safari で、これまでの WebTransport の不具合を踏ま�
 });
 
 // 回避策を外してよいかを知るための見張り。失敗にはせず、結果を注記に残す。
-// 交換を止めても 150 秒届き続けるようになったら、WebKit 側が直った可能性がある（session.ts の TODO を参照）。
+// 交換を止めても 150 秒届き続けるようになったら、WebKit 側が直った可能性がある（session.ts の needsWebKitWorkaround を参照）。
 test("見張り：交換を止めると Safari の WebTransport はまだ止まるか", async ({ baseURL }) => {
   test.setTimeout(300_000);
   const result = await deliveryProbe(safari!, baseURL!, { rotate: false, seconds: 150 });
@@ -222,7 +231,8 @@ test("本物の Safari の 3 つのタブで部屋を作って入り、3 ラウ�
   // 撮影のボタンは video.play() の成功で押せるようになる。最初のフレームが届いて映像の大きさが分かるまで待ってから撮る。
   const videoReady = () =>
     s.waitFor("camera frames", () =>
-      s.exec<boolean>(
+      s.exec(
+        v.boolean(),
         "return [...document.querySelectorAll('video')].some((v) => v.readyState >= 2 && v.videoWidth > 0)",
       ),
     );
@@ -231,9 +241,9 @@ test("本物の Safari の 3 つのタブで部屋を作って入り、3 ラウ�
   await s.goto(baseURL!);
   // カメラは差し替えない。自動操作中の Safari は getUserMedia に Safari の用意する Mock の映像を返すので、
   // 撮影・JPEG 化・アップロードまでアプリの本番と同じコードを通す。
-  await s.exec("localStorage.setItem('sh:locale', 'ja')");
+  await s.run("localStorage.setItem('sh:locale', 'ja')");
   await s.goto(baseURL!);
-  await s.exec(MEDIA_TRACE);
+  await s.run(MEDIA_TRACE);
   const gm = await s.currentWindow();
   await s.clickButton("部屋を作る");
   await s.fill('input[placeholder*="名前"]', "サファリGM");
@@ -252,7 +262,7 @@ test("本物の Safari の 3 つのタブで部屋を作って入り、3 ラウ�
   for (const name of ["サファリA", "サファリB"]) {
     players.push(await s.newTab());
     await s.goto(`${baseURL}/r/${code}`);
-    await s.exec(MEDIA_TRACE);
+    await s.run(MEDIA_TRACE);
     await s.fill('input[placeholder*="名前"]', name);
     await s.clickButton("部屋に入る");
     await s.waitText("GM の開始を待っています");
@@ -392,7 +402,7 @@ test("記録：Safari で映像を canvas に写して JPEG にできるか", as
       try {
         if (!safari) safari = await SafariSession.start();
         await safari.goto(baseURL!);
-        results[name] = await safari.execAsync<string[]>(MEDIA_PROBE, source, cpu);
+        results[name] = await safari.execAsync(v.array(v.string()), MEDIA_PROBE, source, cpu);
       } catch (e) {
         results[name] = [`probe failed: ${String(e)}`];
         await safari?.quit().catch(() => {});

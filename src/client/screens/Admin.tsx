@@ -34,11 +34,7 @@ export function Admin({ room, code }: { room: Room; code: string }) {
           {m.admin_phase({ phase: phaseLabels[view.phase] ?? m.reconnecting(), round: view.round })}
         </p>
       </Card>
-      {view.phase === "lobby" && (
-        // role は ARIA の role ではなく、RoleSwitch の「いまの役割」の props
-        // oxlint-disable-next-line jsx-a11y/aria-role
-        <RoleSwitch role="admin" onSwitch={actions.switchRole} />
-      )}
+      {view.phase === "lobby" && <RoleSwitch current="admin" onSwitch={actions.switchRole} />}
       <PlayerTiles gmName={room.gmName} players={view.players} />
       {view.phase === "lobby" && (
         <Button

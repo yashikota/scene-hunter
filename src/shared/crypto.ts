@@ -1,3 +1,5 @@
+import { isRecord } from "./guards";
+
 const subtle = () => globalThis.crypto.subtle;
 const ED25519 = { name: "Ed25519" } as const;
 const encoder = new TextEncoder();
@@ -29,12 +31,12 @@ function sortKeys(v: unknown): unknown {
     return v;
   }
   if (Array.isArray(v)) return v.map(sortKeys);
-  if (typeof v === "object") {
+  if (isRecord(v)) {
     const proto: unknown = Object.getPrototypeOf(v);
     if (proto !== Object.prototype && proto !== null) {
       throw new TypeError("canonicalJson: non-plain object");
     }
-    const o = v as Record<string, unknown>;
+    const o = v;
     // 値が undefined のプロパティは JSON 化で落ちるので、署名側と検証側で揃えて除く。
     return Object.fromEntries(
       Object.keys(o)
@@ -86,7 +88,7 @@ export async function verify(pubB64: string, value: unknown, sig: string): Promi
   }
 }
 
-export async function sha256Hex(bytes: ArrayBuffer | Uint8Array): Promise<string> {
-  const digest = new Uint8Array(await subtle().digest("SHA-256", bytes as BufferSource));
+export async function sha256Hex(bytes: ArrayBuffer | Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = new Uint8Array(await subtle().digest("SHA-256", bytes));
   return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
 }

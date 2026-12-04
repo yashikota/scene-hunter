@@ -19,6 +19,8 @@ import {
   transferGm,
 } from "../../src/server/services/rooms";
 import type { RoomDeps } from "../../src/server/services/rooms";
+import type { ObjectPage } from "../../src/server/storage";
+import { memoryKv } from "./support/kv";
 
 const NOW_MS = 1_800_000_000_000;
 const NOW_SEC = NOW_MS / 1000;
@@ -34,7 +36,8 @@ beforeAll(async () => {
 });
 
 function setup(opts: { codes?: string[]; putFalseTimes?: number } = {}) {
-  const kvMap = new Map<string, string>();
+  const kv = memoryKv();
+  const kvMap = kv.map;
   const deleted: string[] = [];
   const r2Deleted: string[][] = [];
   const r2Prefixes: (string | undefined)[] = [];
@@ -44,11 +47,6 @@ function setup(opts: { codes?: string[]; putFalseTimes?: number } = {}) {
   const codes = [...(opts.codes ?? ["111111", "222222", "333333"])];
   let idN = 0;
 
-  const kv = {
-    get: async (k: string) => (kvMap.has(k) ? JSON.parse(kvMap.get(k)!) : null),
-    put: async (k: string, v: string) => void kvMap.set(k, v),
-    delete: async (k: string) => void kvMap.delete(k),
-  } as never;
   const realStore = createRoomStore(kv);
   const store = {
     ...realStore,
@@ -60,7 +58,7 @@ function setup(opts: { codes?: string[]; putFalseTimes?: number } = {}) {
       return realStore.put(rec);
     },
   };
-  const pages = [
+  const pages: [ObjectPage, ObjectPage] = [
     { objects: [{ key: "rooms/111111/1/a.jpg" }], truncated: true, cursor: "c1" },
     { objects: [{ key: "rooms/111111/2/b.jpg" }], truncated: false },
   ];
@@ -79,11 +77,11 @@ function setup(opts: { codes?: string[]; putFalseTimes?: number } = {}) {
     },
     store,
     storage: {
-      list: async (o: { prefix?: string; cursor?: string }) => {
+      list: async (o) => {
         r2Prefixes.push(o.prefix);
-        return (o.cursor ? pages[1] : pages[0]) as never;
+        return o.cursor ? pages[1] : pages[0];
       },
-      delete: async (keys: string | string[]) => void r2Deleted.push([keys].flat()),
+      delete: async (keys) => void r2Deleted.push(keys),
     },
     hmacSecret: "secret",
     serverKey,
@@ -106,7 +104,7 @@ const input = { name: "はるか", locale: "ja" as const };
 
 describe("createRoom", () => {
   it("既定値を保存し、GM の参加証と Relay のトークンで終わる URL を返す", async () => {
-    const { d, kvMap } = setup();
+    const { d } = setup();
     const j = await createRoom(d, { ...input, pubkey });
     expect(j).toMatchObject({
       code: "111111",
@@ -119,7 +117,7 @@ describe("createRoom", () => {
     expect(j.cert.body.exp - j.cert.body.iat).toBe(43200);
     expect(await verifyCert(serverPub, j.cert, "111111", NOW_SEC)).toBe(true);
     expect(j.moqUrl.endsWith("/TOKEN1")).toBe(true);
-    expect(JSON.parse(kvMap.get("room:111111")!)).toMatchObject({
+    expect(await d.store.get("111111")).toMatchObject({
       relayUid: "uid-1-sh-111111",
       locale: "ja",
       rounds: 3,
@@ -135,9 +133,9 @@ describe("createRoom", () => {
     e2e.d.moqUrl = (t) => `http://localhost:4443/${t}`;
     const k = await createRoom(e2e.d, { ...input, pubkey });
     expect(k.moqUrl).toBe("http://localhost:4443/TOKEN1");
-    expect(
-      (await joinRoom(e2e.d, k.code, { ...input, pubkey })) as { moqUrl: string },
-    ).toMatchObject({ moqUrl: "http://localhost:4443/TOKEN1" });
+    expect(await joinRoom(e2e.d, k.code, { ...input, pubkey })).toMatchObject({
+      moqUrl: "http://localhost:4443/TOKEN1",
+    });
   });
 
   it("名前の前後の空白を落とす", async () => {
@@ -189,7 +187,7 @@ describe("createRoom", () => {
     const second = await createRoom(d, { ...input, pubkey });
     expect(second.code).toBe("222222");
     expect(kvMap.get("room:111111")).toBe(before);
-    expect(JSON.parse(kvMap.get("room:111111")!).gmPid).toBe(first.pid);
+    expect((await d.store.get("111111"))?.gmPid).toBe(first.pid);
     expect(second.moqUrl.endsWith("/TOKEN2")).toBe(true); // 衝突した番号の Relay は作っていない
     expect(deleted).toEqual([]);
   });
@@ -201,9 +199,9 @@ describe("createRoom", () => {
   });
 
   it("GM の pid を KV に保存する", async () => {
-    const { d, kvMap } = setup();
+    const { d } = setup();
     await createRoom(d, { ...input, pubkey });
-    expect(JSON.parse(kvMap.get("room:111111")!).gmPid).toBe("pid-1");
+    expect((await d.store.get("111111"))?.gmPid).toBe("pid-1");
   });
 });
 
@@ -319,7 +317,7 @@ describe("GM 交代", () => {
   });
 
   it("claimGm は to が違うと AuthError、正しいと名前入りの role: gm の参加証", async () => {
-    const { d, gm, p, ppub, kvMap } = await lobby();
+    const { d, gm, p, ppub } = await lobby();
     const t = await transferGm(d, gm.roomToken, p.pid, "111111");
     expect(t.body).toMatchObject({ room: "111111", from: gm.pid, to: p.pid });
 
@@ -341,7 +339,7 @@ describe("GM 交代", () => {
       name: "ぷれいや",
     });
     expect(await verifyCert(serverPub, c.cert, "111111", NOW_SEC)).toBe(true);
-    expect(JSON.parse(kvMap.get("room:111111")!).gmPid).toBe(p.pid);
+    expect((await d.store.get("111111"))?.gmPid).toBe(p.pid);
     await expect(transferGm(d, c.roomToken, gm.pid, "111111")).resolves.toBeDefined();
   });
 

@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { invoke, statusAndBody, withContext } from "./support/cloud";
+import { roomRecord } from "./support/fixtures";
 import { exportPrivateKey, generateKeyPair } from "../../src/shared/crypto";
 import { MAX_PHOTO_BYTES } from "../../src/server/presign";
 import {
@@ -19,7 +21,7 @@ vi.mock("void/env", () => ({
 }));
 
 // Workers AI の代わり。呼ばれた回数だけを数える。
-const aiCalls = vi.hoisted(() => [] as string[]);
+const aiCalls = vi.hoisted((): string[] => []);
 vi.mock("void/ai", () => ({
   ai: {
     run: async (model: string) => {
@@ -132,23 +134,6 @@ describe("createMemoryLimiter", () => {
 
 // ---- 本番の道が変わらないこと（SH_E2E が無いとき） ----
 
-type Ctx = Parameters<typeof import("../../src/server/deps").limiter>[0];
-
-function ctx(url: string, env: Record<string, unknown> = {}): Ctx & { sent: unknown[] } {
-  const sent: unknown[] = [];
-  return {
-    sent,
-    req: {
-      url,
-      header: () => {},
-      arrayBuffer: async () => new ArrayBuffer(3),
-    },
-    env,
-    json: (body: unknown, status: number) => (sent.push(body), { body, status }),
-    body: (_: unknown, status: number) => ({ status }),
-  } as never;
-}
-
 async function stubProductionSecrets(): Promise<void> {
   const pair = await generateKeyPair();
   vi.stubEnv("HMAC_SECRET", "h");
@@ -165,19 +150,29 @@ describe("deps（SH_E2E が無いとき）", () => {
     const { e2eMode, limiter } = await import("../../src/server/deps");
     vi.stubEnv("SH_E2E", "");
     const binding = { limit: async () => ({ success: false }) };
-    const c = ctx("http://localhost:5199/api/rooms", { RL_CREATE: binding });
-    expect(e2eMode(c)).toBe(false);
-    expect(limiter(c, "RL_CREATE")).toBe(binding);
+    await withContext(
+      (c) => {
+        expect(e2eMode(c)).toBe(false);
+        expect(limiter(c, "RL_CREATE")).toBe(binding);
+      },
+      "http://localhost:5199/api/rooms",
+      { RL_CREATE: binding },
+    );
   });
 
   it("Relay は Cloudflare、写真の URL は R2 を指す", async () => {
     const { photoDeps, roomDeps } = await import("../../src/server/deps");
     await stubProductionSecrets();
-    const c = ctx("http://localhost:5199/api/rooms", { KV: {}, STORAGE: {} });
-    const r = await roomDeps(c);
-    expect(r.moqUrl).toBeUndefined();
-    const url = new URL(await photoDeps(c).presigner.put("rooms/1/g/1/p-x.jpg", 10));
-    expect(url.host).toBe("acc.r2.cloudflarestorage.com");
+    await withContext(
+      async (c) => {
+        const r = await roomDeps(c);
+        expect(r.moqUrl).toBeUndefined();
+        const url = new URL(await photoDeps(c).presigner.put("rooms/1/g/1/p-x.jpg", 10));
+        expect(url.host).toBe("acc.r2.cloudflarestorage.com");
+      },
+      "http://localhost:5199/api/rooms",
+      { KV: {}, STORAGE: {} },
+    );
   });
 
   it("SH_E2E=1 でも localhost 以外からのリクエストなら本番と同じ", async () => {
@@ -185,16 +180,17 @@ describe("deps（SH_E2E が無いとき）", () => {
     await stubProductionSecrets();
     vi.stubEnv("SH_E2E", "1");
     const binding = { limit: async () => ({ success: true }) };
-    const c = ctx("https://game.scene-hunter.workers.dev/api/rooms", {
-      KV: {},
-      STORAGE: {},
-      RL_JOIN: binding,
-    });
-    expect(e2eMode(c)).toBe(false);
-    expect(limiter(c, "RL_JOIN")).toBe(binding);
-    expect((await roomDeps(c)).moqUrl).toBeUndefined();
-    const url = new URL(await photoDeps(c).presigner.get("rooms/1/g/1/p-x.jpg"));
-    expect(url.host).toBe("acc.r2.cloudflarestorage.com");
+    await withContext(
+      async (c) => {
+        expect(e2eMode(c)).toBe(false);
+        expect(limiter(c, "RL_JOIN")).toBe(binding);
+        expect((await roomDeps(c)).moqUrl).toBeUndefined();
+        const url = new URL(await photoDeps(c).presigner.get("rooms/1/g/1/p-x.jpg"));
+        expect(url.host).toBe("acc.r2.cloudflarestorage.com");
+      },
+      "https://game.scene-hunter.workers.dev/api/rooms",
+      { KV: {}, STORAGE: {}, RL_JOIN: binding },
+    );
   });
 
   it("SH_E2E=1 かつ localhost なら手元の Relay と /api/e2e/blob を使い、上限を上げた数え方にする", async () => {
@@ -202,12 +198,17 @@ describe("deps（SH_E2E が無いとき）", () => {
     await stubProductionSecrets();
     vi.stubEnv("SH_E2E", "1");
     const binding = { limit: async () => ({ success: false }) };
-    const c = ctx("http://localhost:5199/api/rooms", { KV: {}, STORAGE: {}, RL_CREATE: binding });
-    expect(limiter(c, "RL_CREATE")).not.toBe(binding);
-    expect((await limiter(c, "RL_CREATE").limit({ key: "k" })).success).toBe(true);
-    expect((await roomDeps(c)).moqUrl?.("tok")).toBe("http://localhost:4443/tok");
-    const url = new URL(await photoDeps(c).presigner.put("rooms/1/g/1/p-x.jpg", 10));
-    expect(url.origin + url.pathname).toBe("http://localhost:5199/api/e2e/blob");
+    await withContext(
+      async (c) => {
+        expect(limiter(c, "RL_CREATE")).not.toBe(binding);
+        expect((await limiter(c, "RL_CREATE").limit({ key: "k" })).success).toBe(true);
+        expect((await roomDeps(c)).moqUrl?.("tok")).toBe("http://localhost:4443/tok");
+        const url = new URL(await photoDeps(c).presigner.put("rooms/1/g/1/p-x.jpg", 10));
+        expect(url.origin + url.pathname).toBe("http://localhost:5199/api/e2e/blob");
+      },
+      "http://localhost:5199/api/rooms",
+      { KV: {}, STORAGE: {}, RL_CREATE: binding },
+    );
   });
 });
 
@@ -227,7 +228,7 @@ describe("/api/e2e/blob", () => {
       now: () => Date.now(),
     }).put("rooms/123456/g/1/p-0123456789abcdef.jpg", 3);
     for (const handler of [PUT, GET]) {
-      const res = await handler(ctx(presigned, { STORAGE }));
+      const res = await invoke(handler, { url: presigned, env: { STORAGE } });
       expect(res).toMatchObject({ status: 404 });
     }
     expect(touched).toEqual([]);
@@ -239,7 +240,7 @@ describe("/api/e2e/blob", () => {
     vi.stubEnv("SH_E2E", "1");
     const url = "https://game.scene-hunter.workers.dev/api/e2e/blob?m=GET&key=k";
     for (const handler of [PUT, GET]) {
-      expect(await handler(ctx(url, { STORAGE: {} }))).toMatchObject({ status: 404 });
+      expect(await invoke(handler, { url, env: { STORAGE: {} } })).toMatchObject({ status: 404 });
     }
   });
 });
@@ -256,22 +257,21 @@ describe("POST /api/rooms/:code/hints", () => {
       exp: Math.floor(Date.now() / 1000) + 60,
     });
     const key = "rooms/123456/g/1/gm1-0123456789abcdef.jpg";
-    const c = {
-      req: {
-        url,
-        param: () => "123456",
-        header: (h: string) => (h === "authorization" ? `Bearer ${token}` : undefined),
-        json: async () => ({ key }),
+    const res = await invoke(POST, {
+      route: "/api/rooms/:code/hints",
+      url,
+      init: {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+        body: JSON.stringify({ key }),
       },
       env: {
-        KV: { get: async () => ({ code: "123456", gmPid: "gm1", gmSince: 0, locale: "ja" }) },
+        KV: { get: async () => roomRecord({ code: "123456", gmPid: "gm1" }) },
         STORAGE: { get: async () => ({ size: 3, arrayBuffer: async () => new ArrayBuffer(3) }) },
         RL_HINTS: { limit: async () => ({ success: true }) },
       },
-      json: (body: unknown, status: number) => Response.json(body, { status }),
-    };
-    const res = (await POST(c as never)) as Response;
-    return res.json();
+    });
+    return (await statusAndBody(res)).body;
   }
 
   it("SH_E2E が無ければ localhost でも AI を呼ぶ", async () => {

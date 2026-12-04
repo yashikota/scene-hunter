@@ -6,6 +6,7 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
+import type { HostRole } from "../../src/shared/cert";
 
 // e2e テストの共通の操作。1 人 = 1 つのブラウザコンテキスト（鍵と sessionStorage を分ける）。
 
@@ -32,8 +33,8 @@ export async function newPerson(
   });
   // 失敗したときに原因を読めるよう、コンソールと WebTransport の開閉を時刻つきで残す（diagnostics を参照）
   await context.addInitScript(() => {
-    const Native = globalThis.WebTransport as typeof WebTransport | undefined;
-    if (!Native) return;
+    if (typeof globalThis.WebTransport !== "function") return;
+    const Native = globalThis.WebTransport;
     let n = 0;
     globalThis.WebTransport = class extends Native {
       constructor(url: string | URL, options?: WebTransportOptions) {
@@ -92,7 +93,7 @@ export function roomCode(page: Page): string {
 }
 
 /** トップから部屋を作り、GM のロビーまで進む。部屋の番号を返す。 */
-export async function createRoom(gm: Person, role: "gm" | "admin" = "gm"): Promise<string> {
+export async function createRoom(gm: Person, role: HostRole = "gm"): Promise<string> {
   const { page } = gm;
   await page.goto("/");
   await page.getByRole("button", { name: "部屋を作る" }).click();

@@ -1,21 +1,23 @@
 import { useId, useState } from "react";
 import { m } from "../paraglide/messages";
 import { Button } from "../ui/Button";
+import type { HostRole } from "../../shared/cert";
 
 export function RoleSwitch({
-  role,
+  current,
   onSwitch,
   disabled = false,
 }: {
-  role: "gm" | "admin";
-  onSwitch(role: "gm" | "admin"): Promise<void>;
+  /** いまの役割。 */
+  current: HostRole;
+  onSwitch(next: HostRole): Promise<void>;
   disabled?: boolean;
 }) {
   const descriptionId = useId();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const choose = async (next: "gm" | "admin") => {
-    if (next === role || busy || disabled) return;
+  const choose = async (next: HostRole) => {
+    if (next === current || busy || disabled) return;
     setBusy(true);
     setFailed(false);
     try {
@@ -35,9 +37,9 @@ export function RoleSwitch({
         variant="quiet"
         aria-describedby={descriptionId}
         disabled={disabled || busy}
-        onClick={() => void choose(role === "gm" ? "admin" : "gm")}
+        onClick={() => void choose(current === "gm" ? "admin" : "gm")}
       >
-        {role === "gm" ? m.become_admin_button() : m.become_gm_button()}
+        {current === "gm" ? m.become_admin_button() : m.become_gm_button()}
       </Button>
       <p
         id={descriptionId}
@@ -45,7 +47,7 @@ export function RoleSwitch({
         style={{ margin: 0, fontSize: 13 }}
         aria-live="polite"
       >
-        {role === "admin" ? m.host_admin_help() : m.host_gm_help()}
+        {current === "admin" ? m.host_admin_help() : m.host_gm_help()}
       </p>
       {failed && (
         <p role="alert" className="sh-error">

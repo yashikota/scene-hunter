@@ -1,4 +1,5 @@
-import type { Role } from "../shared/cert";
+import { type Role, ROLES } from "../shared/cert";
+import { isOneOf, isRecord } from "../shared/guards";
 
 export interface RoomTokenPayload {
   room: string;
@@ -45,13 +46,12 @@ export async function issueRoomToken(secret: string, p: RoomTokenPayload): Promi
 }
 
 function isRoomTokenPayload(v: unknown): v is RoomTokenPayload {
-  if (v === null || typeof v !== "object") return false;
-  const o = v as Record<string, unknown>;
   return (
-    typeof o.room === "string" &&
-    (o.role === "gm" || o.role === "player" || o.role === "admin") &&
-    typeof o.pid === "string" &&
-    typeof o.exp === "number"
+    isRecord(v) &&
+    typeof v["room"] === "string" &&
+    isOneOf(ROLES, v["role"]) &&
+    typeof v["pid"] === "string" &&
+    typeof v["exp"] === "number"
   );
 }
 

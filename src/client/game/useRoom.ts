@@ -33,6 +33,7 @@ import {
   roomStatus,
   type RoomActions,
 } from "./roomActions";
+import type { Role } from "../../shared/cert";
 
 // 部屋の画面が使う 1 つの入り口。役割（GM / プレイヤー）に応じて GmEngine か PlayerEngine を回し、
 // 画面には同じ形の表示モデル（PlayerView）と操作（actions）を渡す。
@@ -42,10 +43,10 @@ import {
 //   → GM が「探しに行く」を押す（beginHunt）とプレイヤーのターンが始まる
 // - プレイヤー：SHA-256 → shutter を送る → アップロード → submit を送る（出し直しも同じ流れ）
 // - GM：picking に入ったら、写真を集めてハッシュを確かめ（photoChecked）、results を送る（resultsReady）
-// カメラと JPEG への変換（Task 16）は画面側で足す。
+// カメラと JPEG への変換は画面（GmTurn と PlayerTurn）が受け持つ。
 
 export interface Room {
-  role: "gm" | "player" | "admin";
+  role: Role;
   /** label は画面に出す名前（同じ名前の人がいれば「(2)」が付く）、name は自分で付けた名前。 */
   me: { pid: string; label: string; name: string };
   /** GM の名前（参加証の名前）。まだ分からなければ空文字。 */
@@ -71,8 +72,6 @@ const serverPub = (): string => import.meta.env.VITE_SERVER_PUBLIC_KEY ?? "";
 const nowMs = () => Date.now();
 /** 写真の取得が応答なしで止まったときにあきらめるまでの時間。 */
 const PHOTO_TIMEOUT_MS = 10_000;
-
-/** start に渡す GameId（tests はここから読む）。 */
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -132,7 +131,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
       if (cancelled) return;
       const verifier = new EnvelopeVerifier(serverPub(), code, () => Math.floor(nowMs() / 1000));
       if (hosting) {
-        const gm = new GmEngine(me, {
+        const gm = new GmEngine(meRef.current, {
           connector,
           verifier,
           privateKey,
@@ -146,7 +145,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
         made = { kind: "gm", gm };
       } else {
         // 使った seq は保存した方に入っている（state の me は seq を更新しない）
-        const player: PlayerEngine = new PlayerEngine(loadMe(code) ?? me, {
+        const player: PlayerEngine = new PlayerEngine(loadMe(code) ?? meRef.current, {
           connector,
           verifier,
           privateKey,
@@ -183,8 +182,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
       if (made?.kind === "player") made.player.close(linger.current);
       linger.current = 0;
     };
-    // me は pid と privateKey だけを見て張り直す（名前の変更などで接続を作り直さない）
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // me は pid と privateKey だけを見て張り直す（名前の変更などで接続を作り直さない。中身は meRef から読む）
   }, [code, hosting, me.pid, me.privateKey, rejoining, connector, updateMe, exit]);
 
   // 交代先に選ばれたら、交代証で GM の参加証を取り直す（再読み込みしても保存した交代証で続ける）。
@@ -237,12 +235,8 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
   const player = engine?.kind === "player" ? engine.player : undefined;
   const gmState = gm?.state;
   const playerView = player?.view;
-  const view = useMemo(
-    () => (gm ? gm.view() : (playerView ?? initialView())),
-    // gm.view() は gm.state から作るので、gmState が変わったら作り直す
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-    [gm, gmState, playerView, me.role],
-  );
+  const idleView = useMemo(() => initialView(), []);
+  const view = gm ? gm.currentView() : (playerView ?? idleView);
 
   // GM：ゲームの間は画面を消さない（GM の端末が止まると、撮影の時刻とヒントが狂う）。
   useWakeLock(gmState !== undefined && gmState.phase !== "lobby" && !gmState.dissolved);

@@ -33,7 +33,7 @@ export function GmTurn({ round, rounds, onPhoto }: GmTurnProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const blocked = cam.state === "denied" || cam.state === "unavailable";
+  const blockedBy = cam.state === "denied" || cam.state === "unavailable" ? cam.state : null;
 
   useEffect(() => {
     const url = draft?.url;
@@ -96,7 +96,7 @@ export function GmTurn({ round, rounds, onPhoto }: GmTurnProps) {
 
   return (
     <>
-      <div hidden={blocked}>
+      <div hidden={blockedBy !== null}>
         <Screen>
           <TopBar
             left={m.round_label({ round, rounds })}
@@ -161,9 +161,7 @@ export function GmTurn({ round, rounds, onPhoto }: GmTurnProps) {
           </div>
         </Screen>
       </div>
-      {blocked && (
-        <CameraBlocked reason={cam.state as "denied" | "unavailable"} onRetry={cam.retry} />
-      )}
+      {blockedBy !== null && <CameraBlocked reason={blockedBy} onRetry={cam.retry} />}
     </>
   );
 }

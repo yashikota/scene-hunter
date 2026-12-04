@@ -1,9 +1,10 @@
+import { isRecord } from "../../shared/guards";
 import { fitWithin } from "./encode";
 
 export type CameraError = "denied" | "unavailable";
 
 function toCameraError(e: unknown): CameraError {
-  const name = e instanceof Error ? e.name : (e as { name?: string } | null)?.name;
+  const name = isRecord(e) ? e["name"] : undefined;
   return name === "NotAllowedError" || name === "SecurityError" ? "denied" : "unavailable";
 }
 
@@ -13,7 +14,7 @@ function toCameraError(e: unknown): CameraError {
  * video には触らない。触ると、あとから始めた起動の video.play() が AbortError で中断されうる。
  */
 export async function startCamera(
-  video: HTMLVideoElement,
+  video: Pick<HTMLVideoElement, "srcObject" | "play">,
   signal?: AbortSignal,
 ): Promise<{ stop(): void } | { error: CameraError }> {
   let stream: MediaStream;

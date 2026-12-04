@@ -2,9 +2,21 @@
 // Playwright は Safari そのものを動かせない（同梱の WebKit だけを動かす）ので、
 // テストの実行・待ち合わせ・レポートは Playwright Test に任せ、ブラウザの操作だけをここで WebDriver に送る。
 
+import * as v from "valibot";
+
 const ELEMENT = "element-6066-11e4-a52f-4f8c75cd3d1f";
 
-export type ElementRef = Record<string, string>;
+/** WebDriver の要素への参照（{ "element-6066-…": id }）。 */
+const ElementRef = v.record(v.string(), v.string());
+export type ElementRef = v.InferOutput<typeof ElementRef>;
+const ElementRefs = v.array(ElementRef);
+
+const NewSession = v.object({
+  sessionId: v.string(),
+  capabilities: v.record(v.string(), v.unknown()),
+});
+
+const Failure = v.object({ error: v.string(), message: v.optional(v.string()) });
 
 /** 要素の id。W3C の鍵（ELEMENT）で返すはずだが、古い "ELEMENT" の鍵で返す実装もあるので両方を見る。 */
 function elementId(el: ElementRef): string {
@@ -47,10 +59,7 @@ export class SafariSession {
     const res = await call(base, "POST", "/session", {
       capabilities: { alwaysMatch: { browserName: "safari" } },
     });
-    const { sessionId, capabilities } = res as {
-      sessionId: string;
-      capabilities: Record<string, unknown>;
-    };
+    const { sessionId, capabilities } = v.parse(NewSession, res);
     const session = new SafariSession(base, sessionId, capabilities);
     await session.cmd("POST", "/timeouts", { script: 180_000, pageLoad: 60_000 });
     return session;
@@ -69,18 +78,31 @@ export class SafariSession {
     return this.cmd("POST", "/url", { url });
   }
 
-  url(): Promise<string> {
-    return this.cmd("GET", "/url") as Promise<string>;
+  async url(): Promise<string> {
+    return v.parse(v.string(), await this.cmd("GET", "/url"));
   }
 
-  /** ページで関数の本体を動かす（arguments で引数を受け取る）。 */
-  exec<T = unknown>(script: string, ...args: unknown[]): Promise<T> {
-    return this.cmd("POST", "/execute/sync", { script, args }) as Promise<T>;
+  /** ページで関数の本体を動かす（arguments で引数を受け取る）。返り値は使わない。 */
+  async run(script: string, ...args: unknown[]): Promise<void> {
+    await this.cmd("POST", "/execute/sync", { script, args });
   }
 
-  /** 最後の引数のコールバックで値を返す非同期のスクリプト。 */
-  execAsync<T = unknown>(script: string, ...args: unknown[]): Promise<T> {
-    return this.cmd("POST", "/execute/async", { script, args }) as Promise<T>;
+  /** ページで関数の本体を動かし、返り値を schema で確かめて返す。 */
+  async exec<S extends v.GenericSchema>(
+    schema: S,
+    script: string,
+    ...args: unknown[]
+  ): Promise<v.InferOutput<S>> {
+    return v.parse(schema, await this.cmd("POST", "/execute/sync", { script, args }));
+  }
+
+  /** 最後の引数のコールバックで値を返す非同期のスクリプト。返り値は schema で確かめる。 */
+  async execAsync<S extends v.GenericSchema>(
+    schema: S,
+    script: string,
+    ...args: unknown[]
+  ): Promise<v.InferOutput<S>> {
+    return v.parse(schema, await this.cmd("POST", "/execute/async", { script, args }));
   }
 
   /**
@@ -88,9 +110,10 @@ export class SafariSession {
    * GM のウィンドウでカメラが「起動しています」のまま進まなかったので、タブにする。
    */
   async newTab(): Promise<string> {
-    const { handle } = (await this.cmd("POST", "/window/new", { type: "tab" })) as {
-      handle: string;
-    };
+    const { handle } = v.parse(
+      v.object({ handle: v.string() }),
+      await this.cmd("POST", "/window/new", { type: "tab" }),
+    );
     await this.switchTo(handle);
     return handle;
   }
@@ -99,30 +122,24 @@ export class SafariSession {
     await this.cmd("POST", "/window", { handle });
   }
 
-  currentWindow(): Promise<string> {
-    return this.cmd("GET", "/window") as Promise<string>;
+  async currentWindow(): Promise<string> {
+    return v.parse(v.string(), await this.cmd("GET", "/window"));
   }
 
-  windows(): Promise<string[]> {
-    return this.cmd("GET", "/window/handles") as Promise<string[]>;
+  async windows(): Promise<string[]> {
+    return v.parse(v.array(v.string()), await this.cmd("GET", "/window/handles"));
   }
 
   /** ネイティブのクリック（信頼されたイベント）で押す。 */
   async click(el: ElementRef): Promise<void> {
     // 固定のヘッダーやトーストに隠れて押せない（click intercepted）ことがあるので、画面の中央に寄せてから押す
-    await this.exec("arguments[0].scrollIntoView({ block: 'center', inline: 'center' })", el);
+    await this.run("arguments[0].scrollIntoView({ block: 'center', inline: 'center' })", el);
     await this.cmd("POST", `/element/${elementId(el)}/click`, {});
   }
 
   async type(el: ElementRef, text: string): Promise<void> {
     await this.cmd("POST", `/element/${elementId(el)}/clear`, {});
     await this.cmd("POST", `/element/${elementId(el)}/value`, { text });
-  }
-
-  async screenshot(): Promise<Buffer> {
-    const png = await this.cmd("GET", "/screenshot");
-    if (typeof png !== "string") throw new TypeError("screenshot: not a base64 string");
-    return Buffer.from(png, "base64");
   }
 
   async quit(): Promise<void> {
@@ -160,7 +177,8 @@ export class SafariSession {
    */
   async findByScript(script: string, ...args: unknown[]): Promise<ElementRef[]> {
     const mark = `wd${Date.now()}${Math.random().toString(36).slice(2)}`;
-    const count = await this.exec<number>(
+    const count = await this.exec(
+      v.number(),
       `const found = (function () { ${script} }).apply(null, arguments[0]);
        const list = found == null ? [] : Array.isArray(found) ? found : [found];
        list.forEach((el) => el.setAttribute("data-wd", arguments[1]));
@@ -169,10 +187,10 @@ export class SafariSession {
       mark,
     );
     if (count === 0) return [];
-    return (await this.cmd("POST", "/elements", {
-      using: "css selector",
-      value: `[data-wd="${mark}"]`,
-    })) as ElementRef[];
+    return v.parse(
+      ElementRefs,
+      await this.cmd("POST", "/elements", { using: "css selector", value: `[data-wd="${mark}"]` }),
+    );
   }
 
   /** 見えていて押せる、名前が label に合うボタンを探す。 */
@@ -210,7 +228,7 @@ export class SafariSession {
     await this.waitFor(
       `input ${selector}`,
       async () => {
-        const el = await this.exec<ElementRef | null>(
+        const [el] = await this.findByScript(
           "return document.querySelector(arguments[0])",
           selector,
         );
@@ -223,7 +241,7 @@ export class SafariSession {
   }
 
   bodyText(): Promise<string> {
-    return this.exec<string>("return document.body ? document.body.innerText : ''");
+    return this.exec(v.string(), "return document.body ? document.body.innerText : ''");
   }
 
   async waitText(text: string | RegExp, timeout = 30_000): Promise<void> {
@@ -246,16 +264,14 @@ async function call(base: string, method: string, path: string, body?: unknown):
       : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(240_000),
   });
-  const json = (await res.json().catch(() => ({}))) as { value?: unknown };
-  const failure =
-    json.value && typeof json.value === "object" && "error" in json.value
-      ? (json.value as { error?: string; message?: string })
-      : undefined;
-  if (!res.ok || failure?.error) {
+  const json: unknown = await res.json().catch(() => ({}));
+  const value = v.is(v.object({ value: v.unknown() }), json) ? json.value : undefined;
+  const failure = v.is(Failure, value) ? value : undefined;
+  if (!res.ok || failure) {
     throw new WebDriverError(
       failure?.error ?? `HTTP ${res.status}`,
       `${method} ${path.replace(/^\/session\/[^/]+/, "")} ${failure?.message ?? ""}`,
     );
   }
-  return json.value;
+  return value;
 }
