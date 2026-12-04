@@ -1,8 +1,8 @@
 // テストで使う、形の正しい資格（参加証、交代証、Me）の雛形。中身の署名は本物ではない。
 import type { Me } from "../../../src/client/game/membership";
+import type { RoomRecord } from "../../../src/server/roomStore";
 import type { Cert, CertBody, TransferBody, TransferCert } from "../../../src/shared/cert";
 
-export { ROOM } from "../moqKeys";
 import { ROOM } from "../moqKeys";
 
 export const fakeCert = (o: Partial<CertBody> = {}): Cert => ({
@@ -38,5 +38,19 @@ export const makeMe = (o: Partial<Me> = {}): Me => ({
   rounds: 3,
   limitSec: 60,
   seq: 0,
+  ...o,
+});
+
+/** KV に置く部屋の記録。 */
+export const roomRecord = (o: Partial<RoomRecord> = {}): RoomRecord => ({
+  code: ROOM,
+  relayUid: "u",
+  moqToken: "t",
+  locale: "ja",
+  rounds: 3,
+  limitSec: 60,
+  createdAt: 0,
+  gmPid: "gm",
+  gmSince: 0,
   ...o,
 });

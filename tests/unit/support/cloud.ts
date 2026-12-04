@@ -40,9 +40,12 @@ export async function withContext<T>(
   env: object = {},
 ): Promise<Awaited<T>> {
   let out: { value: Awaited<T> } | undefined;
-  await invoke(async (c) => {
-    out = { value: await f(c) };
-  }, { url, env });
+  await invoke(
+    async (c) => {
+      out = { value: await f(c) };
+    },
+    { url, env },
+  );
   if (!out) throw new Error("handler was not called");
   return out.value;
 }

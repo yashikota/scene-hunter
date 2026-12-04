@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { invoke, statusAndBody, withContext } from "./support/cloud";
+import { roomRecord } from "./support/fixtures";
 import { exportPrivateKey, generateKeyPair } from "../../src/shared/crypto";
 import { MAX_PHOTO_BYTES } from "../../src/server/presign";
 import {
@@ -265,7 +266,7 @@ describe("POST /api/rooms/:code/hints", () => {
         body: JSON.stringify({ key }),
       },
       env: {
-        KV: { get: async () => ({ code: "123456", gmPid: "gm1", gmSince: 0, locale: "ja" }) },
+        KV: { get: async () => roomRecord({ code: "123456", gmPid: "gm1" }) },
         STORAGE: { get: async () => ({ size: 3, arrayBuffer: async () => new ArrayBuffer(3) }) },
         RL_HINTS: { limit: async () => ({ success: true }) },
       },

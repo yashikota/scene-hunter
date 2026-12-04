@@ -9,7 +9,7 @@ export interface JsonKv {
 }
 
 /** R2 の 1 つのオブジェクトのうち、読むところ。 */
-export interface StoredObject {
+interface StoredObject {
   size: number;
   arrayBuffer(): Promise<ArrayBuffer>;
 }

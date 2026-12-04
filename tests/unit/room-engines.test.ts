@@ -21,6 +21,8 @@ import { PLAYER_TRACK_MAX_AGE_MS } from "../../src/client/moq/gmInbox";
 import { makeIdentities, ROOM } from "./moqKeys";
 import { encodeFrame } from "../../src/client/game/wire";
 import { seal } from "../../src/shared/envelope";
+import { loadLink } from "../../src/client/game/gmPersist";
+import { frameBody } from "./support/frames";
 
 type Identity = Awaited<ReturnType<Awaited<ReturnType<typeof makeIdentities>>["mk"]>>;
 
@@ -73,7 +75,8 @@ async function setup() {
   return { relay, startGm, startPlayer };
 }
 
-const read = (key: string) => JSON.parse(localStorage.getItem(key) ?? "null");
+/** GM が保存した gm/{epoch} の続き番号。 */
+const savedLink = () => loadLink(ROOM);
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.useRealTimers());
@@ -86,7 +89,7 @@ describe("GmEngine", () => {
     a.dispatch({ type: "playerJoined", pid: "p1", name: "A", at: 0 }); // lobby イベント（seq 0）
     await a.flush();
     a.close();
-    expect(read(`sh:gmlink:${ROOM}`)).toMatchObject({ epoch: 1, eventSeq: 0 });
+    expect(savedLink()).toMatchObject({ epoch: 1, eventSeq: 0 });
 
     const b = startGm();
     expect(b.epoch).toBe(2);
@@ -95,7 +98,7 @@ describe("GmEngine", () => {
     b.dispatch({ type: "playerJoined", pid: "p2", name: "B", at: 0 });
     await b.flush();
     b.close();
-    expect(read(`sh:gmlink:${ROOM}`)).toMatchObject({ epoch: 2, eventSeq: 1 });
+    expect(savedLink()).toMatchObject({ epoch: 2, eventSeq: 1 });
   });
 
   it("再開した GM は、ゲームの途中で出た人の p/{pid} を購読しない", async () => {
@@ -184,7 +187,7 @@ describe("GM とプレイヤー（偽の Relay）", () => {
     await vi.waitFor(() => expect(p.view.players).toHaveLength(1));
     gm.dispatch({ type: "start", gameId: "g1" });
     await vi.waitFor(() => expect(p.view.phase).toBe("gmTurn"));
-    expect(p.view.lastSeq).toBe(read(`sh:gmlink:${ROOM}`).eventSeq);
+    expect(p.view.lastSeq).toBe(savedLink().eventSeq);
     // 送ったのは join だけ（resync は無い）
     const sent = relay.tracks.get("p/alice#events")!.groups.flat();
     expect(sent).toHaveLength(1);
@@ -209,11 +212,7 @@ describe("GM とプレイヤー（偽の Relay）", () => {
     }
     await gm.flush();
     const groups = relay.tracks.get("gm/1#events")!.groups;
-    const types = groups.map((g) =>
-      g.map(
-        (b) => (JSON.parse(new TextDecoder().decode(b)) as { body: { type: string } }).body.type,
-      ),
-    );
+    const types = groups.map((g) => g.map((b) => frameBody(b).type));
     const toggles = Array.from({ length: 2 * GM_GROUP_MAX_FRAMES }, (_, i) =>
       i % 2 ? "hinting" : "hint_error",
     );
@@ -229,7 +228,7 @@ describe("GM とプレイヤー（偽の Relay）", () => {
     expect(Math.max(...groups.map((g) => g.length))).toBe(GM_GROUP_MAX_FRAMES);
     expect(groups.flat()).toHaveLength(6 + 2 + 2 * GM_GROUP_MAX_FRAMES);
     // プレイヤーは区切りをまたいで全部受け取り、resync を送らない
-    await vi.waitFor(() => expect(p.view.lastSeq).toBe(read(`sh:gmlink:${ROOM}`).eventSeq));
+    await vi.waitFor(() => expect(p.view.lastSeq).toBe(savedLink().eventSeq));
     expect(p.view.phase).toBe("hinting");
     expect(relay.tracks.get("p/alice#events")!.groups.flat()).toHaveLength(1);
     // 区切りの直前のフレームを読み捨てないよう、events は古いグループも読み切る
@@ -250,9 +249,9 @@ describe("GM とプレイヤー（偽の Relay）", () => {
     gm.dispatch({ type: "dissolve" });
     await vi.waitFor(() => expect(p.view.phase).toBe("dissolved"));
     // 解散した GM は以後スナップショットを書かない
-    const before = read(`sh:gmlink:${ROOM}`).snapshotSeq;
+    const before = savedLink().snapshotSeq;
     gm.dispatch({ type: "playerJoined", pid: "x", name: "x", at: 0 });
-    expect(read(`sh:gmlink:${ROOM}`).snapshotSeq).toBe(before);
+    expect(savedLink().snapshotSeq).toBe(before);
     expect(p.view.phase).toBe("dissolved");
     p.close();
     gm.close();
@@ -602,8 +601,7 @@ describe("GM の接続切れ（偽の Relay）", () => {
 });
 
 describe("自分の接続が切れたとき（偽の Relay）", () => {
-  const bodyOf = (b: Uint8Array) =>
-    (JSON.parse(new TextDecoder().decode(b)) as { body: { type: string; seq: number } }).body;
+  const bodyOf = frameBody;
   const quiet = () => vi.spyOn(console, "warn").mockImplementation(() => {});
 
   it("GM は epoch を 1 つ上げてつなぎ直し、状態とイベントの seq を続ける。プレイヤーは新しい epoch に乗り換える", async () => {
@@ -617,7 +615,7 @@ describe("自分の接続が切れたとき（偽の Relay）", () => {
       const main = relay.connections.find((c) => c.publishes.some((x) => x.path === "gm/1"))!;
       main.drop();
       await vi.waitFor(() => expect(gm.epoch).toBe(2));
-      expect(read(`sh:gmlink:${ROOM}`)).toMatchObject({ epoch: 2 });
+      expect(savedLink()).toMatchObject({ epoch: 2 });
       // つながるまで（1 秒待つ）のイベントは貯めておき、新しい epoch で届ける
       gm.dispatch({ type: "start", gameId: "g1" });
       await vi.waitFor(() => expect(p.epoch).toBe(2), { timeout: 4000 });
@@ -1012,8 +1010,7 @@ describe("プレイヤーの Track のグループと seq（偽の Relay）", ()
     p.start();
     await vi.waitFor(() => expect(gm.state.players.alice).toBeDefined());
     const groups = () => relay.tracks.get("p/alice#events")?.groups ?? [];
-    const decode = (b: Uint8Array) =>
-      JSON.parse(new TextDecoder().decode(b)).body as { type: string; seq: number };
+    const decode = frameBody;
     return {
       gm,
       p,

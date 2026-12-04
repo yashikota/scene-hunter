@@ -21,6 +21,5 @@
     "*.ts"
   ],
   "ignore": ["src/client/routeTree.gen.ts"],
-  "ignoreDependencies": ["axe-core"],
   "ignoreBinaries": ["ffmpeg"]
 }

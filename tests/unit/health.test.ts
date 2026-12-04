@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { GET } from "../../routes/api/health";
 import { invoke } from "./support/cloud";
+import { roomRecord } from "./support/fixtures";
 
 // 回数制限の binding を選ぶとき e2e のモードか（SH_E2E）を読む。worker の外なので void/env を差し替える。
 vi.mock("void/env", () => ({ env: {} }));
@@ -21,7 +22,9 @@ describe("GET /api/rooms/:code", async () => {
       init: { headers: { "cf-connecting-ip": "203.0.113.1" } },
       env: {
         RL_JOIN: { limit: async () => ({ success: ok }) },
-        KV: { get: async (k: string) => (k === "room:111111" ? { code: "111111" } : null) },
+        KV: {
+          get: async (k: string) => (k === "room:111111" ? roomRecord({ code: "111111" }) : null),
+        },
       },
     });
 

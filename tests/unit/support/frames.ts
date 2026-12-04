@@ -9,3 +9,10 @@ export type ReadFrame = v.InferOutput<typeof EnvelopeSchema>;
 export function readFrame(bytes: Uint8Array): ReadFrame {
   return v.parse(EnvelopeSchema, parseJson(new TextDecoder().decode(bytes)));
 }
+
+const HeaderSchema = v.looseObject({ type: v.string(), seq: v.number() });
+
+/** フレームの本文の type と seq（ほかの項目もそのまま入る）。 */
+export function frameBody(bytes: Uint8Array): v.InferOutput<typeof HeaderSchema> {
+  return v.parse(HeaderSchema, readFrame(bytes).body);
+}

@@ -17,9 +17,3 @@ export function memoryKv(map = new Map<string, string>()): JsonKv & { map: Map<s
     },
   };
 }
-
-/** KV に置かれた JSON を読む（無ければ undefined）。 */
-export function readKv(kv: { map: Map<string, string> }, key: string): unknown {
-  const v = kv.map.get(key);
-  return v === undefined ? undefined : parseJson(v);
-}

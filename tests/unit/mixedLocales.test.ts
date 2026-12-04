@@ -142,7 +142,8 @@ describe("言語ごとのヒントの配信", () => {
 });
 
 describe("プレイヤーの画面", () => {
-  const ev = (seq: number, b: object) => ({ pid: "gm", seq, epoch: 1, ...b }) as GmEvent;
+  const ev = (seq: number, b: object): GmEvent =>
+    v.parse(GmEventSchema, { pid: "gm", seq, epoch: 1, ...b });
 
   it("届いた言語別のヒントを覚え、自分の言語で出す（無ければ先頭の言語）", () => {
     let view = applyEvent(initialView(), ev(0, { type: "gm_turn", round: 1, gameId: "g" }), 0);

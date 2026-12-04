@@ -133,7 +133,9 @@ describe("createRoom", () => {
     e2e.d.moqUrl = (t) => `http://localhost:4443/${t}`;
     const k = await createRoom(e2e.d, { ...input, pubkey });
     expect(k.moqUrl).toBe("http://localhost:4443/TOKEN1");
-    expect(await joinRoom(e2e.d, k.code, { ...input, pubkey })).toMatchObject({ moqUrl: "http://localhost:4443/TOKEN1" });
+    expect(await joinRoom(e2e.d, k.code, { ...input, pubkey })).toMatchObject({
+      moqUrl: "http://localhost:4443/TOKEN1",
+    });
   });
 
   it("名前の前後の空白を落とす", async () => {

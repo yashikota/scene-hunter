@@ -25,7 +25,10 @@ const created = {
 function fakeFetch(status: number, body: unknown) {
   const calls: { url: string; init: RequestInit | undefined }[] = [];
   const f: typeof fetch = async (input, init) => {
-    calls.push({ url: typeof input === "string" ? input : input instanceof URL ? input.href : input.url, init });
+    calls.push({
+      url: typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+      init,
+    });
     return new Response(JSON.stringify(body), { status });
   };
   return { f, calls };

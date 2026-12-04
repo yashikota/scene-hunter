@@ -79,9 +79,7 @@ describe("cert", () => {
     const cert = await issueCert(a.privateKey, body());
     expect(await verifyCert(await exportPublicKey(b.publicKey), cert, "123456", 1000)).toBe(false);
     expect(await verifyCert("bad", cert, "123456", 1000)).toBe(false);
-    expect(
-      await verifyCert(await exportPublicKey(a.publicKey), null, "123456", 1000),
-    ).toBe(false);
+    expect(await verifyCert(await exportPublicKey(a.publicKey), null, "123456", 1000)).toBe(false);
   });
   it("transfer cert verifies with same rules", async () => {
     const server = await generateKeyPair();
