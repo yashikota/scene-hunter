@@ -15,6 +15,7 @@
     "typecheck": "void prepare && tsc --noEmit",
     "lint": "vp lint --deny-warnings --report-unused-disable-directives-severity=error",
     "deploy:settings": "node scripts/apply-script-settings.mjs",
+    "knip": "knip",
     "fmt": "vp fmt",
     "fmt:check": "vp fmt --check"
   },
@@ -39,6 +40,7 @@
     "aws4fetch": "^1.0.20",
     "axe-core": "4.13.0",
     "happy-dom": "^20.14.6",
+    "knip": "^6.51.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.0.2",

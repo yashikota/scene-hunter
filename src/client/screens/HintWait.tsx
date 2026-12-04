@@ -4,7 +4,7 @@ import { TopBar } from "../ui/TopBar";
 import { RoomBadge } from "../ui/RoomCode";
 
 /** バーが 90 % 近くまで伸びるまでの秒数。AI の応答は数秒から 1 分以上までばらつくので、満タンにはしない。 */
-export const HINT_WAIT_EASE_SEC = 30;
+const HINT_WAIT_EASE_SEC = 30;
 
 /**
  * ヒントを作っている間の待ち（GM もプレイヤーも同じ）。経過に合わせて伸びるバーだけを出す。

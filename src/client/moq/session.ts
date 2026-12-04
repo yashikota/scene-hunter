@@ -32,7 +32,7 @@ export interface MoqTrackWriter {
   appendGroup(): MoqGroupWriter;
 }
 
-export interface MoqGroupWriter {
+interface MoqGroupWriter {
   writeFrame(bytes: Uint8Array): void;
   close(): void;
 }

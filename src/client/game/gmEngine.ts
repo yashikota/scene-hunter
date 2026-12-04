@@ -23,19 +23,19 @@ import { encodeFrame, keepStarting } from "./wire";
 // 状態が変わるたびと 5 秒ごとに state にスナップショットを書き、localStorage に保存する。
 // プレイヤーの p/{pid} は announce で見つけて GmInbox で受ける。
 
-export const TICK_MS = 250;
-export const SNAPSHOT_EVERY_MS = 5000;
+const TICK_MS = 250;
+const SNAPSHOT_EVERY_MS = 5000;
 /** resync の要求に応えてスナップショットを書く最短の間隔。 */
 const RESYNC_MIN_MS = 1000;
 /** この時間、何のメッセージも届かなかったプレイヤーを away にする（プレイヤーは PING_EVERY_MS ごとに ping を送る）。 */
-export const PRESENCE_TIMEOUT_MS = 20_000;
+const PRESENCE_TIMEOUT_MS = 20_000;
 /** away の判定を見直す間隔。 */
 const PRESENCE_CHECK_MS = 1000;
 /**
  * 前の判定からこれより長く空いたら、GM のタブが止まっていた（画面のロックなど）とみなす。
  * その間はプレイヤーのメッセージも処理できていないので、全員の最後の時刻を今にし直す。
  */
-export const PRESENCE_SUSPEND_GAP_MS = 5000;
+const PRESENCE_SUSPEND_GAP_MS = 5000;
 /**
  * away のメッセージは、その人の away を前に切り替えてからこの間隔の間は受け付けない
  * （away と ping を交互に送って、GM にスナップショットやロビーのイベントを書かせ続けることができないように）。
@@ -49,9 +49,9 @@ const PLAYER_PREFIX = "p/";
  * 切れたセッションが RECONNECT_STABLE_MS 以上続いていればすぐ、そうでなければ RECONNECT_MIN_MS から倍々
  * （上限 RECONNECT_MAX_MS）待ってからつなぐ（つないではすぐ切れる回線で epoch を上げ続けないように）。
  */
-export const RECONNECT_STABLE_MS = 30_000;
-export const RECONNECT_MIN_MS = 1000;
-export const RECONNECT_MAX_MS = 8000;
+const RECONNECT_STABLE_MS = 30_000;
+const RECONNECT_MIN_MS = 1000;
+const RECONNECT_MAX_MS = 8000;
 /**
  * gm/{epoch} の events は、lobby と gm_turn の直前（それより前の経過はスナップショットが持つ）と、
  * このフレーム数かこの時間を超えたときに新しいグループに切り替える。新しく購読した人（後から入った人、
@@ -61,7 +61,7 @@ export const RECONNECT_MAX_MS = 8000;
  * GM_EVENTS_MAX_AGE_MS まで読み切るので取りこぼさない。
  */
 export const GM_GROUP_MAX_FRAMES = 32;
-export const GM_GROUP_MAX_MS = 60_000;
+const GM_GROUP_MAX_MS = 60_000;
 
 /** gm/{epoch} の epoch と、イベントとスナップショットそれぞれの最後の seq。GM の状態と一緒に保存する。 */
 interface Link {

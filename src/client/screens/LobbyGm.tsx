@@ -35,7 +35,7 @@ const TILE_IN = {
   transition: { type: "spring", stiffness: 500, damping: 20 },
 } as const;
 /** 通信が切れたらしい人と出た人に添える「通信なし」「退出」。 */
-export const AwayNote = ({ p }: { p: { away?: boolean; left?: boolean } }) =>
+const AwayNote = ({ p }: { p: { away?: boolean; left?: boolean } }) =>
   p.left || p.away ? (
     <span className="sh-sub" style={{ fontSize: 12 }}>
       {m.status_note({ status: p.left ? m.status_left() : m.status_away() })}

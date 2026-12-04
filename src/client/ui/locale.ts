@@ -13,7 +13,7 @@ export function switchLocale(locale: Locale): void {
 const LOCALE_KEY = "sh:locale";
 
 /** 前に選んだ言語。選んでいなければ、または読めなければ null。 */
-export function loadSavedLocale(): Locale | null {
+function loadSavedLocale(): Locale | null {
   try {
     const l = localStorage.getItem(LOCALE_KEY);
     return isLocale(l) ? l : null;

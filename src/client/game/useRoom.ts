@@ -34,7 +34,7 @@ import { initialView, type PlayerView } from "./playerView";
 // - GM：picking に入ったら、写真を集めてハッシュを確かめ（photoChecked）、results を送る（resultsReady）
 // カメラと JPEG への変換（Task 16）は画面側で足す。
 
-export interface RoomActions {
+interface RoomActions {
   switchRole(role: "gm" | "admin"): Promise<void>;
   start(): void;
   /** 撮った写真（encodeJpeg 済み）を出す。GM はお題、プレイヤーは提出。失敗は reject する。 */

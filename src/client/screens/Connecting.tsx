@@ -14,7 +14,7 @@ const TITLE: Record<WaitKind, () => string> = {
 };
 
 /** 部屋が見えるようになるまでの目安（最大 60 秒）。バーはこの時間で伸び切る。 */
-export const PREPARING_FILL_SEC = 50;
+const PREPARING_FILL_SEC = 50;
 
 /**
  * 部屋につなぐまで、または GM の交代の途中の待ち。文は出さず、題と動きだけにする。

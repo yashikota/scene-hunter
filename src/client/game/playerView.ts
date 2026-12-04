@@ -7,7 +7,7 @@ import type { Phase } from "./gmMachine";
 type Results = NonNullable<GmSnapshot["results"]>;
 type Ranking = NonNullable<GmSnapshot["ranking"]>;
 
-export interface ViewPlayer {
+interface ViewPlayer {
   pid: string;
   label: string;
   total: number;

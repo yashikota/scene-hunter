@@ -30,7 +30,7 @@ const PHASE_ORDER: readonly Phase[] = [
   "final",
 ];
 
-export interface GmPlayer {
+interface GmPlayer {
   name: string;
   /** 同じ名前の人と区別するための表示名（例：「はるか (2)」）。 */
   label: string;
@@ -206,13 +206,13 @@ export function gameLocalesOf(s: GmState, hostLocales: readonly Locale[] | undef
 }
 
 /** プレイヤーのターンが始まる前に入った人だけが、そのラウンドに提出できる。 */
-export function isEligible(p: GmPlayer, round: number): boolean {
+function isEligible(p: GmPlayer, round: number): boolean {
   const { joinedAt } = p;
   if (joinedAt.round !== round) return joinedAt.round < round;
   return PHASE_ORDER.indexOf(joinedAt.phase) < PHASE_ORDER.indexOf("playerTurn");
 }
 
-export const eligiblePids = (s: GmState): string[] =>
+const eligiblePids = (s: GmState): string[] =>
   Object.entries(s.players)
     .filter(([, p]) => isEligible(p, s.round))
     .map(([pid]) => pid);
