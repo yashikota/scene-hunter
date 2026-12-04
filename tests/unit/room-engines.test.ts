@@ -761,7 +761,7 @@ describe("部屋を出る、通信が切れる（偽の Relay）", () => {
       malloryId.kp.privateKey,
       malloryId.cert as Cert,
     );
-    // alice と mallory は別の Track なので、どちらの join が先に処理されるかは決まらない
+    // 2 つの Track の join は署名の確かめが非同期に進むので、どちらが先に入るかは決まらない
     await vi.waitFor(() =>
       expect(Object.keys(gm.state.players).sort()).toEqual(["alice", "mallory"]),
     );
