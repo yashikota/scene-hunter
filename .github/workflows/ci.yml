@@ -35,6 +35,9 @@ jobs:
       # 型情報つきの lint。警告も、使われていない無効化コメントもエラーにする
       - name: Lint
         run: pnpm lint
+      # Modern Web Guidance の legacy-scan。古い Web の書き方が見つかったら落とす（scripts/check-modern-web.mjs）
+      - name: Modern Web Guidance
+        run: pnpm lint:web
       - name: Typecheck
         run: pnpm typecheck
       # 使われていないファイル、export、依存

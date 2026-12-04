@@ -125,19 +125,12 @@ export function PlayerSubmitted({
           <span>{m.everyone_submitted()}</span>
           <span>{m.people_ratio({ done: submitted, total })}</span>
         </div>
-        <span
-          className="sh-bar"
-          role="progressbar"
+        <progress
+          className="sh-progress"
           aria-label={m.everyone_submitted()}
-          aria-valuemin={0}
-          aria-valuemax={total}
-          aria-valuenow={submitted}
-        >
-          <span
-            className="sh-bar-fill"
-            style={{ transform: `scaleX(${total > 0 ? submitted / total : 0})` }}
-          />
-        </span>
+          max={Math.max(total, 1)}
+          value={submitted}
+        />
       </Card>
     </Screen>
   );
