@@ -1,5 +1,5 @@
 // すべての言語の紹介動画を書き出す（out/promo-{言語}-{wide|tall}.mp4）。
-// 先に node scripts/capture-clips.mjs で画面の動画を撮っておく。
+// 先に node scripts/capture-clips.ts で画面の動画を撮っておく。
 // SH_LOCALES=ja,en で言語を、SH_SHAPES=wide で形をしぼれる。書き出し済みの動画は飛ばす（SH_FORCE=1 で作り直す）。
 // Remotion の Chrome を落とせない環境では REMOTION_CHROME に Chromium の場所を入れる。
 import { existsSync, mkdirSync, renameSync } from "node:fs";
@@ -7,22 +7,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundle } from "@remotion/bundler";
 import { renderMedia, selectComposition } from "@remotion/renderer";
+import { LOCALES as ALL_LOCALES } from "../src/locales.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, "..", "out");
-const LOCALES = process.env.SH_LOCALES?.split(",") ?? [
-  "ja",
-  "en",
-  "zh-Hans",
-  "zh-Hant",
-  "ko",
-  "es",
-  "fr",
-  "de",
-  "pt-BR",
-  "id",
-  "vi",
-];
+const LOCALES: readonly string[] = process.env.SH_LOCALES?.split(",") ?? ALL_LOCALES;
 const SHAPES = process.env.SH_SHAPES?.split(",") ?? ["wide", "tall"];
 const browserExecutable = process.env.REMOTION_CHROME ?? null;
 
