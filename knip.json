@@ -5,7 +5,7 @@
     "crons/**/*.ts",
     "env.ts",
     "void.config.ts",
-    "scripts/*.mjs",
+    "scripts/**/*.mjs",
     "src/client/prerender.tsx",
     "tests/unit/**/*.test.{ts,tsx}",
     "tests/e2e/**/*.spec.ts",
@@ -17,7 +17,7 @@
     "routes/**/*.ts",
     "crons/**/*.ts",
     "tests/**/*.{ts,tsx}",
-    "scripts/*.mjs",
+    "scripts/**/*.mjs",
     "*.ts"
   ],
   "ignore": ["src/client/routeTree.gen.ts"],

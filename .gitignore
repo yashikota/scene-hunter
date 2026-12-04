@@ -15,3 +15,6 @@ playwright-report/
 docs/superpowers/
 coverage/
 .cloudflare/
+
+# LP の画面一覧の撮影に使う風景（scripts/lp-screens/sample_photos.py で作る）
+scripts/lp-screens/samples/
