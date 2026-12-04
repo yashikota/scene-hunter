@@ -65,6 +65,58 @@ jobs:
             exit 1
           fi
 
+  # 決定的シミュレーションテスト（tests/dst、docs/dst.md）。メッセージの届く順番・暗号の終わる順番・回線の切断を
+  # シードで変えて、本物の GmEngine / PlayerEngine と @moq/net をメモリの Relay の上で回す。落ちたら出るシードで再現できる。
+  dst:
+    name: dst
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: DST
+        run: pnpm dst
+        env:
+          SH_DST_RUNS: "100"
+          # プロファイル（20 種類）は 1 回が数秒かかるので、シードは少なめに
+          SH_DST_PROFILE_RUNS: "8"
+
+  # spec/ の TLA+ のモデル（GM の交代の手順）を TLC で検査する（docs/verification.md）。今のコードの設定では全部の性質が
+  # 成り立ち、直す前の設定（spec/bugs）では破れることを確かめる。TLC は TLA+ の公式リリースの jar を、ハッシュを確かめて使う。
+  tla:
+    name: tla
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      TLA2TOOLS_URL: https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+      TLA2TOOLS_SHA256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download TLC
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/tla2tools.jar" "$TLA2TOOLS_URL"
+          actual=$(sha256sum "$RUNNER_TEMP/tla2tools.jar" | cut -d' ' -f1)
+          echo "tla2tools.jar sha256: $actual"
+          if [ "$actual" != "$TLA2TOOLS_SHA256" ]; then
+            echo "::error::tla2tools.jar のハッシュが違う（$actual）"
+            exit 1
+          fi
+      - name: TLC
+        run: TLA2TOOLS="$RUNNER_TEMP/tla2tools.jar" scripts/tlc.sh
+
   # 依存の既知の脆弱性（high 以上）
   audit:
     name: audit

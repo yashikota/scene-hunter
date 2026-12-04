@@ -9,7 +9,7 @@ export const enc = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
 export async function makeIdentities() {
   const server = await generateKeyPair();
   const serverPub = await exportPublicKey(server.publicKey);
-  const mk = async (pid: string, role: CertBody["role"]) => {
+  const mk = async (pid: string, role: CertBody["role"], iat = 0) => {
     const kp = await generateKeyPair();
     const cert = await issueCert(server.privateKey, {
       room: ROOM,
@@ -17,7 +17,7 @@ export async function makeIdentities() {
       name: pid,
       role,
       pubkey: await exportPublicKey(kp.publicKey),
-      iat: 0,
+      iat,
       exp: 2000,
     });
     /** 参加証付きの封筒をバイト列にする（body.pid は自分）。 */

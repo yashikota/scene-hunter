@@ -12,6 +12,7 @@ import {
   myLabel,
   photoCheckKey,
   roomStatus,
+  TRANSFER_HANDOVER_MAX_MS,
   TRANSFER_LINGER_MS,
   type RoomActionDeps,
 } from "../../src/client/game/roomActions";
@@ -52,6 +53,7 @@ function fakeGm(state: GmState) {
     dispatch: vi.fn<GmEngine["dispatch"]>(),
     flush: vi.fn(async () => {}),
     close: vi.fn(),
+    handOver: vi.fn(),
     changeRole: vi.fn(),
     rename: vi.fn(),
   };
@@ -249,11 +251,11 @@ describe("createRoomActions：GM", () => {
     ]);
   });
 
-  it("transfer：交代のイベントを流してから閉じ、保存を消して入り直しの段階にする", async () => {
+  it("transfer：交代のイベントを流してから引き継ぎを待って閉じ、保存を消して入り直しの段階にする", async () => {
     const gm = fakeGm(gmStateOf({ phase: "lobby" }));
     const order: string[] = [];
     gm.flush.mockImplementation(async () => void order.push("flush"));
-    gm.close.mockImplementation(() => void order.push("close"));
+    gm.handOver.mockImplementation(() => void order.push("handOver"));
     const { d } = deps({ gm });
     await createRoomActions(d).transfer("bob", true);
     expect(d.api.transfer).toHaveBeenCalledWith(CODE, "tok", "bob", true);
@@ -261,10 +263,23 @@ describe("createRoomActions：GM", () => {
       type: "transferred",
       transfer: fakeTransfer({ to: "bob" }),
     });
-    expect(order).toEqual(["flush", "close"]);
-    expect(gm.close).toHaveBeenCalledWith(TRANSFER_LINGER_MS);
+    expect(order).toEqual(["flush", "handOver"]);
+    expect(gm.handOver).toHaveBeenCalledWith(TRANSFER_LINGER_MS, TRANSFER_HANDOVER_MAX_MS);
     expect(d.forgetGm).toHaveBeenCalledWith(CODE);
     expect(patched(d).pending).toEqual({ kind: "rejoin", gmPid: "bob", retainAdmin: true });
+  });
+
+  it("transfer：交代証を待つ間にゲームを始めていたら、渡さずに GM を続ける", async () => {
+    const gm = fakeGm(gmStateOf({ phase: "lobby" }));
+    const { d } = deps({ gm });
+    vi.mocked(d.api.transfer).mockImplementation(async () => {
+      gm.state = gmStateOf({ phase: "gmTurn", round: 1 });
+      return { body: { room: "R", from: "gm", to: "bob", iat: 0, exp: 0 }, sig: "s" };
+    });
+    await createRoomActions(d).transfer("bob");
+    expect(gm.dispatch).not.toHaveBeenCalled();
+    expect(gm.handOver).not.toHaveBeenCalled();
+    expect(d.forgetGm).not.toHaveBeenCalled();
   });
 
   it("transfer はロビーの外では何もしない", async () => {

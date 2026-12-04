@@ -39,7 +39,9 @@ const run = (state: GmState, ...actions: GmAction[]) => {
 const sortPhotos = (e: GmEventBody): GmEventBody =>
   e.type === "results"
     ? { ...e, photos: e.photos.toSorted((a, b) => a.pid.localeCompare(b.pid)) }
-    : e;
+    : e.type === "submitted"
+      ? { ...e, pids: e.pids.toSorted() }
+      : e;
 
 const join = (pid: string, name = pid, at = 0): GmAction => ({
   type: "playerJoined",
@@ -1004,6 +1006,8 @@ describe("部屋を出た人と、通信が切れた人", () => {
     expect(r.state.phase).toBe("picking");
     expect(r.state.picks).toEqual([]);
     expect(r.emit.map(sortPhotos)).toEqual([
+      // 提出の一覧も流し直す（c の提出が消える）
+      { type: "submitted", pids: ["a", "b"], resubmits: {} },
       {
         type: "results",
         round: 1,
