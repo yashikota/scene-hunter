@@ -133,7 +133,7 @@
   "rules_next": "다음",
   "rules_prev": "이전",
   "rules_1": "게임 마스터(GM)가 주제 사진을 찍어요",
-  "rules_2": "AI가 사진에서 특징 5가지를 읽어 힌트로 만들어요. 플레이어는 사진을 볼 수 없어요. 힌트는 10초마다 하나씩, 점점 구체적으로 도착해요",
+  "rules_2": "AI가 사진에서 특징 5가지를 읽어 힌트로 만들어요. 플레이어는 사진을 볼 수 없어요. 힌트는 30초마다 하나씩, 점점 구체적으로 도착해요",
   "rules_3": "{sec}초 안에 같은 장면을 찍어 제출해요. 제출 전에는 다시 찍을 수 있어요",
   "rules_4": "게임 마스터(GM)가 주제와 가까운 순서로 3장을 골라요",
   "rules_5": "1위 1000점, 2위 700점, 3위 400점. 늦게 낼수록 줄어서 마지막에는 절반",
@@ -208,5 +208,17 @@
   "host_gm_help": "As game master, you photograph prompts and score submissions.",
   "host_choose_gm": "Choose a game master from the participants.",
   "host_assign_gm": "Choose a game master",
-  "status_note": " ({status})"
+  "status_note": " ({status})",
+  "hint_ready_title": "Hints are ready",
+  "hint_ready_gm_note": "When everyone is ready, tap Start the hunt. The 3-minute timer starts then",
+  "begin_hunt_button": "Start the hunt!",
+  "hint_ready_wait": "Starting soon",
+  "hint_ready_wait_note": "Waiting for the GM's signal",
+  "resubmit_button": "Retake and resubmit (−{penalty} pts)",
+  "resubmit_left": "{count} resubmits left",
+  "cancel_retake": "Cancel",
+  "pick_none_confirm": "No match, see results",
+  "pick_count_confirm": "Confirm {count}",
+  "penalty_badge": "Resubmit −{points}",
+  "final_warn": "30 seconds left!"
 }

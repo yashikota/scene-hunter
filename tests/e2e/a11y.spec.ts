@@ -19,6 +19,8 @@ const SCREENS = [
   "gm-turn-player",
   "hint-wait",
   "hint-error",
+  "hint-ready",
+  "hint-ready-gm",
   "player-turn",
   "player-turn-gm",
   "player-submitted",

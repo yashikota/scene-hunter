@@ -47,9 +47,11 @@ test("本番：部屋を作り、2 人が入り、3 ラウンド遊んで最終�
 async function waitFirstHint(gm: Page, player: Page): Promise<string> {
   const hint = player.locator(".sh-hint:not(.sh-hint--locked)").first();
   const retry = gm.getByRole("button", { name: "もう一度試す" });
+  const begin = gm.getByRole("button", { name: "探しに行く！" });
   const deadline = Date.now() + HINT_TIMEOUT;
   while (Date.now() < deadline) {
     if (await hint.isVisible()) return (await hint.innerText()).trim();
+    if (await begin.isVisible()) await begin.click();
     if (await retry.isVisible()) {
       console.log("hint generation failed; retrying");
       await retry.click();
@@ -80,7 +82,7 @@ async function playRound(gm: Person, players: Person[], round: number): Promise<
   for (let i = 0; i < players.length; i++) await expect(photos.nth(i)).toBeEnabled();
   await expect(gm.page.getByText("無効")).toHaveCount(0);
   for (let i = 0; i < players.length; i++) await photos.nth(i).click();
-  await gm.page.getByRole("button", { name: "決定する" }).click();
+  await gm.page.getByRole("button", { name: /枚で決定/ }).click();
 
   for (const p of [gm, ...players]) {
     await expect(p.page.getByText(`ラウンド ${round} の結果`)).toBeVisible();

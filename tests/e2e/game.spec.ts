@@ -3,6 +3,7 @@ import {
   closeAll,
   createRoom,
   expectLobbyCount,
+  gmBeginHunt,
   gmShoot,
   joinByCode,
   joinByLink,
@@ -58,6 +59,7 @@ async function playRound(
   // GM：偽のカメラでお題を撮る
   await expect(gm.page.getByText(label)).toBeVisible();
   await gmShoot(gm);
+  await gmBeginHunt(gm);
 
   // プレイヤー：ヒント（e2e の決まった文）が出て、撮って確かめて提出する
   for (const p of players) {
@@ -75,7 +77,7 @@ async function playRound(
   for (let i = 0; i < players.length; i++) await expect(photos.nth(i)).toBeEnabled();
   await expect(gm.page.getByText("無効")).toHaveCount(0);
   for (let i = 0; i < players.length; i++) await photos.nth(i).click();
-  await gm.page.getByRole("button", { name: "決定する" }).click();
+  await gm.page.getByRole("button", { name: /枚で決定/ }).click();
 
   // 結果：全員にラウンドの結果が出る
   for (const p of [gm, ...players]) {
@@ -116,6 +118,8 @@ for (const { name, drop } of drops) {
       await gm.page.getByRole("button", { name: "ゲームを始める" }).click();
 
       await gmShoot(gm);
+
+      await gmBeginHunt(gm);
       await expect(carol.page.getByText("e2e hint 1", { exact: false })).toBeVisible();
       const turnStart = Date.now();
 
@@ -123,7 +127,7 @@ for (const { name, drop } of drops) {
       await drop(carol);
 
       for (const p of players) await playerSubmit(p);
-      // GM の一覧ではキャロルが「通信なし」になり、残りの 2 人が出したので時間（60 秒）を待たずに選ぶ画面へ
+      // GM の一覧ではキャロルが「通信なし」になり、残りの 2 人が出したので時間（3 分）を待たずに選ぶ画面へ
       await expect(gm.page.getByText("お題に近い順に 3 枚選ぶ")).toBeVisible({ timeout: 40_000 });
       expect(Date.now() - turnStart).toBeLessThan(55_000);
       await expect(gm.page.locator("button[aria-pressed]")).toHaveCount(players.length);
@@ -137,6 +141,8 @@ for (const { name, drop } of drops) {
 }
 
 test("誰も出さないまま時間切れになっても、エラーを出して結果へ進める", async ({ browser }) => {
+  // 制限時間は毎回 3 分で固定なので、時間切れまで待つ分だけ長くする
+  test.setTimeout(330_000);
   const gm = await newPerson(browser, "ジーエム");
   const alice = await newPerson(browser, "アリス");
   const bob = await newPerson(browser, "ボブ");
@@ -146,12 +152,13 @@ test("誰も出さないまま時間切れになっても、エラーを出し�
     await expectLobbyCount(gm, 3);
     await gm.page.getByRole("button", { name: "ゲームを始める" }).click();
     await gmShoot(gm);
+    await gmBeginHunt(gm);
     await expect(alice.page.getByText("e2e hint 1", { exact: false })).toBeVisible();
 
-    // 制限時間（60 秒）が過ぎると、GM とプレイヤーに「誰も提出しませんでした」が出る
+    // 制限時間（3 分）が過ぎると、GM とプレイヤーに「誰も提出しませんでした」が出る
     for (const p of [gm, alice, bob]) {
       await expect(p.page.getByRole("alert")).toHaveText("誰も提出しませんでした", {
-        timeout: 90_000,
+        timeout: 210_000,
       });
     }
     await gm.page.getByRole("button", { name: "結果へ" }).click();

@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { closeAll, newPerson, joinByLink, expectLobbyCount, roomCode } from "./helpers";
 
 test("PC は管理者、役割ボタンで切り替え、GM 指定後も再び GM になれる", async ({ browser }) => {
-  const admin = await newPerson(browser, "PC");
+  // android の行列でも、この人は PC（初期の役割が管理者になる端末）として開く
+  const admin = await newPerson(browser, "PC", { pc: true });
   const phone = await newPerson(browser, "スマホ");
   try {
     await admin.page.goto("/new");

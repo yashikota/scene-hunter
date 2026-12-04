@@ -51,6 +51,7 @@ const inPlayerTurn = (pids = ["a", "b"]) =>
     { type: "start", gameId: "game1" },
     { type: "gmPhotoUploaded", key: "gm.jpg" },
     { type: "hintsReady", hints: HINTS, at: START },
+    { type: "beginHunt", at: START },
   ).state;
 
 /** 写真 API が発行する形のキー。 */
@@ -71,7 +72,7 @@ const inPicking = () =>
   ).state;
 
 describe("ターンの進行", () => {
-  it("start → gmTurn, gmPhotoUploaded → hinting, hintsReady → playerTurn", () => {
+  it("start → gmTurn, gmPhotoUploaded → hinting, hintsReady → hintReady, beginHunt → playerTurn", () => {
     let r = run(init(), join("a"), { type: "start", gameId: "game1" });
     expect(r.state.phase).toBe("gmTurn");
     expect(r.state.round).toBe(1);
@@ -81,7 +82,15 @@ describe("ターンの進行", () => {
     expect(r.state.phase).toBe("hinting");
     expect(r.emit).toEqual([{ type: "hinting" }]);
 
-    r = run(r.state, { type: "hintsReady", hints: HINTS, at: START });
+    r = run(r.state, { type: "hintsReady", hints: HINTS, at: START - 5000 });
+    expect(r.state.phase).toBe("hintReady");
+    expect(r.state.turnStartedAt).toBeNull();
+    expect(r.emit).toEqual([{ type: "hint_ready" }]);
+
+    // GM が押すまでは、時間が過ぎてもプレイヤーのターンにならない
+    expect(run(r.state, { type: "tick", now: START + 999_999 }).state.phase).toBe("hintReady");
+
+    r = run(r.state, { type: "beginHunt", at: START });
     expect(r.state.phase).toBe("playerTurn");
     expect(r.state.turnStartedAt).toBe(START);
     expect(r.emit).toEqual([
@@ -90,10 +99,15 @@ describe("ターンの進行", () => {
     ]);
   });
 
-  it("tick で 10, 20, 30, 40 秒ごとにヒント 1〜4 を 1 回ずつ送る", () => {
-    let s = inPlayerTurn();
+  it("beginHunt は hintReady のときだけ効く", () => {
+    const s = inPlayerTurn();
+    expect(gmReduce(s, { type: "beginHunt", at: START + 1 }).state).toBe(s);
+  });
+
+  it("tick で 30, 60, 90, 120 秒ごとにヒント 1〜4 を 1 回ずつ送る", () => {
+    let s = { ...inPlayerTurn(), limitSec: 180 };
     const hintIndexes: number[] = [];
-    for (const dt of [5000, 10000, 10000, 19999, 20000, 30000, 30000, 40000, 50000, 59000]) {
+    for (const dt of [5000, 30000, 30000, 59999, 60000, 90000, 90000, 120000, 150000, 179000]) {
       const r = gmReduce(s, { type: "tick", now: START + dt });
       s = r.state;
       for (const e of r.emit) if (e.type === "hint") hintIndexes.push(e.index);
@@ -103,7 +117,7 @@ describe("ターンの進行", () => {
   });
 
   it("飛ばした tick では溜まったヒントを順に送る", () => {
-    const r = gmReduce(inPlayerTurn(), { type: "tick", now: START + 25000 });
+    const r = gmReduce(inPlayerTurn(), { type: "tick", now: START + 60000 });
     expect(r.emit).toEqual([
       { type: "hint", round: 1, index: 1, text: "h1" },
       { type: "hint", round: 1, index: 2, text: "h2" },
@@ -220,6 +234,7 @@ describe("shutter と submit", () => {
       { type: "nextRound" },
       { type: "gmPhotoUploaded", key: "k" },
       { type: "hintsReady", hints: HINTS, at: START },
+      { type: "beginHunt", at: START },
       { type: "tick", now: START + T + 1 },
       { type: "confirmPicks" },
       { type: "nextRound" },
@@ -254,7 +269,7 @@ describe("shutter と submit", () => {
     );
     expect(r.state.submissions.a).toBeUndefined();
     expect(r.state.submissions.b).toEqual({ key: keyOf("b"), at: START + 31000 });
-    expect(r.emit).toEqual([{ type: "submitted", pids: ["b"] }]);
+    expect(r.emit).toEqual([{ type: "submitted", pids: ["b"], resubmits: {} }]);
   });
 
   it("全員が submit したら T を待たずに picking へ", () => {
@@ -263,7 +278,7 @@ describe("shutter と submit", () => {
     r = run(r.state, ...shutterAndSubmit("b", 8000));
     expect(r.state.phase).toBe("picking");
     expect(r.emit).toEqual([
-      { type: "submitted", pids: ["a", "b"] },
+      { type: "submitted", pids: ["a", "b"], resubmits: {} },
       { type: "picking", round: 1 },
     ]);
   });
@@ -308,6 +323,73 @@ describe("shutter と submit", () => {
   });
 });
 
+describe("出し直し", () => {
+  /** a, b, c が参加し、a だけが提出した状態（全員はまだなのでターンは続く）。 */
+  const aSubmitted = () => run(inPlayerTurn(["a", "b", "c"]), ...shutterAndSubmit("a", 6000)).state;
+  const retake = (pid: string, dt: number, n: number): GmAction[] => [
+    { type: "shutter", round: 1, pid, hash: `re${n}-${pid}`, at: START + dt },
+    {
+      type: "submit",
+      round: 1,
+      pid,
+      key: `rooms/123456/game1/1/${pid}-re${n}.jpg`,
+      at: START + dt + 1000,
+    },
+  ];
+
+  it("提出した後の撮り直しは、submit が届いたら前の提出と入れ替わり、回数を数える", () => {
+    const r = run(aSubmitted(), ...retake("a", 20000, 1));
+    expect(r.state.shutters.a).toEqual({ at: START + 20000, hash: "re1-a" });
+    expect(r.state.submissions.a!.key).toBe("rooms/123456/game1/1/a-re1.jpg");
+    expect(r.state.resubmits).toEqual({ a: 1 });
+    expect(r.state.retakes).toEqual({});
+    expect(r.emit).toEqual([{ type: "submitted", pids: ["a"], resubmits: { a: 1 } }]);
+  });
+
+  it("撮り直しの submit が届くまでは前の提出が有効", () => {
+    const s = run(aSubmitted(), {
+      type: "shutter",
+      round: 1,
+      pid: "a",
+      hash: "re1-a",
+      at: START + 20000,
+    }).state;
+    expect(s.shutters.a!.hash).toBe("hash-a");
+    expect(s.submissions.a!.key).toBe(keyOf("a"));
+    expect(s.retakes).toEqual({ a: { at: START + 20000, hash: "re1-a" } });
+  });
+
+  it(`出し直しは 2 回まで`, () => {
+    const s = run(aSubmitted(), ...retake("a", 20000, 1), ...retake("a", 30000, 2)).state;
+    expect(s.resubmits).toEqual({ a: 2 });
+    const r = run(s, ...retake("a", 40000, 3));
+    expect(r.state).toBe(s);
+  });
+
+  it("出し直した人の得点は 1 回ごとに 100 点減る", () => {
+    let s = run(aSubmitted(), ...retake("a", 20000, 1), ...retake("a", 30000, 2)).state;
+    s = run(s, ...shutterAndSubmit("b", 40000), ...shutterAndSubmit("c", 50000)).state;
+    expect(s.phase).toBe("picking");
+    s = run(
+      s,
+      { type: "photoChecked", pid: "a", valid: true },
+      { type: "togglePick", pid: "a" },
+    ).state;
+    const r = gmReduce(s, { type: "confirmPicks" });
+    const a = r.state.lastRanking!.scores.find((x) => x.pid === "a")!;
+    // 1 位、出し直した時刻（30 秒）で倍率 0.75、減点 200
+    expect(a.multiplier).toBe(0.75);
+    expect(a.penalty).toBe(200);
+    expect(a.points).toBe(750 - 200);
+  });
+
+  it("1 枚も選ばずに決めると全員ハズレ（全員 0 点）", () => {
+    const r = gmReduce(inPicking(), { type: "confirmPicks" });
+    expect(r.state.phase).toBe("reveal");
+    expect(r.state.lastRanking!.scores.every((x) => x.rank === null && x.points === 0)).toBe(true);
+  });
+});
+
 describe("途中参加と名前", () => {
   it("playerTurn 中に入った人はそのラウンドに提出できず、全員提出の判定にも入らない", () => {
     let r = run(inPlayerTurn(["a"]), join("late", "late"));
@@ -326,6 +408,7 @@ describe("途中参加と名前", () => {
       { type: "nextRound" },
       { type: "gmPhotoUploaded", key: "k" },
       { type: "hintsReady", hints: HINTS, at: START },
+      { type: "beginHunt", at: START },
       ...shutterAndSubmit("late", 3000, 2),
     );
     expect(r.state.submissions.late).toBeDefined();
@@ -340,6 +423,7 @@ describe("途中参加と名前", () => {
       join("b"),
       { type: "gmPhotoUploaded", key: "k" },
       { type: "hintsReady", hints: HINTS, at: START },
+      { type: "beginHunt", at: START },
       { type: "shutter", round: 1, pid: "b", hash: "x", at: START + 1000 },
     ).state;
     expect(s.shutters.b).toBeDefined();
@@ -530,9 +614,36 @@ describe("選択と得点", () => {
       type: "ranking",
       round: 1,
       scores: [
-        { pid: "a", rank: 2, tMs: 6000, multiplier: 0.95, points: 665, bonus: 0, streak: 1 },
-        { pid: "b", rank: 1, tMs: 12000, multiplier: 0.9, points: 900, bonus: 0, streak: 1 },
-        { pid: "c", rank: null, tMs: 30000, multiplier: null, points: 0, bonus: 0, streak: 0 },
+        {
+          pid: "a",
+          rank: 2,
+          tMs: 6000,
+          multiplier: 0.95,
+          points: 665,
+          bonus: 0,
+          streak: 1,
+          penalty: 0,
+        },
+        {
+          pid: "b",
+          rank: 1,
+          tMs: 12000,
+          multiplier: 0.9,
+          points: 900,
+          bonus: 0,
+          streak: 1,
+          penalty: 0,
+        },
+        {
+          pid: "c",
+          rank: null,
+          tMs: 30000,
+          multiplier: null,
+          points: 0,
+          bonus: 0,
+          streak: 0,
+          penalty: 0,
+        },
       ],
       totals: [
         { pid: "b", total: 900, rank: 1, delta: 0 },
@@ -558,6 +669,7 @@ describe("選択と得点", () => {
       { type: "nextRound" },
       { type: "gmPhotoUploaded", key: "k" },
       { type: "hintsReady", hints: HINTS, at: START },
+      { type: "beginHunt", at: START },
       ...shutterAndSubmit("a", 0, 2),
       ...shutterAndSubmit("b", 60000, 2),
       ...shutterAndSubmit("c", 60000, 2),
@@ -591,6 +703,7 @@ describe("選択と得点", () => {
         s,
         { type: "gmPhotoUploaded", key: "k" },
         { type: "hintsReady", hints: HINTS, at: START },
+        { type: "beginHunt", at: START },
         { type: "tick", now: START + T + 1 },
         { type: "confirmPicks" },
         { type: "nextRound" },
@@ -657,8 +770,8 @@ describe("選択と得点", () => {
 
 describe("snapshotOf とスキーマ", () => {
   it("playerTurn のスナップショットは出したヒントと経過時間を持つ", () => {
-    const s = run(inPlayerTurn(), { type: "tick", now: START + 12000 }).state;
-    const snap = snapshotOf(s, START + 15000);
+    const s = run(inPlayerTurn(), { type: "tick", now: START + 32000 }).state;
+    const snap = snapshotOf(s, START + 35000);
     expect(snap).toMatchObject({
       type: "snapshot",
       phase: "playerTurn",
@@ -668,7 +781,7 @@ describe("snapshotOf とスキーマ", () => {
       locale: "ja",
       gmPid: "gm",
       hints: ["h0", "h1"],
-      turnElapsedMs: 15000,
+      turnElapsedMs: 35000,
       gameId: "game1",
       submitted: [],
       results: null,
@@ -867,6 +980,7 @@ describe("部屋を出た人と、通信が切れた人", () => {
       s,
       { type: "gmPhotoUploaded", key: "gm.jpg" },
       { type: "hintsReady", hints: HINTS, at: START },
+      { type: "beginHunt", at: START },
       ...shutterAndSubmit("a", 6000, 2),
     ).state;
     expect(s.phase).toBe("picking"); // b は away なので待たない
@@ -909,6 +1023,7 @@ describe("部屋を出た人と、通信が切れた人", () => {
         { type: "start", gameId: "game1" },
         { type: "gmPhotoUploaded", key: "gm.jpg" },
         { type: "hintsReady", hints: HINTS, at: START },
+        { type: "beginHunt", at: START },
       ).state,
       ...shutterAndSubmit("a", 6000),
       ...shutterAndSubmit("b", 12000),
@@ -952,6 +1067,7 @@ describe("部屋を出た人と、通信が切れた人", () => {
       { type: "nextRound" },
       { type: "gmPhotoUploaded", key: "gm.jpg" },
       { type: "hintsReady", hints: HINTS, at: START },
+      { type: "beginHunt", at: START },
     ).state;
     // 出た人の shutter は受け付けない
     s = run(s, { type: "shutter", round: 2, pid: "a", hash: "x", at: START + 1000 }).state;

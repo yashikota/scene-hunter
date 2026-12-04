@@ -46,15 +46,18 @@ function pick(over: Partial<Parameters<typeof ResultsPick>[0]> = {}) {
 }
 
 describe("ResultsPick", () => {
-  it("2 枚選んだ状態では、決定は「あと 1 枚」で押せない", () => {
+  it("選ぶのは必須ではなく、2 枚だけでも決定できる", () => {
     const { ui, onConfirm } = pick({ picks: ["b", "a"] });
     render(ui);
-    const button = screen.getByRole("button", {
-      name: m.pick_need_more({ count: 1 }),
-    }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    fireEvent.click(button);
-    expect(onConfirm).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: m.pick_count_confirm({ count: 2 }) }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("1 枚も選ばなければ「全員ハズレ」で結果へ進める", () => {
+    const { ui, onConfirm } = pick({ picks: [] });
+    render(ui);
+    fireEvent.click(screen.getByRole("button", { name: m.pick_none_confirm() }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
   it("タップした順に 1、2 の印が付き、写真を押すと onToggle が呼ばれる", () => {
@@ -73,7 +76,7 @@ describe("ResultsPick", () => {
   it("3 枚そろえば決定できる", () => {
     const { ui, onConfirm } = pick({ picks: ["b", "a", "c"] });
     render(ui);
-    fireEvent.click(screen.getByRole("button", { name: m.pick_confirm() }));
+    fireEvent.click(screen.getByRole("button", { name: m.pick_count_confirm({ count: 3 }) }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
@@ -88,23 +91,17 @@ describe("ResultsPick", () => {
 
   it("提出が 2 枚だけなら 2 枚で決定できる（未提出の人は点線の枠）", () => {
     const two = [photo("a", "そうた"), photo("b", "はるか")];
-    const one = pick({ photos: two, missing: ["みお"], picks: ["a"] });
-    const { rerender } = render(one.ui);
-    expect(screen.getByText("みお")).toBeTruthy();
-    expect(
-      (screen.getByRole("button", { name: m.pick_need_more({ count: 1 }) }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
     const both = pick({ photos: two, missing: ["みお"], picks: ["a", "b"] });
-    rerender(both.ui);
-    fireEvent.click(screen.getByRole("button", { name: m.pick_confirm() }));
+    render(both.ui);
+    expect(screen.getByText("みお")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: m.pick_count_confirm({ count: 2 }) }));
     expect(both.onConfirm).toHaveBeenCalledTimes(1);
   });
 
   it("有効な写真が 1 枚なら 1 枚で、有効な写真が無ければ選ばずに結果へ進める", () => {
     const one = pick({ photos: [photo("a", "そうた"), photo("b", "はるか", false)], picks: ["a"] });
     render(one.ui);
-    fireEvent.click(screen.getByRole("button", { name: m.pick_confirm() }));
+    fireEvent.click(screen.getByRole("button", { name: m.pick_count_confirm({ count: 1 }) }));
     expect(one.onConfirm).toHaveBeenCalledTimes(1);
     cleanup();
     const invalid = pick({ photos: [photo("b", "はるか", false)], picks: [] });
@@ -386,6 +383,7 @@ describe("ResultsScreen の未提出", () => {
     step({ type: "start", gameId: "g1" });
     step({ type: "gmPhotoUploaded", key: "k" });
     step({ type: "hintsReady", hints: ["1", "2", "3", "4", "5"], at: 1000 });
+    step({ type: "beginHunt", at: 1000 });
     step({ type: "playerJoined", pid: "late", name: "おそい", at: 1500 }); // プレイヤーのターン中に入った
     step({ type: "tick", now: 1000 + 61_000 });
     expect(s.phase).toBe("picking");

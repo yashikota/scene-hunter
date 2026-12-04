@@ -26,7 +26,7 @@ describe("紹介のページ（/lp）", () => {
     for (const title of [m.lp_step_1(), m.lp_step_4(), m.lp_step_7()]) {
       expect(screen.getByRole("heading", { name: new RegExp(`${title}$`) })).toBeTruthy();
     }
-    expect(screen.getByText(m.rules_3({ sec: 60 }))).toBeTruthy();
+    expect(screen.getByText(m.rules_3({ sec: 180 }))).toBeTruthy();
     expect(screen.getByText(m.rules_7({ rounds: 3 }))).toBeTruthy();
   });
 
@@ -37,7 +37,7 @@ describe("紹介のページ（/lp）", () => {
     expect(screen.getByText("1,000")).toBeTruthy();
     expect(screen.getByText("×1.00")).toBeTruthy();
     // 時間ぎりぎりで半分
-    fireEvent.change(slider, { target: { value: "60" } });
+    fireEvent.change(slider, { target: { value: "180" } });
     expect(screen.getByText("500")).toBeTruthy();
     expect(screen.getByText("350")).toBeTruthy();
     expect(screen.getByText("200")).toBeTruthy();

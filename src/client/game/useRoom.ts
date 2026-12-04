@@ -28,7 +28,8 @@ import { initialView, type PlayerView } from "./playerView";
 //
 // 写真とヒントのうち、ここで受け持つのは「撮った写真（JPEG の Blob）を受け取ってから先」：
 // - GM：アップロード → gmPhotoUploaded → ヒントの生成 → hintsReady / hintsFailed（retryHints でやり直し）
-// - プレイヤー：SHA-256 → shutter を送る → アップロード → submit を送る
+//   → GM が「探しに行く」を押す（beginHunt）とプレイヤーのターンが始まる
+// - プレイヤー：SHA-256 → shutter を送る → アップロード → submit を送る（出し直しも同じ流れ）
 // - GM：picking に入ったら、写真を集めてハッシュを確かめ（photoChecked）、results を送る（resultsReady）
 // カメラと JPEG への変換（Task 16）は画面側で足す。
 
@@ -39,6 +40,8 @@ export interface RoomActions {
   shutter(blob: Blob): Promise<void>;
   /** GM：ヒントの生成に失敗した後にやり直す。 */
   retryHints(): Promise<void>;
+  /** GM：ヒントができた後、好きなときにプレイヤーのターン（3 分の制限時間）を始める。 */
+  beginHunt(): void;
   pickToggle(pid: string): void;
   confirmPicks(): void;
   nextRound(): void;
@@ -417,6 +420,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
         gm.dispatch({ type: "retryHints" });
         await askHints(key);
       },
+      beginHunt: () => dispatch({ type: "beginHunt", at: nowMs() }),
       pickToggle: (pid) => dispatch({ type: "togglePick", pid }),
       confirmPicks: () => dispatch({ type: "confirmPicks" }),
       nextRound: () => dispatch({ type: "nextRound" }),

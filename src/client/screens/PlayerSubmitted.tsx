@@ -1,9 +1,12 @@
 import * as mo from "motion/react-m";
 import { m } from "../paraglide/messages";
+import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Screen } from "../ui/Screen";
 import { TopBar } from "../ui/TopBar";
 import { useNow } from "../ui/useNow";
+import { HintList } from "./HintList";
+import { TurnClock } from "./TurnClock";
 import { remainingSec } from "./turnTime";
 
 export interface PlayerSubmittedProps {
@@ -15,9 +18,20 @@ export interface PlayerSubmittedProps {
   photoUrl?: string;
   submitted: number;
   total: number;
+  /** 公開済みのヒント。提出した後も読み返せるように出す。 */
+  hints?: readonly string[];
+  /** あと何回出し直せるか。 */
+  resubmitsLeft?: number;
+  /** 出し直し 1 回あたりの減点。 */
+  penalty?: number;
+  /** 出し直す（撮り直す）。出し直せないとき（回数切れ、時間切れ）は undefined。 */
+  onResubmit?: () => void;
 }
 
-/** 提出した後の待ち。撮影までの秒数は GM が選び終わるまで秘密なので、ここには出さない。 */
+/**
+ * 提出した後の待ち。撮影までの秒数は GM が選び終わるまで秘密なので、ここには出さない。
+ * ヒントは引き続き読めて、時間内なら減点ありで出し直せる。
+ */
 export function PlayerSubmitted({
   round,
   rounds,
@@ -26,17 +40,18 @@ export function PlayerSubmitted({
   photoUrl,
   submitted,
   total,
+  hints = [],
+  resubmitsLeft = 0,
+  penalty = 0,
+  onResubmit,
 }: PlayerSubmittedProps) {
   const now = useNow();
+  const remaining = remainingSec(startedAt, limitSec, now);
   return (
     <Screen>
       <TopBar
         left={m.round_label({ round, rounds })}
-        right={
-          <span className="sh-badge">
-            {m.time_left({ count: remainingSec(startedAt, limitSec, now) })}
-          </span>
-        }
+        right={<TurnClock remaining={remaining} size={24} />}
       />
       <div role="status" style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <mo.span
@@ -91,6 +106,20 @@ export function PlayerSubmitted({
           </div>
         </Card>
       </mo.div>
+      {onResubmit && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <Button onClick={onResubmit}>{m.resubmit_button({ penalty })}</Button>
+          <span className="sh-sub" style={{ fontSize: 12, textAlign: "center" }}>
+            {m.resubmit_left({ count: resubmitsLeft })}
+          </span>
+        </div>
+      )}
+      <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <h2 className="sh-display" style={{ fontSize: 17 }}>
+          {m.hints_heading()}
+        </h2>
+        <HintList hints={hints} shown={hints.length} turnStartedLocalAt={startedAt} now={now} />
+      </section>
       <Card style={{ display: "flex", flexDirection: "column", gap: 8, padding: "12px 16px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 800 }}>
           <span>{m.everyone_submitted()}</span>

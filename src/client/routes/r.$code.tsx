@@ -157,6 +157,7 @@ function RoomView({ room, code }: { room: ReturnType<typeof useRoom>; code: stri
     case "gmTurn":
     case "hinting":
     case "hintError":
+    case "hintReady":
     case "playerTurn":
       return <TurnScreen room={room} code={code} />;
     case "picking":

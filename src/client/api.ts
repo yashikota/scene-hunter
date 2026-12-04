@@ -45,7 +45,6 @@ export function createRoom(input: {
   pubkey: string;
   locale: Locale;
   rounds?: number;
-  limitSec?: number;
 }): Promise<Joined> {
   return fetch("/api/rooms", { method: "POST", body: input, retry: 0 }) as Promise<Joined>;
 }

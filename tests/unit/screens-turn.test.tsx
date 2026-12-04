@@ -15,6 +15,16 @@ const encode = vi.hoisted(() => ({
   loadImageFile: vi.fn(),
 }));
 vi.mock("../../src/client/photo/encode", () => encode);
+const haptics = vi.hoisted(() => ({ trigger: vi.fn() }));
+vi.mock("web-haptics", () => ({
+  defaultPatterns: { success: "success", error: "error" },
+  WebHaptics: class {
+    trigger = (p: unknown) => {
+      haptics.trigger(p);
+      return Promise.resolve();
+    };
+  },
+}));
 
 import { CameraBlocked } from "../../src/client/screens/CameraBlocked";
 import { GmTurn } from "../../src/client/screens/GmTurn";
@@ -64,7 +74,7 @@ const playerTurn = (over: Partial<PlayerTurnProps> = {}) => (
     round={2}
     rounds={3}
     limitSec={60}
-    // 経過 24 秒（残り 36 秒）。ヒント 4 は 30 秒、5 は 40 秒で公開される
+    // 経過 24 秒（残り 36 秒）。ヒントは 30 秒ごとに公開される
     turnStartedLocalAt={T0 - 24_000}
     hints={["赤いものが写っている", "近くに水がある", "見上げる角度で撮っている"]}
     submitted={false}
@@ -76,19 +86,20 @@ const playerTurn = (over: Partial<PlayerTurnProps> = {}) => (
 );
 
 describe("PlayerTurn", () => {
-  it("届いたヒントを出し、公開の進みは 1 本のバーと 10 秒ごとの目盛りで出す（秒数の文は出さない）", async () => {
+  it("届いたヒントを出し、公開の進みは 1 本のバーと 30 秒ごとの目盛りで出す（秒数の文は出さない）", async () => {
     const { container } = render(playerTurn());
     expect(screen.getByText("赤いものが写っている")).toBeTruthy();
     expect(screen.getByText("見上げる角度で撮っている")).toBeTruthy();
-    // 経過 24 秒：最後のヒント（40 秒）までの 60 %
+    // 経過 24 秒：最後のヒント（120 秒）までの 20 %
     expect(screen.getAllByRole("progressbar")).toHaveLength(1);
     expect(bar().getAttribute("aria-valuenow")).toBe("24");
-    expect((bar().firstElementChild as HTMLElement).style.transform).toBe("scaleX(0.6)");
+    expect((bar().firstElementChild as HTMLElement).style.transform).toBe("scaleX(0.2)");
     expect(container.querySelectorAll(".sh-bar-tick")).toHaveLength(3);
     const labels = container.querySelector(".sh-timeline-labels") as HTMLElement;
-    expect([...labels.children].map((e) => e.textContent)).toEqual(["10", "20", "30", "40"]);
+    expect([...labels.children].map((e) => e.textContent)).toEqual(["30", "60", "90", "120"]);
     expect(document.body.textContent).not.toMatch(/あと \d+ 秒/);
-    expect(screen.getByRole("timer").textContent).toContain("36");
+    // 残り時間は「分:秒」で出す
+    expect(screen.getByRole("timer").textContent).toBe("0:36");
   });
 
   it("ヒントが 5 つ出たらバーを消す", () => {
@@ -254,8 +265,68 @@ describe("PlayerSubmitted", () => {
         .getByRole("progressbar", { name: m.everyone_submitted() })
         .getAttribute("aria-valuenow"),
     ).toBe("4");
-    expect(screen.getByText("残り 21 秒")).toBeTruthy();
+    expect(screen.getByRole("timer").textContent).toBe("0:21");
     expect(container.textContent).not.toMatch(/39|撮影秒数/);
+  });
+});
+
+describe("提出した後と出し直し", () => {
+  it("提出した後もヒントを読めて、減点ありで出し直せる", async () => {
+    const onShutter = vi.fn().mockResolvedValue(undefined);
+    render(playerTurn({ onShutter }));
+    fireEvent.click(await shoot());
+    await waitFor(() => expect(screen.getByRole("heading", { name: m.sent_title() })).toBeTruthy());
+    expect(screen.getByText("赤いものが写っている")).toBeTruthy();
+    expect(screen.getByText(m.resubmit_left({ count: 2 }))).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: m.resubmit_button({ penalty: 100 }) }));
+    fireEvent.click(await shoot());
+    await waitFor(() => expect(onShutter).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole("heading", { name: m.sent_title() })).toBeTruthy());
+  });
+
+  it("出し直しをやめると、提出済みの画面に戻る", async () => {
+    render(playerTurn({ submitted: true, resubmits: 1 }));
+    expect(screen.getByText(m.resubmit_left({ count: 1 }))).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: m.resubmit_button({ penalty: 100 }) }));
+    fireEvent.click(screen.getByRole("button", { name: m.cancel_retake() }));
+    expect(screen.getByRole("heading", { name: m.sent_title() })).toBeTruthy();
+  });
+
+  it("出し直しの回数を使い切ったら、出し直しのボタンを出さない", () => {
+    render(playerTurn({ submitted: true, resubmits: 2 }));
+    expect(screen.queryByRole("button", { name: m.resubmit_button({ penalty: 100 }) })).toBeNull();
+  });
+});
+
+describe("バイブレーションと残り時間", () => {
+  it("ヒントが届いたときと、残り 30 秒になったときに震え、画面を光らせる", () => {
+    const vibrate = haptics.trigger.mockReset();
+    const { rerender } = render(playerTurn({ limitSec: 180 }));
+    // 開いた時点のヒントでは震えない
+    expect(vibrate).not.toHaveBeenCalled();
+    rerender(playerTurn({ limitSec: 180, hints: ["a", "b", "c", "d"] }));
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(vibrate).toHaveBeenLastCalledWith("success");
+    expect(document.documentElement.classList.contains("sh-flash")).toBe(true);
+    expect(screen.getByRole("timer").className).not.toContain("sh-timer--warn");
+    act(() => {
+      vi.setSystemTime(T0 + 126_000); // 残り 30 秒
+      vi.advanceTimersByTime(250);
+    });
+    expect(vibrate).toHaveBeenCalledTimes(2);
+    expect(vibrate).toHaveBeenLastCalledWith("error");
+    expect(screen.getByRole("timer").textContent).toBe("0:30");
+    expect(screen.getByRole("timer").className).toContain("sh-timer--warn");
+    act(() => {
+      vi.setSystemTime(T0 + 127_000);
+      vi.advanceTimersByTime(250);
+    });
+    expect(vibrate).toHaveBeenCalledTimes(2);
+  });
+
+  it("3 分は 3:00 と出す", () => {
+    render(playerTurn({ limitSec: 180, turnStartedLocalAt: T0 }));
+    expect(screen.getByRole("timer").textContent).toBe("3:00");
   });
 });
 

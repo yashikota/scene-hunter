@@ -246,6 +246,9 @@ function PickedCard({
             multiplier: formatMultiplier(s.multiplier ?? 0),
             points: formatNumber(s.points),
           })}
+          {(s.penalty ?? 0) > 0 && (
+            <> · {m.penalty_badge({ points: formatNumber(s.penalty ?? 0) })}</>
+          )}
         </span>
       </div>
     </mo.li>

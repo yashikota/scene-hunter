@@ -8,9 +8,17 @@ export interface Person {
   page: Page;
 }
 
-export async function newPerson(browser: Browser, name: string): Promise<Person> {
+/**
+ * 1 人分のブラウザを開く。SH_E2E_DEVICE=android のときはスマホとして開くが、
+ * pc を true にすると、端末の種類で役割が決まる場面（PC は管理者）のために常に PC として開く。
+ */
+export async function newPerson(
+  browser: Browser,
+  name: string,
+  { pc = false }: { pc?: boolean } = {},
+): Promise<Person> {
   const context = await browser.newContext({
-    ...(process.env.SH_E2E_DEVICE === "android" ? devices["Pixel 7"] : {}),
+    ...(process.env.SH_E2E_DEVICE === "android" && !pc ? devices["Pixel 7"] : {}),
     locale: "ja-JP",
     permissions: browser.browserType().name() === "firefox" ? [] : ["camera"],
   });
@@ -79,6 +87,11 @@ export async function gmShoot(gm: Person): Promise<void> {
   await expect(shoot).toBeEnabled();
   await shoot.click();
   await gm.page.getByRole("button", { name: "この写真をお題にする" }).click();
+}
+
+/** GM：ヒントができたら「探しに行く」を押して、プレイヤーのターンを始める。 */
+export async function gmBeginHunt(gm: Person): Promise<void> {
+  await gm.page.getByRole("button", { name: "探しに行く！" }).click();
 }
 
 /** プレイヤー：撮って、確かめて提出する。撮影の画面を離れるまで待つ。 */

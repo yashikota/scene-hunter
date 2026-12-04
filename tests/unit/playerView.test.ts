@@ -43,6 +43,15 @@ describe("playerView", () => {
     expect(v.turnStartedLocalAt).toBe(1000);
   });
 
+  test("hint_ready で hintReady になり、submitted は出し直しの回数も取り込む", () => {
+    let v = applyEvent(initialView(), ev(0, { type: "hint_ready" }), 0);
+    expect(v.phase).toBe("hintReady");
+    v = applyEvent(v, ev(1, { type: "player_turn", round: 1, limitSec: 180 }), 0);
+    v = applyEvent(v, ev(2, { type: "submitted", pids: ["a"], resubmits: { a: 1 } }), 0);
+    expect(v.submitted).toEqual(["a"]);
+    expect(v.resubmits).toEqual({ a: 1 });
+  });
+
   test("hint は増え、同じ index は重複しない", () => {
     let v = applyEvent(initialView(), ev(0, { type: "player_turn", round: 1, limitSec: 60 }), 0);
     v = applyEvent(v, ev(1, { type: "hint", round: 1, index: 0, text: "h0" }), 0);
