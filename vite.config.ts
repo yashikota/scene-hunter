@@ -189,6 +189,9 @@ export default defineConfig({
       "src/client/routeTree.gen.ts",
       "docs/**",
       ".superpowers/**",
+      // Modern Web Guidance のスキル（npx modern-web-guidance install で入れたものをそのまま置く）
+      ".claude/skills/**",
+      "skills-lock.json",
     ],
   },
   test: {

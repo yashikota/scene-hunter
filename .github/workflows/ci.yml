@@ -41,6 +41,9 @@ jobs:
       # lint や型の検査をコメントで黙らせない
       - name: No suppression comments
         run: .github/scripts/no-suppressions.sh
+      # Modern Web Guidance の legacy-scan。古い Web の書き方が見つかったら落とす（scripts/check-modern-web.ts）
+      - name: Modern Web Guidance
+        run: pnpm lint:web
       - name: Typecheck
         run: pnpm typecheck
       # 使われていないファイル、export、依存

@@ -67,7 +67,7 @@ for (const screen of SCREENS) {
   test(`a11y: ${screen}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(`/__screens?screen=${screen}&lang=ja`);
-    await page.locator("main, [role=dialog]").first().waitFor();
+    await page.locator("main, dialog").first().waitFor();
     expect(await audit(page)).toEqual([]);
   });
 }
@@ -101,7 +101,7 @@ test("a11y: 遊び方のシートは、キーボードだけで開いて送っ�
   await expect(dialog).toBeVisible();
   // 開いたらフォーカスはシートの中へ移り、後ろの画面は操作できない
   await expect(dialog.getByRole("button", { name: "次へ" })).toBeFocused();
-  await expect(page.locator("#root")).toHaveJSProperty("inert", true);
+  await expect(page.locator("dialog:modal")).toHaveCount(1);
   expect(await audit(page)).toEqual([]);
 
   await page.keyboard.press("ArrowRight");
@@ -111,5 +111,5 @@ test("a11y: 遊び方のシートは、キーボードだけで開いて送っ�
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(open).toBeFocused();
-  await expect(page.locator("#root")).toHaveJSProperty("inert", false);
+  await expect(page.locator("dialog:modal")).toHaveCount(0);
 });

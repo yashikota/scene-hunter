@@ -24,21 +24,29 @@ function SheetDemo() {
 }
 
 describe("Sheet", () => {
-  it("開くと中へフォーカスを移して後ろを inert にし、Esc で閉じて開いたボタンへ戻す", async () => {
+  it("ネイティブの <dialog> を modal で開いて中へフォーカスを移し、Esc（cancel）で閉じて開いたボタンへ戻す", async () => {
     const { container } = render(<SheetDemo />);
     const opener = screen.getByRole("button", { name: "open" });
     opener.focus();
     fireEvent.click(opener);
 
     const dialog = screen.getByRole("dialog", { name: "確かめ" });
-    expect(dialog.contains(document.activeElement)).toBe(true);
-    // 後ろの画面（render の入れ物）は操作できない。シートは body の直下にある
-    expect(container.inert).toBe(true);
+    // role や aria-modal は付けず、<dialog> の showModal() に任せる
+    if (!(dialog instanceof HTMLDialogElement)) throw new TypeError("<dialog> ではない");
+    expect(dialog.open).toBe(true);
+    expect(dialog.hasAttribute("role")).toBe(false);
+    expect(dialog.hasAttribute("aria-modal")).toBe(false);
+    await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    // シートは body の直下にある
     expect(container.contains(dialog)).toBe(false);
 
-    fireEvent.keyDown(document, { key: "Escape" });
+    // Esc や Android の戻るは cancel になる。止めてから、引っ込めて閉じる
+    const cancel = new Event("cancel", { cancelable: true });
+    act(() => {
+      dialog.dispatchEvent(cancel);
+    });
+    expect(cancel.defaultPrevented).toBe(true);
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(container.inert).toBe(false);
     expect(document.activeElement).toBe(opener);
   });
 });

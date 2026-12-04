@@ -260,11 +260,10 @@ describe("PlayerSubmitted", () => {
     );
     expect(screen.getByRole("heading", { name: "提出しました" })).toBeTruthy();
     expect(screen.getByText("4 / 5 人")).toBeTruthy();
-    expect(
-      screen
-        .getByRole("progressbar", { name: m.everyone_submitted() })
-        .getAttribute("aria-valuenow"),
-    ).toBe("4");
+    const progress = screen.getByRole("progressbar", { name: m.everyone_submitted() });
+    expect(progress).toBeInstanceOf(HTMLProgressElement);
+    expect(progress.getAttribute("value")).toBe("4");
+    expect(progress.getAttribute("max")).toBe("5");
     expect(screen.getByRole("timer").textContent).toBe("0:21");
     expect(container.textContent).not.toMatch(/39|撮影秒数/);
   });
