@@ -30,6 +30,9 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # 紹介動画（video/）は別の pnpm のプロジェクト。型情報つきの lint と型の検査に、その依存も入れる
+      - name: Install video dependencies
+        run: pnpm --dir video install --frozen-lockfile
       - name: Format
         run: pnpm fmt:check
       # 型情報つきの lint。警告も、使われていない無効化コメントもエラーにする

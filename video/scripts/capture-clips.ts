@@ -5,32 +5,21 @@
 //
 // 1. python3 scripts/lp-screens/sample_photos.py   （はめ込む風景を作る）
 // 2. SH_CLIENT_ONLY=1 pnpm dev                       （画面だけの dev サーバー）
-// 3. node video/scripts/capture-clips.mjs            （SH_LOCALES=ja,en で言語をしぼれる）
+// 3. node video/scripts/capture-clips.ts             （SH_LOCALES=ja,en で言語をしぼれる）
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
-import { CLIPS } from "../src/clips.mjs";
+import { CLIPS, type Clip } from "../src/clips.ts";
+import { LOCALES as ALL_LOCALES } from "../src/locales.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
 const SAMPLES = join(ROOT, "scripts", "lp-screens", "samples");
 const PUBLIC = join(HERE, "..", "public");
 const BASE_URL = process.env.SH_BASE_URL ?? "http://localhost:5173";
-const LOCALES = process.env.SH_LOCALES?.split(",") ?? [
-  "ja",
-  "en",
-  "zh-Hans",
-  "zh-Hant",
-  "ko",
-  "es",
-  "fr",
-  "de",
-  "pt-BR",
-  "id",
-  "vi",
-];
+const LOCALES: readonly string[] = process.env.SH_LOCALES?.split(",") ?? ALL_LOCALES;
 const VIEWPORT = { width: 390, height: 844 };
 const FPS = 30;
 
@@ -69,7 +58,7 @@ const context = await browser.newContext({
   permissions: ["camera"],
 });
 await context.route("**/__sample/*", (route) => {
-  const name = new URL(route.request().url()).pathname.split("/").pop();
+  const name = new URL(route.request().url()).pathname.split("/").pop() ?? "";
   void route.fulfill({ contentType: "image/jpeg", body: readFileSync(join(SAMPLES, name)) });
 });
 
@@ -84,7 +73,7 @@ for (const locale of LOCALES) {
 await browser.close();
 
 /** 1 画面を開いて clip.seconds 秒撮る。画面が描かれた時から撮るので、出てくる動きも入る。 */
-async function record(locale, clip, out) {
+async function record(locale: string, clip: Clip, out: string): Promise<void> {
   const page = await context.newPage();
   page.on("pageerror", (e) => console.error("pageerror:", e.message));
   const url = `${BASE_URL}/__screens?screen=${clip.screen}&lang=${locale}&sample`;
@@ -94,9 +83,9 @@ async function record(locale, clip, out) {
   await page.evaluate(() => document.fonts.ready);
 
   const cdp = await context.newCDPSession(page);
-  const frames = [];
+  const frames: { data: Uint8Array; t: number }[] = [];
   cdp.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
-    frames.push({ data: Buffer.from(data, "base64"), t: metadata.timestamp });
+    frames.push({ data: Buffer.from(data, "base64"), t: metadata.timestamp ?? Date.now() / 1000 });
     cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
   });
   await cdp.send("Page.startScreencast", {
@@ -123,7 +112,7 @@ async function record(locale, clip, out) {
   const tmp = `${out}.frames`;
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(tmp);
-  const list = [];
+  const list: string[] = [];
   const usable = frames.filter((f) => f.t >= start - 0.05);
   const shots = usable.length ? usable : frames.slice(-1);
   shots.forEach((f, i) => {

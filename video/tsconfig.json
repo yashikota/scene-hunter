@@ -7,7 +7,9 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "lib": ["ES2022", "DOM"]
+    "lib": ["ES2022", "DOM"],
+    "allowImportingTsExtensions": true,
+    "types": ["node"]
   },
-  "include": ["src"]
+  "include": ["src", "scripts", "remotion.config.ts"]
 }

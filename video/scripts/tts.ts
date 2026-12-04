@@ -2,14 +2,15 @@
 // public/voice/{言語}/{場面}.mp3 と、その長さの manifest.json を作る。
 // 動画（src/Root.tsx）は manifest.json があれば、声を入れて場面の長さを声に合わせる。
 //
-//   GOOGLE_TTS_API_KEY=... node scripts/tts.mjs        （SH_LOCALES=ja,en で言語をしぼれる）
+//   GOOGLE_TTS_API_KEY=... node scripts/tts.ts         （SH_LOCALES=ja,en で言語をしぼれる）
 //
 // 声は VOICES で言語ごとに選ぶ。SH_VOICE_ja=ja-JP-Chirp3-HD-Kore のように環境変数でも変えられる。
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SCRIPTS } from "../src/script.ts";
+import { isLocale, type Locale } from "../src/locales.ts";
+import { SCENE_IDS, SCRIPTS, type SceneId } from "../src/script.ts";
 
 const KEY = process.env.GOOGLE_TTS_API_KEY;
 if (!KEY) {
@@ -20,7 +21,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const VOICE_DIR = join(HERE, "..", "public", "voice");
 
 /** 言語ごとの声（languageCode と name）。Chirp 3 HD が無い言語は別の声にする。 */
-const VOICES = {
+const VOICES: Record<Locale, readonly [languageCode: string, name: string]> = {
   ja: ["ja-JP", "ja-JP-Chirp3-HD-Leda"],
   en: ["en-US", "en-US-Chirp3-HD-Leda"],
   "zh-Hans": ["cmn-CN", "cmn-CN-Chirp3-HD-Leda"],
@@ -33,27 +34,17 @@ const VOICES = {
   id: ["id-ID", "id-ID-Chirp3-HD-Leda"],
   vi: ["vi-VN", "vi-VN-Chirp3-HD-Leda"],
 };
-const SCENES = [
-  "intro",
-  "lobby",
-  "gmShoot",
-  "hints",
-  "hunt",
-  "shoot",
-  "pick",
-  "reveal",
-  "final",
-  "outro",
-];
-const LOCALES = process.env.SH_LOCALES?.split(",") ?? Object.keys(VOICES);
+const LOCALES: readonly Locale[] = (
+  process.env.SH_LOCALES?.split(",") ?? Object.keys(VOICES)
+).filter(isLocale);
 
 for (const locale of LOCALES) {
   const [languageCode, defaultName] = VOICES[locale];
   const name = process.env[`SH_VOICE_${locale.replace("-", "_")}`] ?? defaultName;
   const dir = join(VOICE_DIR, locale);
   mkdirSync(dir, { recursive: true });
-  const manifest = {};
-  for (const scene of SCENES) {
+  const manifest: Partial<Record<SceneId, number>> = {};
+  for (const scene of SCENE_IDS) {
     // 字幕は「GM」「QR」の前後に空白を入れているが、読み上げには要らない
     const text = SCRIPTS[locale][scene].line;
     const res = await fetch(
@@ -69,7 +60,13 @@ for (const locale of LOCALES) {
       },
     );
     if (!res.ok) throw new Error(`${locale} ${scene}: ${res.status} ${await res.text()}`);
-    const { audioContent } = await res.json();
+    const body: unknown = JSON.parse(await res.text());
+    const audioContent =
+      typeof body === "object" && body !== null && "audioContent" in body
+        ? body.audioContent
+        : undefined;
+    if (typeof audioContent !== "string")
+      throw new TypeError(`${locale} ${scene}: 音声が返らなかった`);
     const file = join(dir, `${scene}.mp3`);
     writeFileSync(file, Buffer.from(audioContent, "base64"));
     const seconds = Number(
@@ -85,8 +82,9 @@ for (const locale of LOCALES) {
         .toString()
         .trim(),
     );
-    manifest[scene] = Math.round(seconds * 100) / 100;
-    console.log(locale, scene, manifest[scene]);
+    const rounded = Math.round(seconds * 100) / 100;
+    manifest[scene] = rounded;
+    console.log(locale, scene, rounded);
   }
   writeFileSync(join(dir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 }

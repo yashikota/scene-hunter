@@ -1,14 +1,26 @@
 import { Composition, staticFile, type CalculateMetadataFunction } from "remotion";
 import { LOCALES } from "./locales";
 import { Promo, type PromoProps } from "./Promo";
+import { SCENE_IDS } from "./script";
 import { FPS, totalFrames, type VoiceManifest } from "./timeline";
+
+/** manifest.json の中身から、場面ごとの秒数（数）だけを取り出す。 */
+function toManifest(raw: unknown): VoiceManifest {
+  const out: VoiceManifest = {};
+  if (typeof raw !== "object" || raw === null) return out;
+  for (const id of SCENE_IDS) {
+    const seconds: unknown = Object.hasOwn(raw, id) ? Reflect.get(raw, id) : undefined;
+    if (typeof seconds === "number" && Number.isFinite(seconds)) out[id] = seconds;
+  }
+  return out;
+}
 
 /** 読み上げの音声があれば、その長さ（public/voice/{言語}/manifest.json）を読む。 */
 const withVoice: CalculateMetadataFunction<PromoProps> = async ({ props }) => {
   let voice: VoiceManifest | null = null;
   try {
     const res = await fetch(staticFile(`voice/${props.locale}/manifest.json`));
-    if (res.ok) voice = (await res.json()) as VoiceManifest;
+    if (res.ok) voice = toManifest(JSON.parse(await res.text()));
   } catch {
     voice = null;
   }
