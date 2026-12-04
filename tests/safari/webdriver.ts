@@ -14,11 +14,11 @@ function elementId(el: ElementRef): string {
 }
 
 class WebDriverError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-  ) {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
     super(`${code}: ${message}`);
+    this.code = code;
   }
 }
 
@@ -33,11 +33,15 @@ const RETRYABLE = new Set([
 ]);
 
 export class SafariSession {
-  private constructor(
-    private readonly base: string,
-    readonly id: string,
-    readonly capabilities: Record<string, unknown>,
-  ) {}
+  private readonly base: string;
+  readonly id: string;
+  readonly capabilities: Record<string, unknown>;
+
+  private constructor(base: string, id: string, capabilities: Record<string, unknown>) {
+    this.base = base;
+    this.id = id;
+    this.capabilities = capabilities;
+  }
 
   static async start(base = "http://localhost:4444"): Promise<SafariSession> {
     const res = await call(base, "POST", "/session", {
