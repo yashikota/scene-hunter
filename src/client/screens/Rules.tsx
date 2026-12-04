@@ -46,7 +46,7 @@ function RulesSteps({
   const rules = [
     m.rules_1(),
     m.rules_2(),
-    m.rules_3({ sec: limitSec }),
+    m.rules_3({ min: Math.round(limitSec / 60) }),
     m.rules_4(),
     m.rules_5(),
     m.rules_6(),

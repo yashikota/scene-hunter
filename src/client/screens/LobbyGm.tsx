@@ -203,7 +203,10 @@ export function LobbyGm({
           />
         </a>
         <p className="sh-sub" style={{ margin: "4px 0 0", fontSize: 14, fontWeight: 800 }}>
-          {m.rounds_chip({ count: rounds })} · {m.seconds({ count: limitSec })}
+          {m.rounds_chip({ count: rounds })} ·{" "}
+          {limitSec % 60 === 0
+            ? m.minutes({ count: limitSec / 60 })
+            : m.seconds({ count: limitSec })}
         </p>
         {manual && (
           <input

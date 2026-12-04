@@ -26,7 +26,7 @@ describe("紹介のページ（/lp）", () => {
     for (const title of [m.lp_step_1(), m.lp_step_4(), m.lp_step_7()]) {
       expect(screen.getByRole("heading", { name: new RegExp(`${title}$`) })).toBeTruthy();
     }
-    expect(screen.getByText(m.rules_3({ sec: 180 }))).toBeTruthy();
+    expect(screen.getByText(m.rules_3({ min: 3 }))).toBeTruthy();
     expect(screen.getByText(m.rules_7({ rounds: 3 }))).toBeTruthy();
   });
 
