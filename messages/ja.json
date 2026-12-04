@@ -233,5 +233,11 @@
   "pick_count_confirm": "{count} 枚で決定",
   "penalty_badge": "出し直し −{points}",
   "final_warn": "残り 30 秒！",
-  "minutes": "{count} 分"
+  "minutes": "{count} 分",
+  "meta_pair": "{first} · {second}",
+  "role_short_gm": "GM",
+  "multiplier": "×{value}",
+  "points_gain": "+{points}",
+  "role_count": "× {count}",
+  "rule_step_announce": "{step} / {total}: {text}"
 }

@@ -193,8 +193,10 @@ export function PlayerTurn(props: PlayerTurnProps) {
           </div>
           {retaking && (
             <p className="sh-sub" style={{ margin: 0, textAlign: "center", fontWeight: 800 }}>
-              {m.resubmit_button({ penalty: RESUBMIT_PENALTY })} ·{" "}
-              {m.resubmit_left({ count: resubmitsLeft })}
+              {m.meta_pair({
+                first: m.resubmit_button({ penalty: RESUBMIT_PENALTY }),
+                second: m.resubmit_left({ count: resubmitsLeft }),
+              })}
             </p>
           )}
           <HintList

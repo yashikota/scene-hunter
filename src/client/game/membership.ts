@@ -5,8 +5,9 @@ import { httpStatusOf, parseJson } from "../../shared/guards";
 import { exportPrivateKey, exportPublicKey, generateKeyPair } from "../../shared/crypto";
 import { LOCALES, type Locale } from "../../shared/locales";
 import { becomeAdmin, checkRoom, claim, createRoom, joinRoom, type Joined } from "../api";
+import { NAME_KEY, meKey } from "../storageKeys";
 
-// 部屋の一員としての資格（参加証、秘密鍵、部屋トークン）を sessionStorage の `sh:me:{code}` に置く。
+// 部屋の一員としての資格（参加証、秘密鍵、部屋トークン）を sessionStorage（storageKeys.ts の meKey）に置く。
 // 再読み込みしても同じ pid のまま戻れるように、プレイヤーが送るイベントの seq もここに置く
 // （GM の受信側は seq が増えていないメッセージを重複として捨てるため）。
 
@@ -52,11 +53,9 @@ const MeSchema = v.object({
 });
 export type Me = v.InferOutput<typeof MeSchema>;
 
-const keyOf = (code: string) => `sh:me:${code}`;
-
 export function saveMe(me: Me): void {
   try {
-    sessionStorage.setItem(keyOf(me.code), JSON.stringify(me));
+    sessionStorage.setItem(meKey(me.code), JSON.stringify(me));
   } catch {
     // 保存できなくても、このタブを開いている間は遊べる。
   }
@@ -65,7 +64,7 @@ export function saveMe(me: Me): void {
 /** 無い、または壊れていれば null。 */
 export function loadMe(code: string): Me | null {
   try {
-    const raw = sessionStorage.getItem(keyOf(code));
+    const raw = sessionStorage.getItem(meKey(code));
     if (raw === null) return null;
     const parsed = v.safeParse(MeSchema, parseJson(raw));
     if (!parsed.success || parsed.output.code !== code) return null;
@@ -77,7 +76,7 @@ export function loadMe(code: string): Me | null {
 
 export function clearMe(code: string): void {
   try {
-    sessionStorage.removeItem(keyOf(code));
+    sessionStorage.removeItem(meKey(code));
   } catch {
     // 消せなくても、トップに戻れば新しく入り直せる。
   }
@@ -121,8 +120,6 @@ export async function findRoom(
 }
 
 export const isRoomFound = (code: string): boolean => foundRooms.has(code);
-
-const NAME_KEY = "sh:name";
 
 /** 前に使った名前（入力の初期値にするだけの便利機能）。読めなければ空。 */
 export function loadLastName(): string {

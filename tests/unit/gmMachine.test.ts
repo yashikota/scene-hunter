@@ -14,6 +14,7 @@ import {
   PlayerEventSchema,
   type GmEventBody,
 } from "../../src/shared/protocol";
+import { gmStateKey } from "../../src/client/storageKeys";
 
 const T = 60_000;
 const HINTS = ["h0", "h1", "h2", "h3", "h4"];
@@ -860,7 +861,7 @@ describe("gmPersist", () => {
   it("saveGm → loadGm が往復する", () => {
     const s = inPicking();
     saveGm("123456", s);
-    expect(store.has("sh:gm:123456")).toBe(true);
+    expect(store.has(gmStateKey("123456"))).toBe(true);
     expect(loadGm("123456")).toEqual(s);
   });
 
@@ -876,9 +877,9 @@ describe("gmPersist", () => {
 
   it("無い部屋と壊れた JSON は null", () => {
     expect(loadGm("999999")).toBeNull();
-    store.set("sh:gm:123456", "{broken");
+    store.set(gmStateKey("123456"), "{broken");
     expect(loadGm("123456")).toBeNull();
-    store.set("sh:gm:123456", "42");
+    store.set(gmStateKey("123456"), "42");
     expect(loadGm("123456")).toBeNull();
   });
 });

@@ -3,7 +3,7 @@ import { seal } from "../../shared/envelope";
 import type { GmEventBody, GmSnapshot, PlayerEvent } from "../../shared/protocol";
 import { uniqueLocales, type Locale } from "../../shared/locales";
 import { GmInbox } from "../moq/gmInbox";
-import { EVENTS_TRACK, gmPath, STATE_TRACK } from "../moq/paths";
+import { EVENTS_TRACK, gmPath, STATE_TRACK, PLAYER_PREFIX } from "../moq/paths";
 import { MoqSession, type FrameWriter, type MoqConnector } from "../moq/session";
 import {
   gmReduce,
@@ -43,7 +43,6 @@ const PRESENCE_SUSPEND_GAP_MS = 5000;
  * 戻す方はすぐに受け付ける（再読み込みの直後の join などで待たせない）。切り替えは 1 人につき 2 秒に 1 往復まで。
  */
 export const PRESENCE_FLIP_MIN_MS = 2000;
-const PLAYER_PREFIX = "p/";
 /**
  * gm/{epoch} の接続が切れたら、epoch を 1 つ上げた新しいセッションでつなぎ直す（同じパスの publish し直しは
  * PoC で 5 回中 3 回しか届かなかったため、再読み込みと同じく epoch を上げる）。

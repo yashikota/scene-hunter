@@ -326,7 +326,7 @@ function Roles() {
               <h3>
                 <Phrase>{name}</Phrase>
               </h3>
-              {tone === "gm" && <span className="lp-role-count">× 1</span>}
+              {tone === "gm" && <span className="lp-role-count">{m.role_count({ count: 1 })}</span>}
             </div>
             <ul className="lp-role-items">
               {items.map((text, n) => (
@@ -365,7 +365,7 @@ function Flow() {
     <ol className="lp-flow">
       <mo.li className="lp-flow-node" {...pop()}>
         <span className="lp-flow-who lp-flow-who--gm" aria-hidden="true">
-          GM
+          {m.role_short_gm()}
         </span>
         <Phrase>{m.lp_flow_1()}</Phrase>
       </mo.li>
@@ -516,7 +516,7 @@ function ScoreDemo() {
       <label className="lp-score-slider">
         <span>
           {m.lp_score_time({ sec })}
-          <b className="lp-mult">×{formatMultiplier(multiplier)}</b>
+          <b className="lp-mult">{m.multiplier({ value: formatMultiplier(multiplier) })}</b>
         </span>
         <input
           type="range"
@@ -559,7 +559,7 @@ function ScoreDemo() {
               viewport={{ once: true }}
               transition={{ ...SPRING, delay: i * 0.12 }}
             >
-              +{formatNumber(streakBonus(streak))}
+              {m.points_gain({ points: formatNumber(streakBonus(streak)) })}
             </mo.span>
           ))}
         </div>

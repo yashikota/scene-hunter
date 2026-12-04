@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import { parseJson } from "../../shared/guards";
 import { GmStateSchema, type GmState } from "./gmMachine";
+import { gmLinkKey, gmStateKey } from "../storageKeys";
 
 // GM がページを再読み込みしても同じラウンドを続けられるよう、状態と gm/{epoch} の続き番号を保存する。
 // 保存先は差し替えられる（既定は localStorage）。保存できなくても（容量超過、ストレージ無効など）ゲームは止めない。
@@ -16,9 +17,6 @@ function defaultStorage(): KeyValueStorage | null {
     return null;
   }
 }
-
-const keyOf = (room: string) => `sh:gm:${room}`;
-const linkKey = (room: string) => `sh:gmlink:${room}`;
 
 function read(storage: KeyValueStorage | null, key: string): unknown {
   try {
@@ -46,12 +44,12 @@ function remove(storage: KeyValueStorage | null, key: string): void {
 }
 
 export function saveGm(room: string, s: GmState, storage = defaultStorage()): void {
-  write(storage, keyOf(room), s);
+  write(storage, gmStateKey(room), s);
 }
 
 /** 無い、または壊れていれば null。 */
 export function loadGm(room: string, storage = defaultStorage()): GmState | null {
-  const parsed = v.safeParse(GmStateSchema, read(storage, keyOf(room)));
+  const parsed = v.safeParse(GmStateSchema, read(storage, gmStateKey(room)));
   return parsed.success ? parsed.output : null;
 }
 
@@ -65,21 +63,21 @@ export type Link = v.InferOutput<typeof LinkSchema>;
 
 /** 無い、または壊れていれば最初から。 */
 export function loadLink(room: string, storage = defaultStorage()): Link {
-  const parsed = v.safeParse(LinkSchema, read(storage, linkKey(room)));
+  const parsed = v.safeParse(LinkSchema, read(storage, gmLinkKey(room)));
   return parsed.success ? parsed.output : { epoch: 0, eventSeq: -1, snapshotSeq: -1 };
 }
 
 export function saveLink(room: string, link: Link, storage = defaultStorage()): void {
-  write(storage, linkKey(room), link);
+  write(storage, gmLinkKey(room), link);
 }
 
 /** 解散や GM の交代の後に、保存した状態を消す。 */
 function clearGm(room: string, storage = defaultStorage()): void {
-  remove(storage, keyOf(room));
+  remove(storage, gmStateKey(room));
 }
 
 /** この部屋の GM としての保存（状態と epoch）を消す。解散や GM の交代の後に使う。 */
 export function forgetGm(room: string, storage = defaultStorage()): void {
   clearGm(room, storage);
-  remove(storage, linkKey(room));
+  remove(storage, gmLinkKey(room));
 }

@@ -130,11 +130,18 @@ export default defineConfig({
         },
       },
       {
+        // 画面の文言は paraglide の m.xxx() から出す（記号や数字も、言語で変わりうるので訳の側に置く）
+        files: ["src/client/**/*.tsx"],
+        rules: {
+          "react/jsx-no-literals": ["error", { noStrings: true, ignoreProps: true }],
+        },
+      },
+      {
         files: ["tests/**"],
         rules: {
           "eslint/no-shadow": "off",
           "typescript/no-extraneous-class": "off",
-          // e2e でページに仕込む window.__forge などを使う
+          // e2e でページに仕込む window.__shForge などを使う
           "eslint/no-underscore-dangle": "off",
           "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expectPoints"] }],
         },

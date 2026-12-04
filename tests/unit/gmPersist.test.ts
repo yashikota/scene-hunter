@@ -13,6 +13,7 @@ import { becomeAdminUntilDone } from "../../src/client/game/membership";
 import { FakeRelay } from "./fakeMoq";
 import { makeIdentities } from "./moqKeys";
 import { fakeCert, makeMe } from "./support/fixtures";
+import { gmLinkKey } from "../../src/client/storageKeys";
 
 const ROOM = "123456";
 
@@ -49,9 +50,9 @@ describe("gmPersist（保存先を差し替える）", () => {
 
   it("壊れた epoch の保存は最初から", () => {
     const st = memoryStorage();
-    st.setItem(`sh:gmlink:${ROOM}`, JSON.stringify({ epoch: "x" }));
+    st.setItem(gmLinkKey(ROOM), JSON.stringify({ epoch: "x" }));
     expect(loadLink(ROOM, st)).toEqual({ epoch: 0, eventSeq: -1, snapshotSeq: -1 });
-    st.setItem(`sh:gmlink:${ROOM}`, "{");
+    st.setItem(gmLinkKey(ROOM), "{");
     expect(loadLink(ROOM, st)).toEqual({ epoch: 0, eventSeq: -1, snapshotSeq: -1 });
   });
 

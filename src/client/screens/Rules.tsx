@@ -106,7 +106,7 @@ function RulesSteps({
       </div>
       {/* カードは送るたびに作り直すので、読み上げはカードの外の、消えない場所から出す */}
       <p className="sh-sr-only" aria-live="polite">
-        {`${step + 1} / ${RULE_STEPS}: ${rules[step]}`}
+        {m.rule_step_announce({ step: step + 1, total: RULE_STEPS, text: rules[step] ?? "" })}
       </p>
       <div className="sh-rule-dots" aria-hidden="true">
         {rules.map((_, i) => (
