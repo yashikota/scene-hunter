@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import {
   AbsoluteFill,
-  Audio,
+  Html5Audio,
   Easing,
   Freeze,
   Img,
@@ -57,19 +57,16 @@ export const Promo = ({ locale, voice }: PromoProps) => {
       "0123456789",
   );
   const font = FONTS[locale];
+  const rootStyle: CSSProperties & Record<`--${string}`, string | number> = {
+    background: C.bg,
+    color: C.ink,
+    fontFamily: `'${font.body}', sans-serif`,
+    "--display": `'${font.display}', sans-serif`,
+    "--display-weight": font.displayWeight,
+  };
   let start = 0;
   return (
-    <AbsoluteFill
-      style={
-        {
-          background: C.bg,
-          color: C.ink,
-          fontFamily: `'${font.body}', sans-serif`,
-          "--display": `'${font.display}', sans-serif`,
-          "--display-weight": font.displayWeight,
-        } as CSSProperties
-      }
-    >
+    <AbsoluteFill style={rootStyle}>
       <Backdrop />
       {SCENES.map((scene, i) => {
         const frames = sceneFrames(scene, voice);
@@ -82,7 +79,7 @@ export const Promo = ({ locale, voice }: PromoProps) => {
             </SceneFade>
             {voice?.[scene.id] ? (
               <Sequence from={8}>
-                <Audio src={staticFile(`voice/${locale}/${scene.id}.mp3`)} />
+                <Html5Audio src={staticFile(`voice/${locale}/${scene.id}.mp3`)} />
               </Sequence>
             ) : null}
           </Sequence>
@@ -513,12 +510,12 @@ function clipView(
   return (
     <AbsoluteFill>
       <Sequence durationInFrames={Math.min(needed, playable)} layout="none">
-        <OffthreadVideo src={src} startFrom={startFrom} muted style={style} />
+        <OffthreadVideo src={src} trimBefore={startFrom} muted style={style} />
       </Sequence>
       {needed > playable ? (
         <Sequence from={playable} layout="none">
           <Freeze frame={playable - 1}>
-            <OffthreadVideo src={src} startFrom={startFrom} muted style={style} />
+            <OffthreadVideo src={src} trimBefore={startFrom} muted style={style} />
           </Freeze>
         </Sequence>
       ) : null}
