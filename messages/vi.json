@@ -233,5 +233,11 @@
   "pick_count_confirm": "Chốt {count} ảnh",
   "penalty_badge": "Nộp lại −{points}",
   "final_warn": "Còn 30 giây!",
-  "minutes": "{count} phút"
+  "minutes": "{count} phút",
+  "meta_pair": "{first} · {second}",
+  "role_short_gm": "GM",
+  "multiplier": "×{value}",
+  "points_gain": "+{points}",
+  "role_count": "× {count}",
+  "rule_step_announce": "{step} / {total}: {text}"
 }

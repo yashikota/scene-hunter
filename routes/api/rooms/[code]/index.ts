@@ -14,6 +14,6 @@ import { roomExists } from "../../../../src/server/services/rooms";
  */
 export const GET = defineHandler(async (c) => {
   if (!(await allow(limiter(c, "RL_JOIN"), `exists:${clientIp(c)}`))) return tooMany(c);
-  const store = createRoomStore((c.env as { KV: KVNamespace }).KV);
+  const store = createRoomStore(c.env.KV);
   return { exists: await roomExists(store, c.req.param("code") ?? "") };
 });

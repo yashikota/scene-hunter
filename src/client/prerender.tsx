@@ -1,4 +1,4 @@
-// 紹介のページを言語ごとに HTML へ書き出す（scripts/prerender-lp.mjs が vite の ssrLoadModule で読む）。
+// 紹介のページを言語ごとに HTML へ書き出す（scripts/prerender-lp.ts が vite の ssrLoadModule で読む）。
 // 画面はブラウザで描き直すので、ここで作る HTML は検索エンジンと最初の表示のためのもの。
 import { renderToString } from "react-dom/server";
 import type { Locale } from "../shared/locales";

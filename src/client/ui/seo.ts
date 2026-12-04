@@ -4,7 +4,7 @@ import { m } from "../paraglide/messages";
 
 /**
  * 本番のオリジン。canonical と hreflang、sitemap には絶対 URL が要る。
- * scripts/prerender-lp.mjs が ssrLoadModule で読む。
+ * scripts/prerender-lp.ts が ssrLoadModule で読む。
  * @public
  */
 export const SITE = "https://game.scene-hunter.workers.dev";
@@ -59,7 +59,7 @@ const esc = (s: string) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 
-/** 書き出す HTML の <head> に足すタグ（scripts/prerender-lp.mjs が使う）。 */
+/** 書き出す HTML の <head> に足すタグ（scripts/prerender-lp.ts が使う）。 */
 export function lpHeadTags(h: LpHead): string {
   return [
     `<meta name="description" content="${esc(h.description)}" />`,

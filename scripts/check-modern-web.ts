@@ -6,36 +6,82 @@
 // 直す必要が無いと判断したものだけ scripts/modern-web-allow.json に理由つきで足す。
 // 足したものが見つからなくなったら（直した、消した）、その行も消す（古い許可が残らないように失敗にする）。
 import { readFileSync } from "node:fs";
+import * as v from "valibot";
+
+const AllowSchema = v.array(
+  v.object({
+    guide: v.pipe(v.string(), v.minLength(1)),
+    file: v.pipe(v.string(), v.minLength(1)),
+    reason: v.pipe(v.string(), v.trim(), v.minLength(1)),
+  }),
+);
+
+const FindingSchema = v.object({
+  file: v.string(),
+  line: v.number(),
+  message: v.string(),
+  lineContent: v.optional(v.string()),
+});
+
+const ReportSchema = v.object({
+  guides: v.array(
+    v.object({
+      guideId: v.string(),
+      rules: v.optional(
+        v.array(
+          v.object({
+            verifierRubric: v.optional(
+              v.object({
+                keepWhen: v.optional(v.array(v.string())),
+                dropWhen: v.optional(v.array(v.string())),
+              }),
+            ),
+            findings: v.optional(v.array(FindingSchema)),
+          }),
+        ),
+      ),
+    }),
+  ),
+});
+
+type Rule = NonNullable<v.InferOutput<typeof ReportSchema>["guides"][number]["rules"]>[number];
+type Finding = v.InferOutput<typeof FindingSchema>;
 
 const ALLOW_FILE = new URL("./modern-web-allow.json", import.meta.url);
 const inCi = Boolean(process.env.GITHUB_ACTIONS);
 
-/** @type {{ guide: string; file: string; reason: string }[]} */
-const allow = JSON.parse(readFileSync(ALLOW_FILE, "utf8"));
-for (const a of allow) {
-  if (!a.guide || !a.file || !a.reason?.trim()) {
-    console.error(
-      `modern-web-allow.json の項目には guide、file、reason が要る: ${JSON.stringify(a)}`,
-    );
-    process.exit(1);
-  }
+const allowResult = v.safeParse(AllowSchema, JSON.parse(readFileSync(ALLOW_FILE, "utf8")));
+if (!allowResult.success) {
+  console.error(
+    "modern-web-allow.json の項目には guide、file、reason（空でない）が要る:\n" +
+      v.summarize(allowResult.issues),
+  );
+  process.exit(1);
 }
+const allow = allowResult.output;
 
 const input = readFileSync(0, "utf8");
-let report;
+let raw: unknown;
 try {
-  report = JSON.parse(input);
+  raw = JSON.parse(input);
 } catch {
   console.error("legacy-scan の出力を JSON として読めなかった:\n" + input.slice(0, 2000));
   process.exit(1);
 }
-if (!Array.isArray(report?.guides)) {
-  console.error("legacy-scan の出力の形が想定と違う（guides が無い）:\n" + input.slice(0, 2000));
+const reportResult = v.safeParse(ReportSchema, raw);
+if (!reportResult.success) {
+  console.error(
+    "legacy-scan の出力の形が想定と違う:\n" +
+      v.summarize(reportResult.issues) +
+      "\n" +
+      input.slice(0, 2000),
+  );
   process.exit(1);
 }
+const report = reportResult.output;
 
-const used = new Set();
-const errors = [];
+const used = new Set<number>();
+const errors: { guide: string; rule: Rule; finding: Finding }[] = [];
 for (const guide of report.guides) {
   for (const rule of guide.rules ?? []) {
     for (const f of rule.findings ?? []) {

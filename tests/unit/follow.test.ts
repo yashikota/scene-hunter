@@ -6,6 +6,7 @@ import { exportPublicKey, generateKeyPair } from "../../src/shared/crypto";
 import { EnvelopeVerifier, seal } from "../../src/shared/envelope";
 import type { GmEvent, GmSnapshot } from "../../src/shared/protocol";
 import { FakeRelay, flush } from "./fakeMoq";
+import { readFrame } from "./support/frames";
 
 const ROOM = "123456";
 const enc = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
@@ -34,7 +35,11 @@ async function setup(opts: { dropAnnounce?: boolean } = {}) {
   const session = new MoqSession("https://relay/x", relay.connector);
   await session.start();
   const verifier = new EnvelopeVerifier(serverPub, ROOM, () => 1000);
-  const seen = { events: [] as GmEvent[], snapshots: [] as GmSnapshot[], epochs: [] as number[] };
+  const seen: { events: GmEvent[]; snapshots: GmSnapshot[]; epochs: number[] } = {
+    events: [],
+    snapshots: [],
+    epochs: [],
+  };
   const on = {
     event: (e: GmEvent) => seen.events.push(e),
     snapshot: (s: GmSnapshot) => seen.snapshots.push(s),
@@ -312,9 +317,7 @@ describe("followGm", () => {
     e1.snapshot(await gm.frame(snapshotBody(1, 0)));
     await vi.waitFor(() => expect(t.seen.epochs).toEqual([1]));
 
-    const good = JSON.parse(
-      new TextDecoder().decode(await gm.frame({ epoch: 1, seq: 1, type: "hinting" })),
-    );
+    const good = readFrame(await gm.frame({ epoch: 1, seq: 1, type: "hinting" }));
     e1.event(enc({ ...good, body: { ...good.body, type: "dissolved" } })); // 署名が合わない
     e1.event(new TextEncoder().encode("{not json"));
     e1.event(await gm.frame({ epoch: 1, seq: 2, type: "no_such_event" })); // スキーマに合わない

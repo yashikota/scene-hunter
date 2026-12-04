@@ -2,10 +2,11 @@ import { MAX_PHOTO_BYTES, parsePhotoKey, photoKey } from "../presign";
 import type { Presigner } from "../presign";
 import { authorize, checkCode } from "./rooms";
 import type { RoomDeps } from "./rooms";
+import type { PhotoLister } from "../storage";
 
 export interface PhotoDeps {
   presigner: Presigner;
-  storage: Pick<R2Bucket, "list" | "get">;
+  storage: PhotoLister;
   store: RoomDeps["store"];
   hmacSecret: string;
   now: () => number;

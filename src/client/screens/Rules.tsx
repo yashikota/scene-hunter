@@ -1,6 +1,6 @@
 import { AnimatePresence, type PanInfo } from "motion/react";
 import * as mo from "motion/react-m";
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { m } from "../paraglide/messages";
 import { Button } from "../ui/Button";
 import { SMOOTH, SPRING } from "../ui/motion";
@@ -63,16 +63,14 @@ function RulesSteps({
     else if (offset.x > SWIPE_PX || velocity.x > SWIPE_SPEED) go(-1);
   };
 
+  // 左右の矢印キーでもめくれるよう、めくるボタンで受ける（フォーカスは最初から「次へ」にある）
+  const arrows = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === "ArrowRight") go(1);
+    if (e.key === "ArrowLeft") go(-1);
+  };
+
   return (
-    // 左右の矢印キーでめくる。中のボタンにフォーカスがある間のキー入力をまとめて受ける
-    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
-    <div
-      className="sh-rules"
-      onKeyDown={(e) => {
-        if (e.key === "ArrowRight") go(1);
-        if (e.key === "ArrowLeft") go(-1);
-      }}
-    >
+    <div className="sh-rules">
       <div className="sh-rule-stage">
         <AnimatePresence initial={false} custom={dir} mode="popLayout">
           <mo.div
@@ -106,7 +104,7 @@ function RulesSteps({
       </div>
       {/* カードは送るたびに作り直すので、読み上げはカードの外の、消えない場所から出す */}
       <p className="sh-sr-only" aria-live="polite">
-        {`${step + 1} / ${RULE_STEPS}: ${rules[step]}`}
+        {m.rule_step_announce({ step: step + 1, total: RULE_STEPS, text: rules[step] ?? "" })}
       </p>
       <div className="sh-rule-dots" aria-hidden="true">
         {rules.map((_, i) => (
@@ -119,10 +117,15 @@ function RulesSteps({
         ))}
       </div>
       <div className="sh-row sh-row--even">
-        <Button variant="quiet" onClick={() => go(-1)} disabled={step === 0}>
+        <Button variant="quiet" onClick={() => go(-1)} onKeyDown={arrows} disabled={step === 0}>
           {m.rules_prev()}
         </Button>
-        <Button variant="primary" onClick={() => (last ? onClose() : go(1))} autoFocus>
+        <Button
+          variant="primary"
+          onClick={() => (last ? onClose() : go(1))}
+          onKeyDown={arrows}
+          autoFocus
+        >
           {last ? m.close() : m.rules_next()}
         </Button>
       </div>

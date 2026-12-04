@@ -1,5 +1,6 @@
 import * as v from "valibot";
-import type { Envelope, EnvelopeVerifier } from "../../shared/envelope";
+import type { EnvelopeVerifier } from "../../shared/envelope";
+import { parseJson } from "../../shared/guards";
 import { PlayerEventSchema, type PlayerEvent } from "../../shared/protocol";
 import { EVENTS_TRACK, playerPath } from "./paths";
 import { keepSubscribed, MoqSession, type MoqConnector } from "./session";
@@ -62,13 +63,7 @@ export class GmInbox {
     let queue = Promise.resolve();
     const receive = (bytes: Uint8Array) => {
       queue = queue.then(async () => {
-        let env: Envelope<{ pid: string }>;
-        try {
-          env = JSON.parse(decoder.decode(bytes)) as typeof env;
-        } catch {
-          return;
-        }
-        const opened = await this.verifier.open(env);
+        const opened = await this.verifier.open(parseJson(decoder.decode(bytes)));
         if (removed || !opened || opened.body.pid !== pid) return;
         const r = v.safeParse(PlayerEventSchema, opened.body);
         if (!r.success || r.output.seq <= lastSeq) return;

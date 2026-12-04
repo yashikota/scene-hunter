@@ -1,8 +1,11 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { captureFrame, startCamera } from "../../src/client/photo/camera";
 
-function fakeVideo(extra: Record<string, unknown> = {}) {
-  return { srcObject: null, play: vi.fn().mockResolvedValue(undefined), ...extra };
+type VideoSink = Parameters<typeof startCamera>[0];
+
+function fakeVideo(): VideoSink {
+  return { srcObject: null, play: vi.fn(() => Promise.resolve()) };
 }
 
 function stubUserMedia(impl: () => Promise<unknown>) {
@@ -24,7 +27,7 @@ describe("startCamera", () => {
     ["NotReadableError", "unavailable"],
   ])("%s は %s", async (name, expected) => {
     stubUserMedia(() => Promise.reject(domError(name)));
-    expect(await startCamera(fakeVideo() as unknown as HTMLVideoElement)).toEqual({
+    expect(await startCamera(fakeVideo())).toEqual({
       error: expected,
     });
   });
@@ -34,7 +37,7 @@ describe("startCamera", () => {
     const stream = { getTracks: () => [track] };
     const getUserMedia = stubUserMedia(() => Promise.resolve(stream));
     const video = fakeVideo();
-    const r = await startCamera(video as unknown as HTMLVideoElement);
+    const r = await startCamera(video);
     expect(getUserMedia.mock.calls[0]![0]?.video).toEqual({ facingMode: { ideal: "environment" } });
     expect(video.srcObject).toBe(stream);
     if ("error" in r) throw new Error("unexpected error");
@@ -50,9 +53,10 @@ describe("captureFrame", () => {
   it("長辺 1280 に収めた canvas に写す", () => {
     const drawImage = vi.fn();
     const canvas = { width: 0, height: 0, getContext: () => ({ drawImage }) };
+    const video = document.createElement("video");
+    Object.defineProperties(video, { videoWidth: { value: 4000 }, videoHeight: { value: 3000 } });
     vi.stubGlobal("document", { createElement: () => canvas });
-    const video = { videoWidth: 4000, videoHeight: 3000 };
-    const r = captureFrame(video as HTMLVideoElement);
+    const r = captureFrame(video);
     expect([r.w, r.h]).toEqual([1280, 960]);
     expect([canvas.width, canvas.height]).toEqual([1280, 960]);
     expect(drawImage).toHaveBeenCalledWith(video, 0, 0, 1280, 960);

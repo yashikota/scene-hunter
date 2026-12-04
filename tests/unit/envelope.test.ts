@@ -101,7 +101,7 @@ describe("envelope", () => {
       { body: null, sig: 1 },
       { body: { pid: "a" }, sig: "zz", cert: 5 },
     ]) {
-      expect(await v.open(bad as never)).toBeNull();
+      expect(await v.open(bad)).toBeNull();
     }
   });
 

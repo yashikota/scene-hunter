@@ -15,7 +15,6 @@ const INVISIBLE = /(?!‍)[\p{Cc}\p{Cf}]/gu;
 export function cleanName(raw: string): string | null {
   const name = raw.normalize("NFC").replaceAll(INVISIBLE, "").trim();
   // 長さはコードポイントで数える（書記素で数えると、結合文字を重ねた長い名前が通ってしまう）
-  // oxlint-disable-next-line typescript/no-misused-spread
-  const len = [...name].length;
+  const len = Array.from(name).length;
   return len < 1 || len > NAME_MAX ? null : name;
 }

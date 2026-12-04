@@ -10,6 +10,7 @@ import {
 } from "../../src/server/services/hintInput";
 import type { HintInputDeps } from "../../src/server/services/hintInput";
 import { AuthError, NotFoundError } from "../../src/server/services/rooms";
+import { memoryKv } from "./support/kv";
 
 const SECRET = "test-secret";
 const NOW_MS = 1_800_000_000_000;
@@ -20,12 +21,7 @@ const keyOf = (pid: string, code = CODE) =>
   photoKey({ code, gameId: "g1", round: 1, pid, rand: "0123456789abcdef" });
 
 async function setup(opts: { size?: number; limited?: string[] } = {}) {
-  const kvMap = new Map<string, string>();
-  const kv = {
-    get: async (k: string) => (kvMap.has(k) ? JSON.parse(kvMap.get(k)!) : null),
-    put: async (k: string, v: string) => void kvMap.set(k, v),
-    delete: async (k: string) => void kvMap.delete(k),
-  } as never;
+  const kv = memoryKv();
   const store = createRoomStore(kv);
   await store.put({
     code: CODE,
@@ -50,7 +46,7 @@ async function setup(opts: { size?: number; limited?: string[] } = {}) {
         fetched.push(key);
         return key.includes("missing")
           ? null
-          : ({ size: opts.size ?? bytes.length, arrayBuffer: async () => bytes.buffer } as never);
+          : { size: opts.size ?? bytes.length, arrayBuffer: async () => bytes.buffer };
       },
     },
     allow: async (key) => {

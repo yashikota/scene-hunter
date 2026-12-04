@@ -233,5 +233,11 @@
   "pick_count_confirm": "確定 {count} 張",
   "penalty_badge": "重新提交 −{points}",
   "final_warn": "還剩 30 秒！",
-  "minutes": "{count} 分鐘"
+  "minutes": "{count} 分鐘",
+  "meta_pair": "{first} · {second}",
+  "role_short_gm": "GM",
+  "multiplier": "×{value}",
+  "points_gain": "+{points}",
+  "role_count": "× {count}",
+  "rule_step_announce": "{step} / {total}: {text}"
 }

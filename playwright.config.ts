@@ -83,7 +83,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "node scripts/e2e-relay.mjs",
+      command: "node scripts/e2e-relay.ts",
       url: `${RELAY_URL}certificate.sha256`,
       // 初回は moq-relay を落とすので長めに待つ
       timeout: 120_000,

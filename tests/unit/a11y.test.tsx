@@ -32,8 +32,8 @@ describe("Sheet", () => {
 
     const dialog = screen.getByRole("dialog", { name: "確かめ" });
     // role や aria-modal は付けず、<dialog> の showModal() に任せる
-    expect(dialog).toBeInstanceOf(HTMLDialogElement);
-    expect((dialog as HTMLDialogElement).open).toBe(true);
+    if (!(dialog instanceof HTMLDialogElement)) throw new Error("<dialog> ではない");
+    expect(dialog.open).toBe(true);
     expect(dialog.hasAttribute("role")).toBe(false);
     expect(dialog.hasAttribute("aria-modal")).toBe(false);
     await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
@@ -53,7 +53,7 @@ describe("Sheet", () => {
 
 describe("Screen", () => {
   it("フォーカスが消えていたら、新しい画面の h1 へ移す。title は見えない h1 になる", () => {
-    (document.activeElement as HTMLElement | null)?.blur();
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     render(<Screen title="部屋 482913">本文</Screen>);
     const h1 = screen.getByRole("heading", { level: 1, name: "部屋 482913" });
     expect(document.activeElement).toBe(h1);

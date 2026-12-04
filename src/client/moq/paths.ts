@@ -7,9 +7,11 @@ export function gmPath(epoch: number): string {
   return `${GM_PREFIX}${epoch}`;
 }
 
+export const PLAYER_PREFIX = "p/";
+
 /** プレイヤーの broadcast。 */
 export function playerPath(pid: string): string {
-  return `p/${pid}`;
+  return `${PLAYER_PREFIX}${pid}`;
 }
 
 /** イベントを 1 つの開いたグループに追記していく Track。 */

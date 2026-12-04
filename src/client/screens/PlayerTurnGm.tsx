@@ -106,8 +106,8 @@ export function PlayerTurnGm(props: PlayerTurnGmProps) {
                 key={p.pid}
                 className={`sh-tile ${ok ? "sh-tile--me" : gone ? "sh-tile--away" : ""}`}
               >
-                <span>{p.label}</span>{" "}
-                <span style={{ fontSize: 12 }}>
+                <span>{p.label}</span>
+                <span style={{ fontSize: 12, marginInlineStart: "0.25em" }}>
                   {ok
                     ? m.status_submitted()
                     : p.left

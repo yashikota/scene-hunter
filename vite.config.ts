@@ -11,7 +11,7 @@ const underTest = Boolean(process.env.VITEST);
 const clientOnly = Boolean(process.env.SH_CLIENT_ONLY);
 
 /**
- * 画面（client）のビルドが終わったら、紹介のページを言語ごとの HTML に書き出す（scripts/prerender-lp.mjs）。
+ * 画面（client）のビルドが終わったら、紹介のページを言語ごとの HTML に書き出す（scripts/prerender-lp.ts）。
  * `void deploy --platform cloudflare` は自分で vite build を回すので、package.json の build ではなくここで行う。
  */
 const prerenderLp = (): Plugin => ({
@@ -22,7 +22,7 @@ const prerenderLp = (): Plugin => ({
     order: "post",
     handler() {
       if (this.environment?.name !== "client") return;
-      execFileSync(process.execPath, ["scripts/prerender-lp.mjs"], { stdio: "inherit" });
+      execFileSync(process.execPath, ["scripts/prerender-lp.ts"], { stdio: "inherit" });
     },
   },
 });
@@ -72,8 +72,15 @@ export default defineConfig({
       "react/react-in-jsx-scope": "off",
       // props の関数は interface のメソッド記法で書いており、this を使わないので外して呼んでよい
       "typescript/unbound-method": "off",
-      // as による型の絞り込みは、外から来る値（JSON、Cloudflare の env）を扱うので使う
-      "typescript/no-unsafe-type-assertion": "off",
+      // any と as（型の言い張り）は使わない。外から来る値（JSON、env）は unknown で受けて、確かめてから使う。
+      // as const だけは型を狭めるだけなので許す
+      "typescript/no-explicit-any": "error",
+      "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
+      "typescript/no-unsafe-assignment": "error",
+      "typescript/no-unsafe-member-access": "error",
+      "typescript/no-unsafe-call": "error",
+      "typescript/no-unsafe-return": "error",
+      "typescript/no-unsafe-argument": "error",
       // 役割（status、alert など）を明示する書き方を残す
       "jsx-a11y/prefer-tag-over-role": "off",
       // 小さなヘルパーを使う場所の近くに置く書き方を許す
@@ -101,7 +108,6 @@ export default defineConfig({
       "typescript/consistent-return": "off",
       // then の中で副作用だけを起こす書き方を許す（floating promise は typescript/no-floating-promises で見る）
       "promise/always-return": "off",
-      // CSS は副作用の import で読み込む
       // React Compiler 向けの規則。このアプリは Compiler を使わず、依存の抜けは react-hooks/exhaustive-deps で見る
       "react/refs": "off",
       "react/set-state-in-effect": "off",
@@ -112,19 +118,27 @@ export default defineConfig({
       "jsx-a11y/no-autofocus": "off",
       // Promise の結果をコールバックに渡す橋渡し（onClose など）は意図した書き方
       "promise/no-callback-in-promise": "off",
+      // CSS は副作用の import で読み込む
       "import/no-unassigned-import": ["error", { allow: ["**/*.css"] }],
+      // やり残しの目印（terms の語）を書いてコメントに逃げない。やるなら今やり、やらないなら理由を書く
+      "eslint/no-warning-comments": [
+        "error",
+        { terms: ["todo", "fixme", "xxx", "hack"], location: "anywhere" },
+      ],
     },
     overrides: [
       {
-        // アプリ本体（画面、サーバー、共有のコード）は any を広げない、await しない async を作らない
+        // アプリ本体（画面、サーバー、共有のコード）は await しない async を作らない
         files: ["src/**", "routes/**", "crons/**"],
         rules: {
-          "typescript/no-unsafe-assignment": "error",
-          "typescript/no-unsafe-member-access": "error",
-          "typescript/no-unsafe-call": "error",
-          "typescript/no-unsafe-return": "error",
-          "typescript/no-unsafe-argument": "error",
           "typescript/require-await": "error",
+        },
+      },
+      {
+        // 画面の文言は paraglide の m.<キー>() から出す（記号や数字も、言語で変わりうるので訳の側に置く）
+        files: ["src/client/**/*.tsx"],
+        rules: {
+          "react/jsx-no-literals": ["error", { noStrings: true, ignoreProps: true }],
         },
       },
       {
@@ -132,7 +146,7 @@ export default defineConfig({
         rules: {
           "eslint/no-shadow": "off",
           "typescript/no-extraneous-class": "off",
-          // e2e でページに仕込む window.__forge などを使う
+          // e2e でページに仕込む window.__shForge などを使う
           "eslint/no-underscore-dangle": "off",
           "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expectPoints"] }],
         },

@@ -44,7 +44,7 @@ async function shoot() {
   const button = screen.getByRole<HTMLButtonElement>("button", { name: m.shutter_button() });
   await waitFor(() => expect(button.disabled).toBe(false));
   fireEvent.click(button);
-  return screen.findByRole("button", { name: m.submit_photo() });
+  return screen.findByRole<HTMLButtonElement>("button", { name: m.submit_photo() });
 }
 
 beforeEach(() => {
@@ -93,10 +93,10 @@ describe("PlayerTurn", () => {
     // 経過 24 秒：最後のヒント（120 秒）までの 20 %
     expect(screen.getAllByRole("progressbar")).toHaveLength(1);
     expect(bar().getAttribute("aria-valuenow")).toBe("24");
-    expect((bar().firstElementChild as HTMLElement).style.transform).toBe("scaleX(0.2)");
+    expect(bar().querySelector<HTMLElement>(":scope > *")?.style.transform).toBe("scaleX(0.2)");
     expect(container.querySelectorAll(".sh-bar-tick")).toHaveLength(3);
-    const labels = container.querySelector(".sh-timeline-labels") as HTMLElement;
-    expect([...labels.children].map((e) => e.textContent)).toEqual(["30", "60", "90", "120"]);
+    const labels = container.querySelectorAll(".sh-timeline-labels > *");
+    expect([...labels].map((e) => e.textContent)).toEqual(["30", "60", "90", "120"]);
     expect(document.body.textContent).not.toMatch(/あと \d+ 秒/);
     // 残り時間は「分:秒」で出す
     expect(screen.getByRole("timer").textContent).toBe("0:36");
@@ -201,7 +201,7 @@ describe("PlayerTurn", () => {
 
   it("確かめている間に時間が切れたら提出できない", async () => {
     render(playerTurn());
-    const submit = (await shoot()) as HTMLButtonElement;
+    const submit = await shoot();
     act(() => {
       vi.setSystemTime(T0 + 40_000);
       vi.advanceTimersByTime(250);
