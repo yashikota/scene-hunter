@@ -121,6 +121,14 @@ export default defineConfig({
   test: {
     include: ["tests/unit/**/*.test.{ts,tsx}"],
     setupFiles: ["tests/unit/setup.ts"],
+    // カバレッジは pnpm test:coverage（CI）で測り、下回ったら落とす。閾値は測った値の少し下に置き、上がったら上げる
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}", "routes/**/*.ts", "crons/**/*.ts"],
+      exclude: ["src/client/paraglide/**", "src/client/routeTree.gen.ts", "src/client/dev/**"],
+      reporter: ["text-summary", "text", "json-summary"],
+      thresholds: { statements: 77, branches: 70, functions: 74, lines: 79 },
+    },
     // 画面のテスト（happy-dom）で Google Fonts の CSS を取りに行かない
     environmentOptions: {
       happyDOM: {
