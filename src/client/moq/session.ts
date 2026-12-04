@@ -460,9 +460,15 @@ export function needsWebKitWorkaround(userAgent: string, hasWebTransport: boolea
   return appleWebKit && hasWebTransport && !Moq.Connection.isWebTransportSupported();
 }
 
-/** @moq/net を使う本番の connector。WebSocket へのフォールバックはしない。 */
-export function createMoqNetConnector(): MoqConnector {
+/**
+ * @moq/net を使う本番の connector。WebSocket へのフォールバックはしない。
+ * transport を渡すと、WebTransport の代わりにそれでつなぐ（DST はメモリの中の transport と Relay を渡す。tests/dst）。
+ */
+export function createMoqNetConnector(
+  opts: { transport?: (url: string) => WebTransport } = {},
+): MoqConnector {
   const appleWebKit =
+    !opts.transport &&
     typeof navigator !== "undefined" &&
     needsWebKitWorkaround(navigator.userAgent, typeof WebTransport !== "undefined");
   return {
@@ -474,13 +480,16 @@ export function createMoqNetConnector(): MoqConnector {
       // WebKit では、作成済みの transport を渡す公開 API で @moq/net の UA 判定を通り抜ける（needsWebKitWorkaround）。
       // WebKit では双方向ストリームの作成が止まる報告もある（https://bugs.webkit.org/show_bug.cgi?id=312697）ので、
       // ready の成功だけで良しとせず、下の期限つき MoQ handshake でストリームの作成まで確かめる。
-      const transport = appleWebKit
-        ? new WebTransport(url, {
-            protocols: [...MOQ_SUBPROTOCOLS],
-            allowPooling: false,
-            congestionControl: "low-latency",
-          })
-        : undefined;
+      // テスト（DST）では opts.transport でメモリの WebTransport を渡す。
+      const transport = opts.transport
+        ? opts.transport(url)
+        : appleWebKit
+          ? new WebTransport(url, {
+              protocols: [...MOQ_SUBPROTOCOLS],
+              allowPooling: false,
+              congestionControl: "low-latency",
+            })
+          : undefined;
       // QUIC の失敗では ready と closed の両方が reject するので、closed の方は未処理にしない。
       void transport?.closed.catch(() => {});
       const controller = new AbortController();

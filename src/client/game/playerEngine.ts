@@ -105,6 +105,8 @@ export class PlayerEngine {
   /** close を呼んだ後（接続はまだ閉じていないこともある）。以後は何も送らない。 */
   #stopped = false;
   #transferred = false;
+  /** 従っている GM の参加証（と受け取った交代証）の発行時刻の最大。これより後に発行された GM の参加証だけに乗り換える。 */
+  #gmSince = -Infinity;
   #goneTimer?: ReturnType<typeof setTimeout> | undefined;
   /** 自分の 2 本のセッションが切れていないか（切れたらセッションが自分で張り直す）。 */
   readonly #link: LinkWatch;
@@ -353,9 +355,30 @@ export class PlayerEngine {
 
   /** 従う GM のフレームか。GM の参加証（role が gm）で、従っている pid のものだけ。 */
   #isGm(pid: string): boolean {
-    const role = this.#deps.verifier.certOf(pid)?.body.role;
+    const { verifier } = this.#deps;
+    const cert = verifier.certOf(pid);
+    if (!cert) return false;
+    const role = cert.body.role;
     if (role !== "gm" && !(role === "admin" && this.gmPid === pid)) return false;
-    return this.gmPid === null || pid === this.gmPid;
+    if (this.gmPid === null || pid === this.gmPid) {
+      if (role === "gm") this.#gmSince = Math.max(this.#gmSince, cert.body.iat);
+      return true;
+    }
+    // 交代の知らせを受け損ねた（その間ずっと切れていた）ときのため、いま従っている GM（と受け取った交代証）より
+    // 後に発行された GM の参加証を持つ人が現れたら、その人を新しい GM とみなす。GM の参加証はサーバーが
+    // その時点の GM にだけ出すので、後から出たものほど新しい GM。前の GM の残りの配信には戻らない。
+    if (role !== "gm" || cert.body.iat <= this.#gmSince) return false;
+    this.#follow(pid, cert.body.iat);
+    return true;
+  }
+
+  /** 以後は pid の GM だけに従う。新しい GM の seq は 0 から数えるので、取りこぼしの判定も最初から。 */
+  #follow(pid: string, since: number): void {
+    this.#gmSince = Math.max(this.#gmSince, since);
+    this.gmPid = pid;
+    this.#deps.saveGmPid(pid);
+    this.#transferred = true;
+    this.#set({ ...this.view, lastSeq: -1 });
   }
 
   #onEvent(e: GmEvent): void {
@@ -395,11 +418,8 @@ export class PlayerEngine {
     if (transfer.body.from !== e.pid) return;
     if (!(await verifyTransfer(this.#deps.serverPub, transfer, this.#me.code, nowSec))) return;
     if (this.#closed || this.gmPid !== e.pid) return;
-    // 以後は交代先だけに従う。新しい GM の seq は 0 から数えるので、取りこぼしの判定も最初から。
-    this.gmPid = transfer.body.to;
-    this.#deps.saveGmPid(transfer.body.to);
-    this.#transferred = true;
-    this.#set({ ...this.view, lastSeq: -1 });
+    // 以後は交代先だけに従う。
+    this.#follow(transfer.body.to, transfer.body.iat);
     if (transfer.body.to === this.#me.pid) this.#deps.onTransferToMe(transfer);
   }
 

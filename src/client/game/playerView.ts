@@ -155,11 +155,8 @@ function reduce(v: PlayerView, e: GmEvent, localNow: number): PlayerView {
     case "picking":
       return e.round === v.round ? { ...v, phase: "picking" } : v;
     case "submitted":
-      return {
-        ...v,
-        submitted: [...new Set([...v.submitted, ...e.pids])],
-        resubmits: { ...v.resubmits, ...e.resubmits },
-      };
+      // pids と resubmits はいまの全員分（出た人の提出は消える）なので、足さずに置き換える
+      return { ...v, submitted: [...new Set(e.pids)], resubmits: { ...e.resubmits } };
     case "results":
       return {
         ...v,

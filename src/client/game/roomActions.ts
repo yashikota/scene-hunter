@@ -17,6 +17,8 @@ import { isOneOf } from "../../shared/guards";
 export const DISSOLVE_LINGER_MS = 5000;
 /** GM を渡した後、交代のイベントが届くまで古い GM の接続を残す。 */
 export const TRANSFER_LINGER_MS = 5000;
+/** 交代先が引き継いだのが見えないときに、GM の接続を残しておく上限。 */
+export const TRANSFER_HANDOVER_MAX_MS = 60_000;
 /** 部屋を出た後、leave が Relay に届くまでプレイヤーの接続を残す。 */
 export const LEAVE_LINGER_MS = 3000;
 
@@ -108,7 +110,10 @@ export function photoCheckKey(s: GmState | undefined): string | null {
 export const canChangeLocale = (phase: PlayerView["phase"]): boolean =>
   phase === "lobby" || phase === "connecting";
 
-type GmHandle = Pick<GmEngine, "state" | "dispatch" | "flush" | "close" | "changeRole" | "rename">;
+type GmHandle = Pick<
+  GmEngine,
+  "state" | "dispatch" | "flush" | "close" | "handOver" | "changeRole" | "rename"
+>;
 type PlayerHandle = Pick<
   PlayerEngine,
   "view" | "epoch" | "send" | "flush" | "leave" | "rename" | "relocale"
@@ -256,11 +261,14 @@ export function createRoomActions(d: RoomActionDeps): RoomActions {
     transfer: async (pid, retainAdmin = false) => {
       if (!gm || gm.state.phase !== "lobby") return;
       const cert: TransferCert = await d.api.transfer(code, me.roomToken, pid, retainAdmin);
+      // 交代証を待つ間にゲームを始めていたら、交代の知らせは流れない。そのまま GM を続ける。
+      if (gm.state.phase !== "lobby") return;
       gm.dispatch({ type: "transferred", transfer: cert });
       await gm.flush();
-      // 交代のイベントを流したら GM としては何もしない（接続は交代のイベントが届くよう少し残して閉じる）。
-      // 先に閉じるので、この後に状態や epoch が書き戻されることも無い。
-      gm.close(TRANSFER_LINGER_MS);
+      // 交代のイベントを流したら GM としては何もしない。接続は交代先が引き継いだのが見えるまで残す
+      // （交代先が切れていたり再読み込み中でも、戻ってきたら交代のイベントを受け取れるように）。
+      // 先に止めるので、この後に状態や epoch が書き戻されることも無い。
+      gm.handOver(TRANSFER_LINGER_MS, TRANSFER_HANDOVER_MAX_MS);
       d.forgetGm(code);
       // GM の参加証のままではプレイヤーになれないので、新しい鍵で入り直す（再読み込みしても続ける）。
       d.updateMe((cur) => ({ ...cur, pending: { kind: "rejoin", gmPid: pid, retainAdmin } }));
