@@ -233,5 +233,11 @@
   "pick_count_confirm": "{count}장으로 결정",
   "penalty_badge": "다시 내기 −{points}",
   "final_warn": "30초 남았어요!",
-  "minutes": "{count}분"
+  "minutes": "{count}분",
+  "meta_pair": "{first} · {second}",
+  "role_short_gm": "GM",
+  "multiplier": "×{value}",
+  "points_gain": "+{points}",
+  "role_count": "× {count}",
+  "rule_step_announce": "{step} / {total}: {text}"
 }

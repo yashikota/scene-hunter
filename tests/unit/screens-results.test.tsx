@@ -9,6 +9,7 @@ import { Final } from "../../src/client/screens/Final";
 import { ResultsPick, type ResultPhotoView } from "../../src/client/screens/ResultsPick";
 import { ResultsReveal } from "../../src/client/screens/ResultsReveal";
 import { ResultsWait } from "../../src/client/screens/ResultsWait";
+import type { ResultsRoom } from "../../src/client/screens/ResultsScreen";
 
 beforeEach(() => setLocale("ja", { reload: false }));
 afterEach(cleanup);
@@ -125,7 +126,7 @@ describe("ResultsPick", () => {
     const { ui } = pick({ photos: null });
     render(ui);
     expect(screen.getByText(m.results_checking())).toBeTruthy();
-    expect((screen.getAllByRole("button").at(-1) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getAllByRole<HTMLButtonElement>("button").at(-1)?.disabled).toBe(true);
     expect(screen.queryByText(/秒 ・/)).toBeNull();
   });
 });
@@ -375,6 +376,7 @@ describe("Disconnected", () => {
 describe("ResultsScreen の未提出", () => {
   it("そのラウンドの対象者だけを未提出に出す（途中参加者は出さない）", async () => {
     const { ResultsScreen } = await import("../../src/client/screens/ResultsScreen");
+    const { initialView } = await import("../../src/client/game/playerView");
     const { gmReduce, initialGmState } = await import("../../src/client/game/gmMachine");
     let s = initialGmState({ room: "482913", gmPid: "gm", locale: "ja", rounds: 3, limitSec: 60 });
     const step = (a: Parameters<typeof gmReduce>[1]) => (s = gmReduce(s, a).state);
@@ -392,15 +394,15 @@ describe("ResultsScreen の未提出", () => {
       label: s.players[pid]!.name,
       total: 0,
       rank: null,
+      away: false,
+      left: false,
     }));
-    const room = {
+    const room: ResultsRoom = {
       role: "gm",
-      me: { pid: "gm", label: "gm" },
+      me: { pid: "gm", label: "gm", name: "gm" },
       gmName: "gm",
-      status: null,
-      gmDisconnectedSince: null,
-      reconnecting: false,
       view: {
+        ...initialView(),
         phase: "picking",
         round: 1,
         rounds: 3,
@@ -409,9 +411,15 @@ describe("ResultsScreen の未提出", () => {
         results: { gmPhotoUrl: "u:gm", photos: [{ pid: "a", url: "u:a", valid: true }] },
       },
       gm: { state: s, dispatch: () => {} },
-      actions: {},
+      actions: {
+        pickToggle: () => {},
+        confirmPicks: () => {},
+        nextRound: () => {},
+        backToLobby: () => {},
+        leave: async () => {},
+      },
     };
-    render(<ResultsScreen room={room as never} code="482913" />);
+    render(<ResultsScreen room={room} code="482913" />);
     expect(screen.getByText("みお")).toBeTruthy();
     expect(screen.queryByText("おそい")).toBeNull();
   });

@@ -1,5 +1,5 @@
 // ビルドした画面（dist/client）の JS と CSS の大きさ（gzip 後）を測り、予算を超えたら失敗にする。
-// CI の Build の後に動かす（pnpm build の後で node scripts/check-bundle-size.mjs）。
+// CI の Build の後に動かす（pnpm build の後で node scripts/check-bundle-size.ts）。
 // 予算は測った値に 1 割ほどの余裕を足して置く。意図して大きくしたときは、ここの数字を上げる。
 // 2026-12-04 の実測：JS 合計 461.0 KB、最大の JS 143.0 KB（r.$code）、CSS 5.8 KB
 import { readdirSync, readFileSync, statSync, appendFileSync } from "node:fs";
@@ -17,7 +17,7 @@ const BUDGET = {
   totalCss: 7 * KB,
 };
 
-function walk(dir) {
+function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const p = join(dir, name);
     return statSync(p).isDirectory() ? walk(p) : [p];
@@ -32,15 +32,24 @@ if (files.length === 0) throw new Error(`no JS/CSS found under ${ROOT}; run the 
 
 const js = files.filter((f) => !f.path.endsWith(".css"));
 const css = files.filter((f) => f.path.endsWith(".css"));
-const sum = (xs) => xs.reduce((n, f) => n + f.gzip, 0);
-const actual = { totalJs: sum(js), largestJs: js[0]?.gzip ?? 0, totalCss: sum(css) };
+const sum = (xs: readonly { gzip: number }[]) => xs.reduce((n, f) => n + f.gzip, 0);
+const actual: Record<keyof typeof BUDGET, number> = {
+  totalJs: sum(js),
+  largestJs: js[0]?.gzip ?? 0,
+  totalCss: sum(css),
+};
 
-const kb = (n) => `${(n / KB).toFixed(1)} KB`;
-const rows = Object.entries(BUDGET).map(([k, budget]) => ({
+const kb = (n: number) => `${(n / KB).toFixed(1)} KB`;
+const KEYS = [
+  "totalJs",
+  "largestJs",
+  "totalCss",
+] as const satisfies readonly (keyof typeof BUDGET)[];
+const rows = KEYS.map((k) => ({
   k,
   actual: actual[k],
-  budget,
-  ok: actual[k] <= budget,
+  budget: BUDGET[k],
+  ok: actual[k] <= BUDGET[k],
 }));
 const lines = [
   "## Bundle size (gzip)",

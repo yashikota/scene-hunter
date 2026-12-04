@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createRoomStore, randomRoomCode, type RoomRecord } from "../../src/server/roomStore";
+import type { JsonKv } from "../../src/server/storage";
+import { memoryKv } from "./support/kv";
 
 const rec = (o: Partial<RoomRecord> = {}): RoomRecord => ({
   code: "012345",
@@ -15,26 +17,21 @@ const rec = (o: Partial<RoomRecord> = {}): RoomRecord => ({
 });
 
 function fakeKv(overwriteOnPut?: (v: string) => string) {
-  const m = new Map<string, string>();
+  const mem = memoryKv();
   const puts: { key: string; opts: unknown }[] = [];
   const gets: { key: string; opts: unknown }[] = [];
-  const kv = {
-    async get(key: string, opts?: string | { type?: string; cacheTtl?: number }) {
+  const kv: JsonKv = {
+    async get(key, opts) {
       gets.push({ key, opts });
-      const v = m.get(key);
-      if (v === undefined) return null;
-      const type = typeof opts === "string" ? opts : opts?.type;
-      return type === "json" ? JSON.parse(v) : v;
+      return mem.get(key, opts);
     },
-    async put(key: string, value: string, opts?: unknown) {
+    async put(key, value, opts) {
       puts.push({ key, opts });
-      m.set(key, overwriteOnPut ? overwriteOnPut(value) : value);
+      await mem.put(key, overwriteOnPut ? overwriteOnPut(value) : value);
     },
-    async delete(key: string) {
-      m.delete(key);
-    },
+    delete: mem.delete,
   };
-  return { kv: kv as never, m, puts, gets };
+  return { kv, m: mem.map, puts, gets };
 }
 
 describe("roomStore", () => {
@@ -49,7 +46,7 @@ describe("roomStore", () => {
   });
 
   it("returns false when another relayUid is read back", async () => {
-    const { kv } = fakeKv((v) => JSON.stringify({ ...JSON.parse(v), relayUid: "other" }));
+    const { kv } = fakeKv((v) => v.replace(/"relayUid":"[^"]*"/, '"relayUid":"other"'));
     expect(await createRoomStore(kv).put(rec())).toBe(false);
   });
 

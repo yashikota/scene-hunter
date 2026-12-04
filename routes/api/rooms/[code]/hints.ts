@@ -12,6 +12,7 @@ import {
 } from "../../../../src/server/deps";
 import { e2eHints } from "../../../../src/server/e2e";
 import { generateHints, HintGenerationError } from "../../../../src/server/hints";
+import { parseJson } from "../../../../src/shared/guards";
 import { LOCALES } from "../../../../src/shared/locales";
 import { loadHintInput } from "../../../../src/server/services/hintInput";
 
@@ -29,7 +30,7 @@ export const POST = defineHandler.withValidator({
     const { image, locales } = await loadHintInput(
       {
         ...d,
-        photos: (c.env as { STORAGE: R2Bucket }).STORAGE,
+        photos: c.env.STORAGE,
         allow: (key) => allow(rl, key),
       },
       bearer(c),
@@ -50,7 +51,7 @@ export const POST = defineHandler.withValidator({
         qwen: async (b) => {
           const res = await qwen.fetch("/chat/completions", { body: b });
           if (!res.ok) throw new Error(`qwen api ${res.status}`);
-          return res.json();
+          return parseJson(await res.text());
         },
       },
       image,

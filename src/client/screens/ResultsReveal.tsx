@@ -241,14 +241,12 @@ function PickedCard({
           )}
         </span>
         <span className="sh-sub" style={{ fontSize: 13, fontVariantNumeric: "tabular-nums" }}>
-          {m.score_detail({
-            sec: Math.round((s.tMs ?? 0) / 1000),
-            multiplier: formatMultiplier(s.multiplier ?? 0),
-            points: formatNumber(s.points),
-          })}
-          {(s.penalty ?? 0) > 0 && (
-            <> · {m.penalty_badge({ points: formatNumber(s.penalty ?? 0) })}</>
-          )}
+          {(s.penalty ?? 0) > 0
+            ? m.meta_pair({
+                first: scoreDetail(s),
+                second: m.penalty_badge({ points: formatNumber(s.penalty ?? 0) }),
+              })
+            : scoreDetail(s)}
         </span>
       </div>
     </mo.li>
@@ -276,4 +274,13 @@ function Delta({ delta }: { delta: number }) {
       <span className="sh-sr-only">{label}</span>
     </span>
   );
+}
+
+/** 1 人の得点の内訳（撮った秒数、速さの倍率、点）。 */
+function scoreDetail(s: RoundScore): string {
+  return m.score_detail({
+    sec: Math.round((s.tMs ?? 0) / 1000),
+    multiplier: formatMultiplier(s.multiplier ?? 0),
+    points: formatNumber(s.points),
+  });
 }

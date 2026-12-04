@@ -1,4 +1,4 @@
-import { issueCert, issueTransfer, verifyTransfer } from "../../shared/cert";
+import { issueCert, issueTransfer, verifyTransfer, type HostRole } from "../../shared/cert";
 import type { Cert, Role, TransferCert } from "../../shared/cert";
 import { importPublicKey } from "../../shared/crypto";
 import { cleanName, NAME_MAX, ROOM_CODE_RE } from "../../shared/entry";
@@ -9,11 +9,12 @@ import type { RoomTokenPayload } from "../hmac";
 import { moqUrl } from "../relay";
 import type { RelayApi } from "../relay";
 import type { createRoomStore, RoomRecord } from "../roomStore";
+import type { PhotoLister, PhotoRemover } from "../storage";
 
 export interface RoomDeps {
   relay: RelayApi;
   store: ReturnType<typeof createRoomStore>;
-  storage: Pick<R2Bucket, "list" | "delete">;
+  storage: PhotoLister & PhotoRemover;
   hmacSecret: string;
   serverKey: CryptoKey;
   /** 現在時刻（ミリ秒）。 */
@@ -127,7 +128,7 @@ export async function createRoom(
     pubkey: string;
     locale: Locale;
     rounds?: number | undefined;
-    role?: "gm" | "admin" | undefined;
+    role?: HostRole | undefined;
   },
 ): Promise<Joined> {
   const name = checkName(input.name);
@@ -356,7 +357,7 @@ export async function switchHostRole(
   d: RoomDeps,
   token: string,
   code: string,
-  input: { name: string; pubkey: string; role: "gm" | "admin" },
+  input: { name: string; pubkey: string; role: HostRole },
 ) {
   const { payload: p, rec } = await authorize(d, token, "any", code);
   if (p.pid !== rec.gmPid || (p.role !== "gm" && p.role !== "admin"))

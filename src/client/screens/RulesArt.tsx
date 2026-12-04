@@ -1,4 +1,6 @@
 import { useEffect, useId, useState } from "react";
+import { m } from "../paraglide/messages";
+import { formatNumber } from "../ui/format";
 
 /**
  * 遊び方の各ステップに添える、動く絵。絵はコマ（frame）で進め、コマの間は CSS の transition でつなぐ。
@@ -323,7 +325,7 @@ function Streak() {
               <g className={`ra-rise ${on(f >= i + 2)}`}>
                 <rect x={x - 4} y={22} width={58} height={24} rx={12} className="ra-plus" />
                 <text x={x + 25} y={39} className="ra-num">
-                  +{i * 100}
+                  {m.points_gain({ points: formatNumber(i * 100) })}
                 </text>
               </g>
             )}

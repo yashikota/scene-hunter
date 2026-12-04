@@ -11,6 +11,7 @@ import { routeTree } from "../../src/client/routeTree.gen";
 import { NameStep } from "../../src/client/screens/NameStep";
 import { CreateRoom, Top } from "../../src/client/screens/Top";
 import { LOCALE_NAMES, LOCALES } from "../../src/shared/locales";
+import { LOCALE_KEY, NAME_KEY } from "../../src/client/storageKeys";
 
 const setLanguages = (langs: string[]) =>
   Object.defineProperty(window.navigator, "languages", { value: langs, configurable: true });
@@ -47,9 +48,16 @@ afterEach(() => {
   localStorage.clear();
 });
 
+/** 言語のプルダウン。 */
+function languageSelect(): HTMLSelectElement {
+  const el = screen.getByRole("combobox");
+  if (!(el instanceof HTMLSelectElement)) throw new TypeError("combobox is not a <select>");
+  return el;
+}
+
 describe("Top", () => {
   it("WebTransport が無いブラウザでは非対応の画面を出す", () => {
-    expect(typeof (globalThis as { WebTransport?: unknown }).WebTransport).toBe("undefined");
+    expect("WebTransport" in globalThis).toBe(false);
     render(<Top onCreate={() => {}} onEntered={() => {}} />);
     expect(screen.getByRole("heading", { name: m.unsupported_title() })).toBeTruthy();
     expect(screen.queryByRole("button", { name: m.join_button() })).toBeNull();
@@ -61,7 +69,7 @@ describe("Top", () => {
     it("言語のプルダウンに 11 言語が LOCALE_NAMES の表記で並び、ブラウザの言語が選ばれている", () => {
       setLanguages(["ko-KR", "en"]);
       render(<Top onCreate={() => {}} onEntered={() => {}} />);
-      const select = screen.getByRole("combobox") as unknown as HTMLSelectElement;
+      const select = languageSelect();
       expect([...select.options].map((o) => o.textContent)).toEqual(
         LOCALES.map((l) => LOCALE_NAMES[l]),
       );
@@ -75,18 +83,18 @@ describe("Top", () => {
       setLanguages(["ko-KR"]);
       const { unmount } = render(<Top onCreate={() => {}} onEntered={() => {}} />);
       fireEvent.change(screen.getByRole("combobox"), { target: { value: "de" } });
-      expect(localStorage.getItem("sh:locale")).toBe("de");
+      expect(localStorage.getItem(LOCALE_KEY)).toBe("de");
       unmount();
       render(<Top onCreate={() => {}} onEntered={() => {}} />);
-      expect((screen.getByRole("combobox") as unknown as HTMLSelectElement).value).toBe("de");
+      expect(languageSelect().value).toBe("de");
       expect(document.documentElement.lang).toBe("de");
     });
 
     it("覚えた言語が壊れていたら、ブラウザの言語で出す", () => {
       setLanguages(["ko-KR"]);
-      localStorage.setItem("sh:locale", "xx");
+      localStorage.setItem(LOCALE_KEY, "xx");
       render(<Top onCreate={() => {}} onEntered={() => {}} />);
-      expect((screen.getByRole("combobox") as unknown as HTMLSelectElement).value).toBe("ko");
+      expect(languageSelect().value).toBe("ko");
     });
 
     it("トップには名前の入力が無い", () => {
@@ -283,7 +291,7 @@ describe("NameStep", () => {
   });
 
   it("前に使った名前を入れておき、決めた名前を覚える", async () => {
-    localStorage.setItem("sh:name", "はるか");
+    localStorage.setItem(NAME_KEY, "はるか");
     const onSubmit = vi.fn(async () => {});
     render(<NameStep code="482913" onSubmit={onSubmit} onBack={() => {}} />);
     const input = screen.getByLabelText<HTMLInputElement>(m.name_label());
@@ -293,7 +301,7 @@ describe("NameStep", () => {
     fireEvent.change(input, { target: { value: " そうた " } });
     fireEvent.click(screen.getByRole("button", { name: m.join_button() }));
     await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledWith("そうた", expect.anything()));
-    expect(localStorage.getItem("sh:name")).toBe("そうた");
+    expect(localStorage.getItem(NAME_KEY)).toBe("そうた");
   });
 
   it("localStorage が使えなくても空の入力で出す", () => {

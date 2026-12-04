@@ -23,11 +23,14 @@ const created = {
 };
 
 function fakeFetch(status: number, body: unknown) {
-  const calls: { url: string; init: RequestInit }[] = [];
-  const f = (async (url: string, init: RequestInit) => {
-    calls.push({ url, init });
+  const calls: { url: string; init: RequestInit | undefined }[] = [];
+  const f: typeof fetch = async (input, init) => {
+    calls.push({
+      url: typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+      init,
+    });
     return new Response(JSON.stringify(body), { status });
-  }) as unknown as typeof fetch;
+  };
   return { f, calls };
 }
 
@@ -37,8 +40,8 @@ describe("relay api", () => {
     const api = createRelayApi({ accountId: "acc", apiToken: "tok", fetch: f });
     expect(await api.create("sh-test")).toEqual({ uid: "uid-1", token: "PUB" });
     expect(calls[0]!.url).toBe("https://api.cloudflare.com/client/v4/accounts/acc/moq/relays");
-    expect(calls[0]!.init.method).toBe("POST");
-    expect((calls[0]!.init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
+    expect(calls[0]!.init?.method).toBe("POST");
+    expect(new Headers(calls[0]!.init?.headers).get("Authorization")).toBe("Bearer tok");
   });
 
   it("throws on 4xx", async () => {
@@ -76,7 +79,7 @@ describe("relay api", () => {
     expect(calls[0]!.url).toBe(
       "https://api.cloudflare.com/client/v4/accounts/acc/moq/relays/uid-1",
     );
-    expect(calls[0]!.init.method).toBe("DELETE");
+    expect(calls[0]!.init?.method).toBe("DELETE");
   });
 
   it("delete は 404 を成功扱いにし、500 は失敗にする", async () => {

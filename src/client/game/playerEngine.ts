@@ -160,7 +160,7 @@ export class PlayerEngine {
         // ページを捨てる（bfcache に入らない）ときは、接続をこちらから閉じる。Firefox は捨てたページの
         // WebTransport を数十秒閉じないので、再読み込みした後の p/{pid} の publish より古い方に GM の購読が残り、
         // その間に送ったもの（管理者の「ゲームを始める」など）が GM に届かない。
-        if ((e as Partial<PageTransitionEvent>).persisted === false) this.close();
+        if ("persisted" in e && e.persisted === false) this.close();
       };
       const show = (e: PageTransitionEvent) => {
         if (e.persisted) this.send({ type: "ping" });

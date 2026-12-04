@@ -233,5 +233,11 @@
   "pick_count_confirm": "Pilih {count} foto",
   "penalty_badge": "Kirim ulang −{points}",
   "final_warn": "Sisa 30 detik!",
-  "minutes": "{count} menit"
+  "minutes": "{count} menit",
+  "meta_pair": "{first} · {second}",
+  "role_short_gm": "GM",
+  "multiplier": "×{value}",
+  "points_gain": "+{points}",
+  "role_count": "× {count}",
+  "rule_step_announce": "{step} / {total}: {text}"
 }
