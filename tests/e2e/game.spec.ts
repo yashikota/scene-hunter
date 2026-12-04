@@ -127,7 +127,7 @@ for (const { name, drop } of drops) {
       await drop(carol);
 
       for (const p of players) await playerSubmit(p);
-      // GM の一覧ではキャロルが「通信なし」になり、残りの 2 人が出したので時間（60 秒）を待たずに選ぶ画面へ
+      // GM の一覧ではキャロルが「通信なし」になり、残りの 2 人が出したので時間（3 分）を待たずに選ぶ画面へ
       await expect(gm.page.getByText("お題に近い順に 3 枚選ぶ")).toBeVisible({ timeout: 40_000 });
       expect(Date.now() - turnStart).toBeLessThan(55_000);
       await expect(gm.page.locator("button[aria-pressed]")).toHaveCount(players.length);
@@ -141,6 +141,8 @@ for (const { name, drop } of drops) {
 }
 
 test("誰も出さないまま時間切れになっても、エラーを出して結果へ進める", async ({ browser }) => {
+  // 制限時間は毎回 3 分で固定なので、時間切れまで待つ分だけ長くする
+  test.setTimeout(330_000);
   const gm = await newPerson(browser, "ジーエム");
   const alice = await newPerson(browser, "アリス");
   const bob = await newPerson(browser, "ボブ");
@@ -153,10 +155,10 @@ test("誰も出さないまま時間切れになっても、エラーを出し�
     await gmBeginHunt(gm);
     await expect(alice.page.getByText("e2e hint 1", { exact: false })).toBeVisible();
 
-    // 制限時間（60 秒）が過ぎると、GM とプレイヤーに「誰も提出しませんでした」が出る
+    // 制限時間（3 分）が過ぎると、GM とプレイヤーに「誰も提出しませんでした」が出る
     for (const p of [gm, alice, bob]) {
       await expect(p.page.getByRole("alert")).toHaveText("誰も提出しませんでした", {
-        timeout: 90_000,
+        timeout: 210_000,
       });
     }
     await gm.page.getByRole("button", { name: "結果へ" }).click();

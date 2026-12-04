@@ -410,12 +410,14 @@ body {
 }
 /* 残りが少ない（30 秒以下）ときの残り時間。 */
 .sh-timer--warn {
+  display: inline-block;
   color: var(--color-warn);
   animation: sh-timer-pulse 1s ease-in-out infinite;
 }
+/* 色は薄めず（文字のコントラストを保つ）、大きさだけを脈打たせる。 */
 @keyframes sh-timer-pulse {
   50% {
-    opacity: 0.55;
+    transform: scale(1.08);
   }
 }
 @media (prefers-reduced-motion: reduce) {
