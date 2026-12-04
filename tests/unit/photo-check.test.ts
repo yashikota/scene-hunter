@@ -24,6 +24,7 @@ async function pickingState(): Promise<GmState> {
   step({ type: "start", gameId: "g1" });
   step({ type: "gmPhotoUploaded", key: "rooms/482913/g1/1/gm-0" });
   step({ type: "hintsReady", hints: ["1", "2", "3", "4", "5"], at: 1000 });
+  step({ type: "beginHunt", at: 1000 });
   step({ type: "shutter", round: 1, pid: "a", hash: await sha256Hex(enc("photo-a")), at: 2000 });
   step({ type: "shutter", round: 1, pid: "b", hash: await sha256Hex(enc("photo-b")), at: 3000 });
   step({ type: "submit", round: 1, pid: "a", key: "rooms/482913/g1/1/a-1", at: 4000 });

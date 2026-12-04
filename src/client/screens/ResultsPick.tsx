@@ -31,7 +31,10 @@ export interface ResultsPickProps {
 export const picksNeeded = (photos: readonly ResultPhotoView[]): number =>
   Math.min(MAX_PICKS, photos.filter((p) => p.valid).length);
 
-/** 中間結果（GM）：お題に近い順に上位 3 枚を選ぶ。 */
+/**
+ * 中間結果（GM）：お題に近い順に最大 3 枚を選ぶ。選ぶのは必須ではなく、
+ * 当たりが無ければ 1 枚も選ばずに「全員ハズレ」で結果へ進める（1〜2 枚だけ選んでもよい）。
+ */
 export function ResultsPick({
   round,
   rounds,
@@ -42,8 +45,6 @@ export function ResultsPick({
   onToggle,
   onConfirm,
 }: ResultsPickProps) {
-  const need = photos ? picksNeeded(photos) : MAX_PICKS;
-  const left = need - picks.length;
   // 誰も出さなかったラウンドは選ぶものが無いので、選ぶ説明の代わりにエラーを出して結果へ進ませる。
   const none = photos !== null && photos.length === 0;
   return (
@@ -174,12 +175,12 @@ export function ResultsPick({
         </ul>
       )}
       <div className="sh-actions">
-        <Button variant="primary" disabled={photos === null || left > 0} onClick={onConfirm}>
-          {left > 0
-            ? m.pick_need_more({ count: left })
-            : need === 0
+        <Button variant="primary" disabled={photos === null} onClick={onConfirm}>
+          {picks.length > 0
+            ? m.pick_count_confirm({ count: picks.length })
+            : none || (photos !== null && picksNeeded(photos) === 0)
               ? m.to_results_button()
-              : m.pick_confirm()}
+              : m.pick_none_confirm()}
         </Button>
       </div>
     </Screen>

@@ -133,7 +133,7 @@
   "rules_next": "下一步",
   "rules_prev": "上一步",
   "rules_1": "游戏主持人（GM）拍一张照片作为题目",
-  "rules_2": "AI 从照片中读出 5 个特征，做成提示。玩家看不到照片，每 10 秒收到一条提示，越来越具体",
+  "rules_2": "AI 从照片中读出 5 个特征，做成提示。玩家看不到照片，每 30 秒收到一条提示，越来越具体",
   "rules_3": "在 {sec} 秒内拍下同样的景色并提交。提交前可以重拍",
   "rules_4": "游戏主持人（GM）按接近程度选出 3 张",
   "rules_5": "第 1 名 1000 分，第 2 名 700 分，第 3 名 400 分。提交越晚分越少，最后时刻减半",
@@ -208,5 +208,17 @@
   "host_gm_help": "As game master, you photograph prompts and score submissions.",
   "host_choose_gm": "Choose a game master from the participants.",
   "host_assign_gm": "Choose a game master",
-  "status_note": "（{status}）"
+  "status_note": "（{status}）",
+  "hint_ready_title": "Hints are ready",
+  "hint_ready_gm_note": "When everyone is ready, tap Start the hunt. The 3-minute timer starts then",
+  "begin_hunt_button": "Start the hunt!",
+  "hint_ready_wait": "Starting soon",
+  "hint_ready_wait_note": "Waiting for the GM's signal",
+  "resubmit_button": "Retake and resubmit (−{penalty} pts)",
+  "resubmit_left": "{count} resubmits left",
+  "cancel_retake": "Cancel",
+  "pick_none_confirm": "No match, see results",
+  "pick_count_confirm": "Confirm {count}",
+  "penalty_badge": "Resubmit −{points}",
+  "final_warn": "30 seconds left!"
 }

@@ -4,6 +4,7 @@ import { Screen } from "../ui/Screen";
 import { TopBar } from "../ui/TopBar";
 import { useNow } from "../ui/useNow";
 import { HintList } from "./HintList";
+import { TurnClock } from "./TurnClock";
 import { remainingSec } from "./turnTime";
 
 export interface PlayerTurnGmProps {
@@ -73,10 +74,7 @@ export function PlayerTurnGm(props: PlayerTurnGmProps) {
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
           <h1 style={{ fontSize: "inherit", fontWeight: 800, margin: 0 }}>{m.photo_taking()}</h1>
-          <span className="sh-timer" role="timer" style={{ fontSize: 28 }}>
-            {remainingSec(turnStartedLocalAt, limitSec, now)}
-            <small> {m.sec_suffix()}</small>
-          </span>
+          <TurnClock remaining={remainingSec(turnStartedLocalAt, limitSec, now)} size={28} />
         </div>
         <p className="sh-sub" style={{ margin: 0, fontSize: 13, textAlign: "center" }}>
           {m.keep_screen_on()}

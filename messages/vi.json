@@ -133,7 +133,7 @@
   "rules_next": "Tiếp",
   "rules_prev": "Quay lại",
   "rules_1": "Quản trò (GM) chụp một bức ảnh làm đề",
-  "rules_2": "AI đọc 5 đặc điểm trong ảnh và biến chúng thành gợi ý. Người chơi không thấy ảnh. Cứ 10 giây lại có thêm một gợi ý, ngày càng cụ thể hơn",
+  "rules_2": "AI đọc 5 đặc điểm trong ảnh và biến chúng thành gợi ý. Người chơi không thấy ảnh. Cứ 30 giây lại có thêm một gợi ý, ngày càng cụ thể hơn",
   "rules_3": "Tìm cùng khung cảnh, chụp và nộp trong {sec} giây. Có thể chụp lại trước khi nộp",
   "rules_4": "Quản trò (GM) chọn 3 ảnh giống nhất theo thứ tự",
   "rules_5": "Hạng 1: 1000, hạng 2: 700, hạng 3: 400 điểm. Nộp càng muộn càng ít điểm, đến cuối chỉ còn một nửa",
@@ -208,5 +208,17 @@
   "host_gm_help": "As game master, you photograph prompts and score submissions.",
   "host_choose_gm": "Choose a game master from the participants.",
   "host_assign_gm": "Choose a game master",
-  "status_note": " ({status})"
+  "status_note": " ({status})",
+  "hint_ready_title": "Hints are ready",
+  "hint_ready_gm_note": "When everyone is ready, tap Start the hunt. The 3-minute timer starts then",
+  "begin_hunt_button": "Start the hunt!",
+  "hint_ready_wait": "Starting soon",
+  "hint_ready_wait_note": "Waiting for the GM's signal",
+  "resubmit_button": "Retake and resubmit (−{penalty} pts)",
+  "resubmit_left": "{count} resubmits left",
+  "cancel_retake": "Cancel",
+  "pick_none_confirm": "No match, see results",
+  "pick_count_confirm": "Confirm {count}",
+  "penalty_badge": "Resubmit −{points}",
+  "final_warn": "30 seconds left!"
 }

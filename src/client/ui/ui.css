@@ -408,6 +408,21 @@ body {
   font-weight: var(--font-display-weight);
   color: var(--color-timer);
 }
+/* 残りが少ない（30 秒以下）ときの残り時間。 */
+.sh-timer--warn {
+  color: var(--color-warn);
+  animation: sh-timer-pulse 1s ease-in-out infinite;
+}
+@keyframes sh-timer-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sh-timer--warn {
+    animation: none;
+  }
+}
 .sh-timer small {
   font-family: var(--font-body), sans-serif;
   font-size: 14px;
@@ -448,7 +463,7 @@ body {
   flex-direction: column;
   gap: 8px;
 }
-/* ヒントの公開の 1 本のバー。10 秒ごとの目盛りと、その下に秒数を置く。 */
+/* ヒントの公開の 1 本のバー。30 秒ごとの目盛りと、その下に秒数を置く。 */
 .sh-timeline {
   display: flex;
   flex-direction: column;

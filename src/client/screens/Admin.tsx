@@ -18,6 +18,7 @@ export function Admin({ room, code }: { room: Room; code: string }) {
     gmTurn: m.gm_turn_badge(),
     hinting: m.hint_wait_title(),
     hintError: m.hint_error_title(),
+    hintReady: m.hint_ready_title(),
     playerTurn: m.results_collecting(),
     picking: m.results_pick_title(),
     reveal: m.results_wait_title(),

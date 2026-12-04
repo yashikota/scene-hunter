@@ -1,7 +1,7 @@
 import type { TransferCert } from "../../shared/cert";
 import type { Locale } from "../../shared/locales";
 import type { GmEventBody, GmSnapshot, LobbyPlayer, Phase, Total } from "../../shared/protocol";
-import { scoreRound, type RoundScore } from "../../shared/scoring";
+import { MAX_RESUBMITS, scoreRound, type RoundScore } from "../../shared/scoring";
 
 /**
  * ゲームを始めるのに要る、GM のほかのプレイヤーの数（GM を入れて 3 人から）。通信が切れたらしい人は数えない。
@@ -13,7 +13,7 @@ export type { Phase } from "../../shared/protocol";
 
 /** ヒントの数と、ヒントを 1 つずつ出す間隔。 */
 const HINT_COUNT = 5;
-const HINT_INTERVAL_MS = 10_000;
+const HINT_INTERVAL_MS = 30_000;
 /** shutter からこの時間内に submit が無ければ、その提出は無効。 */
 const SUBMIT_WINDOW_MS = 30_000;
 const MAX_PICKS = 3;
@@ -23,6 +23,7 @@ const PHASE_ORDER: readonly Phase[] = [
   "gmTurn",
   "hinting",
   "hintError",
+  "hintReady",
   "playerTurn",
   "picking",
   "reveal",
@@ -63,6 +64,13 @@ export interface GmState {
   hintsSent: number;
   shutters: Record<string, { at: number; hash: string }>;
   submissions: Record<string, { key: string; at: number }>;
+  /**
+   * 提出した後に撮り直した写真の shutter（まだ submit が届いていないもの）。submit が届いたら shutters に移し、
+   * 前の提出と入れ替える。届くまでは前の提出がそのまま有効（保存が古ければ無い）。
+   */
+  retakes?: Record<string, { at: number; hash: string }>;
+  /** 出し直した回数（保存が古ければ無い）。得点から減点する。 */
+  resubmits?: Record<string, number>;
   photoValid: Record<string, boolean>;
   picks: string[];
   results: { gmPhotoUrl: string; photos: { pid: string; url: string; valid: boolean }[] } | null;
@@ -87,6 +95,8 @@ export type GmAction =
   | { type: "hintsReady"; hints: string[]; at: number }
   | { type: "hintsFailed" }
   | { type: "retryHints" }
+  /** GM が「探しに行く」を押した。ここからプレイヤーのターン（制限時間とヒントの公開）が始まる。 */
+  | { type: "beginHunt"; at: number }
   | { type: "tick"; now: number }
   | { type: "shutter"; round: number; pid: string; hash: string; at: number }
   | { type: "submit"; round: number; pid: string; key: string; at: number }
@@ -111,6 +121,8 @@ const freshRound = {
   hintsSent: 0,
   shutters: {},
   submissions: {},
+  retakes: {},
+  resubmits: {},
   photoValid: {},
   picks: [],
   results: null,
@@ -313,6 +325,8 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
         left,
         shutters: without(s.shutters, pid),
         submissions: without(s.submissions, pid),
+        retakes: without(s.retakes ?? {}, pid),
+        resubmits: without(s.resubmits ?? {}, pid),
         photoValid: without(s.photoValid, pid),
         picks: s.picks.filter((p) => p !== pid),
       };
@@ -367,13 +381,14 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
       if (action.hints.length !== HINT_COUNT) {
         return { state: { ...s, phase: "hintError" }, emit: [{ type: "hint_error" }] };
       }
-      const next: GmState = {
-        ...s,
-        phase: "playerTurn",
-        hints: [...action.hints],
-        hintsSent: 0,
-        turnStartedAt: action.at,
-      };
+      // ヒントができても、GM が「探しに行く」を押すまではプレイヤーのターンを始めない。
+      const next: GmState = { ...s, phase: "hintReady", hints: [...action.hints], hintsSent: 0 };
+      return { state: next, emit: [{ type: "hint_ready" }] };
+    }
+
+    case "beginHunt": {
+      if (s.phase !== "hintReady" || s.hints.length !== HINT_COUNT) return none;
+      const next: GmState = { ...s, phase: "playerTurn", hintsSent: 0, turnStartedAt: action.at };
       const hints = emitDueHints(next, action.at);
       return {
         state: hints.state,
@@ -386,9 +401,14 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
       const hints = emitDueHints(s, action.now);
       const pastLimit = action.now - s.turnStartedAt > limitMs;
       // T を過ぎても、shutter 済みで 30 秒以内の提出待ちがある人は待つ。
+      // 出し直しの撮り直しも、30 秒以内なら届くのを待つ。
       const waiting = activeEligiblePids(s).some((pid) => {
         const sh = own(s.shutters, pid);
-        return sh && !own(s.submissions, pid) && action.now - sh.at <= SUBMIT_WINDOW_MS;
+        const re = own(s.retakes ?? {}, pid);
+        return (
+          (sh && !own(s.submissions, pid) && action.now - sh.at <= SUBMIT_WINDOW_MS) ||
+          (re !== undefined && action.now - re.at <= SUBMIT_WINDOW_MS)
+        );
       });
       if (!pastLimit || waiting) return hints;
       return {
@@ -401,25 +421,54 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
       if (s.phase !== "playerTurn" || s.turnStartedAt === null || action.round !== s.round)
         return none;
       const p = own(s.players, action.pid);
-      if (!p || !isEligible(p, s.round) || hasLeft(s, action.pid) || own(s.shutters, action.pid))
-        return none;
+      if (!p || !isEligible(p, s.round) || hasLeft(s, action.pid)) return none;
       if (action.at - s.turnStartedAt > limitMs) return none;
       const shutter = { at: action.at, hash: action.hash };
+      if (own(s.shutters, action.pid)) {
+        // 提出した後の撮り直し（出し直し）。回数に上限があり、submit が届くまでは前の提出が有効。
+        if (!own(s.submissions, action.pid)) return none;
+        if ((own(s.resubmits ?? {}, action.pid) ?? 0) >= MAX_RESUBMITS) return none;
+        return {
+          state: { ...s, retakes: { ...s.retakes, [action.pid]: shutter } },
+          emit: [],
+        };
+      }
       return { state: { ...s, shutters: { ...s.shutters, [action.pid]: shutter } }, emit: [] };
     }
 
     case "submit": {
       if (s.phase !== "playerTurn" || action.round !== s.round) return none;
-      const sh = own(s.shutters, action.pid);
-      if (!sh || own(s.submissions, action.pid)) return none;
-      if (action.at - sh.at > SUBMIT_WINDOW_MS) return none;
       if (!action.key.startsWith(photoKeyPrefix(s, action.pid))) return none;
+      const prev = own(s.submissions, action.pid);
+      if (prev) {
+        // 出し直し：撮り直しの shutter から 30 秒以内の、前と違う写真だけを受け付ける。
+        const re = own(s.retakes ?? {}, action.pid);
+        if (!re || action.at - re.at > SUBMIT_WINDOW_MS || prev.key === action.key) return none;
+        const resubmits = {
+          ...s.resubmits,
+          [action.pid]: (own(s.resubmits ?? {}, action.pid) ?? 0) + 1,
+        };
+        const next: GmState = {
+          ...s,
+          shutters: { ...s.shutters, [action.pid]: re },
+          submissions: { ...s.submissions, [action.pid]: { key: action.key, at: action.at } },
+          retakes: without(s.retakes ?? {}, action.pid),
+          resubmits,
+        };
+        return {
+          state: next,
+          emit: [{ type: "submitted", pids: Object.keys(next.submissions), resubmits }],
+        };
+      }
+      const sh = own(s.shutters, action.pid);
+      if (!sh) return none;
+      if (action.at - sh.at > SUBMIT_WINDOW_MS) return none;
       const submissions = { ...s.submissions, [action.pid]: { key: action.key, at: action.at } };
       const allIn = allSubmitted(s, submissions);
       return {
         state: { ...s, submissions, phase: allIn ? "picking" : s.phase },
         emit: [
-          { type: "submitted", pids: Object.keys(submissions) },
+          { type: "submitted", pids: Object.keys(submissions), resubmits: s.resubmits ?? {} },
           ...(allIn ? [{ type: "picking" as const, round: s.round }] : []),
         ],
       };
@@ -467,7 +516,14 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
           .filter((pid) => hasValidSubmission(s, pid))
           .map((pid) => [pid, own(s.shutters, pid)!.at - startedAt]),
       );
-      const scores = scoreRound({ picks: s.picks, tMs, limitMs, prevStreak, participants });
+      const scores = scoreRound({
+        picks: s.picks,
+        tMs,
+        limitMs,
+        prevStreak,
+        participants,
+        resubmits: s.resubmits ?? {},
+      });
       let players = s.players;
       for (const sc of scores) {
         const p = own(players, sc.pid)!;
@@ -548,6 +604,7 @@ export function snapshotOf(
     turnElapsedMs:
       s.phase === "playerTurn" && s.turnStartedAt !== null ? now - s.turnStartedAt : null,
     submitted: Object.keys(s.submissions),
+    resubmits: s.resubmits ?? {},
     results: s.results,
     ranking: s.lastRanking,
     final: s.phase === "final" ? (s.lastRanking?.totals ?? rankTotals(s.players, undefined)) : null,

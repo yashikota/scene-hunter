@@ -151,7 +151,7 @@
   "rules_next": "Próximo",
   "rules_prev": "Voltar",
   "rules_1": "O mestre do jogo (GM) tira uma foto como tema",
-  "rules_2": "A IA tira 5 características da foto e as transforma em dicas. Os jogadores não veem a foto. A cada 10 segundos chega uma dica, cada vez mais específica",
+  "rules_2": "A IA tira 5 características da foto e as transforma em dicas. Os jogadores não veem a foto. A cada 30 segundos chega uma dica, cada vez mais específica",
   "rules_3": "Encontre a mesma cena, fotografe e envie em {sec} segundos. Dá para refazer antes de enviar",
   "rules_4": "O mestre do jogo (GM) escolhe as 3 fotos mais parecidas, em ordem",
   "rules_5": "1º 1000, 2º 700, 3º 400 pontos. Quanto mais tarde enviar, menos pontos, até a metade no fim",
@@ -226,5 +226,17 @@
   "host_gm_help": "As game master, you photograph prompts and score submissions.",
   "host_choose_gm": "Choose a game master from the participants.",
   "host_assign_gm": "Choose a game master",
-  "status_note": " ({status})"
+  "status_note": " ({status})",
+  "hint_ready_title": "Hints are ready",
+  "hint_ready_gm_note": "When everyone is ready, tap Start the hunt. The 3-minute timer starts then",
+  "begin_hunt_button": "Start the hunt!",
+  "hint_ready_wait": "Starting soon",
+  "hint_ready_wait_note": "Waiting for the GM's signal",
+  "resubmit_button": "Retake and resubmit (−{penalty} pts)",
+  "resubmit_left": "{count} resubmits left",
+  "cancel_retake": "Cancel",
+  "pick_none_confirm": "No match, see results",
+  "pick_count_confirm": "Confirm {count}",
+  "penalty_badge": "Resubmit −{points}",
+  "final_warn": "30 seconds left!"
 }

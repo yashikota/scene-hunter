@@ -37,6 +37,8 @@ export interface PlayerView {
   hints: string[];
   turnStartedLocalAt: number | null;
   submitted: string[];
+  /** 出し直した回数（出し直した人だけ）。 */
+  resubmits: Record<string, number>;
   results: Results | null;
   ranking: Ranking | null;
   final: Total[] | null;
@@ -56,6 +58,7 @@ export function initialView(): PlayerView {
     hints: [],
     turnStartedLocalAt: null,
     submitted: [],
+    resubmits: {},
     results: null,
     ranking: null,
     final: null,
@@ -117,10 +120,13 @@ function reduce(v: PlayerView, e: GmEvent, localNow: number): PlayerView {
         hints: [],
         turnStartedLocalAt: null,
         submitted: [],
+        resubmits: {},
         results: null,
       };
     case "hinting":
       return { ...v, phase: "hinting" };
+    case "hint_ready":
+      return { ...v, phase: "hintReady" };
     case "hint_error":
       return { ...v, phase: "hintError" };
     case "player_turn":
@@ -132,6 +138,7 @@ function reduce(v: PlayerView, e: GmEvent, localNow: number): PlayerView {
         hints: [],
         turnStartedLocalAt: localNow,
         submitted: [],
+        resubmits: {},
         results: null,
       };
     case "hint":
@@ -141,7 +148,11 @@ function reduce(v: PlayerView, e: GmEvent, localNow: number): PlayerView {
     case "picking":
       return e.round === v.round ? { ...v, phase: "picking" } : v;
     case "submitted":
-      return { ...v, submitted: [...new Set([...v.submitted, ...e.pids])] };
+      return {
+        ...v,
+        submitted: [...new Set([...v.submitted, ...e.pids])],
+        resubmits: { ...v.resubmits, ...e.resubmits },
+      };
     case "results":
       return {
         ...v,
@@ -187,6 +198,7 @@ export function applySnapshot(v: PlayerView, s: GmSnapshot, localNow: number): P
     hints: s.hints,
     turnStartedLocalAt: s.turnElapsedMs === null ? null : localNow - s.turnElapsedMs,
     submitted: s.submitted,
+    resubmits: s.resubmits ?? {},
     results: s.results,
     ranking: s.ranking,
     final: s.final,

@@ -1,5 +1,17 @@
 export const BASE_POINTS = [1000, 700, 400] as const;
 
+/** プレイヤーのターンの制限時間（秒）。毎回 3 分で固定し、得点の速さの倍率もこの 3 分を基準に計算する。 */
+export const TURN_LIMIT_SEC = 180;
+/** 提出した後に撮り直して出し直せる回数。 */
+export const MAX_RESUBMITS = 2;
+/** 出し直し 1 回あたりの減点（そのラウンドの得点から引く。0 点より下にはしない）。 */
+export const RESUBMIT_PENALTY = 100;
+
+/** 出し直しの回数に応じた減点。 */
+export function resubmitPenalty(resubmits: number): number {
+  return Math.max(0, Math.min(resubmits, MAX_RESUBMITS)) * RESUBMIT_PENALTY;
+}
+
 export function speedMultiplier(tMs: number, limitMs: number): number {
   const t = Math.min(Math.max(tMs, 0), limitMs);
   return 1 - (0.5 * t) / limitMs;
@@ -17,6 +29,8 @@ export interface RoundScore {
   points: number;
   bonus: number;
   streak: number;
+  /** 出し直しによる減点（points から引いた後の値が points）。出し直していなければ 0。 */
+  penalty?: number;
 }
 
 export function scoreRound(input: {
@@ -25,8 +39,11 @@ export function scoreRound(input: {
   limitMs: number;
   prevStreak: Record<string, number>;
   participants: string[];
+  /** 出し直しの回数（無ければ 0）。 */
+  resubmits?: Record<string, number>;
 }): RoundScore[] {
   const { picks, tMs, limitMs, prevStreak, participants } = input;
+  const resubmits = input.resubmits ?? {};
 
   if (picks.length > BASE_POINTS.length) {
     throw new RangeError(
@@ -43,7 +60,16 @@ export function scoreRound(input: {
     const t = tMs[pid] ?? null;
 
     if (!picked) {
-      return { pid, rank: null, tMs: t, multiplier: null, points: 0, bonus: 0, streak: 0 };
+      return {
+        pid,
+        rank: null,
+        tMs: t,
+        multiplier: null,
+        points: 0,
+        bonus: 0,
+        streak: 0,
+        penalty: 0,
+      };
     }
 
     if (t === null) {
@@ -54,15 +80,19 @@ export function scoreRound(input: {
     const base = BASE_POINTS[index] ?? 0;
     const rank = index < BASE_POINTS.length ? ((index + 1) as 1 | 2 | 3) : null;
     const streak = (prevStreak[pid] ?? 0) + 1;
+    const raw = Math.round(base * multiplier);
+    const count = Object.hasOwn(resubmits, pid) ? (resubmits[pid] ?? 0) : 0;
+    const penalty = Math.min(raw, resubmitPenalty(count));
 
     return {
       pid,
       rank,
       tMs: t,
       multiplier,
-      points: Math.round(base * multiplier),
+      points: raw - penalty,
       bonus: streakBonus(streak),
       streak,
+      penalty,
     };
   });
 }

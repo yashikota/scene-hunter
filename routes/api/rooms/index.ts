@@ -12,7 +12,6 @@ export const POST = defineHandler.withValidator({
     locale: v.picklist(LOCALES),
     role: v.optional(v.picklist(["gm", "admin"])),
     rounds: v.optional(v.number()),
-    limitSec: v.optional(v.number()),
   }),
 })(async (c, { body }) => {
   if (!(await allow(limiter(c, "RL_CREATE"), clientIp(c)))) return tooMany(c);

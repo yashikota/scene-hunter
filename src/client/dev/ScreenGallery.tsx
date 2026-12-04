@@ -13,6 +13,7 @@ import { Final } from "../screens/Final";
 import { GmTurn } from "../screens/GmTurn";
 import { GmTurnPlayer } from "../screens/GmTurnPlayer";
 import { HintError } from "../screens/HintError";
+import { HintReadyGm } from "../screens/HintReadyGm";
 import { HintWait } from "../screens/HintWait";
 import { LobbyGm } from "../screens/LobbyGm";
 import { LobbyPlayer } from "../screens/LobbyPlayer";
@@ -114,7 +115,7 @@ export const ENTRIES: Entry[] = [
         gmName="ゆうき"
         players={[]}
         rounds={3}
-        limitSec={60}
+        limitSec={180}
         onStart={noop}
         onTransfer={never}
         onDissolve={noop}
@@ -130,7 +131,7 @@ export const ENTRIES: Entry[] = [
         gmName="ゆうき"
         players={FEW}
         rounds={3}
-        limitSec={60}
+        limitSec={180}
         onStart={noop}
         onTransfer={never}
         onDissolve={noop}
@@ -146,7 +147,7 @@ export const ENTRIES: Entry[] = [
         gmName="ゆうき"
         players={MANY}
         rounds={3}
-        limitSec={60}
+        limitSec={180}
         onStart={noop}
         onTransfer={never}
         onDissolve={noop}
@@ -164,7 +165,7 @@ export const ENTRIES: Entry[] = [
         gmName="ゆうき"
         players={FEW}
         rounds={3}
-        limitSec={60}
+        limitSec={180}
         onLeave={noop}
       />
     ),
@@ -179,7 +180,7 @@ export const ENTRIES: Entry[] = [
         gmName="Maximilianus"
         players={members(8)}
         rounds={3}
-        limitSec={60}
+        limitSec={180}
         onLeave={noop}
       />
     ),
@@ -198,6 +199,13 @@ export const ENTRIES: Entry[] = [
     ),
   },
   { id: "hint-wait", render: () => <HintWait code={CODE} round={2} rounds={3} /> },
+  { id: "hint-ready", render: () => <HintWait code={CODE} round={2} rounds={3} ready /> },
+  {
+    id: "hint-ready-gm",
+    render: (l) => (
+      <HintReadyGm round={2} rounds={3} hints={hints(l)} photoUrl={photo(30)} onBegin={noop} />
+    ),
+  },
   {
     id: "hint-error",
     render: () => <HintError round={2} rounds={3} onRetry={never} onDissolve={noop} />,
@@ -209,7 +217,7 @@ export const ENTRIES: Entry[] = [
         code={CODE}
         round={2}
         rounds={3}
-        limitSec={60}
+        limitSec={180}
         turnStartedLocalAt={ago(24_000)}
         hints={hints(l).slice(0, 3)}
         submitted={false}
@@ -225,7 +233,7 @@ export const ENTRIES: Entry[] = [
       <PlayerTurnGm
         round={2}
         rounds={3}
-        limitSec={60}
+        limitSec={180}
         turnStartedLocalAt={ago(24_000)}
         hints={hints(l)}
         shown={3}
@@ -241,7 +249,7 @@ export const ENTRIES: Entry[] = [
       <PlayerTurnGm
         round={2}
         rounds={3}
-        limitSec={60}
+        limitSec={180}
         turnStartedLocalAt={ago(44_000)}
         hints={hints(l)}
         shown={5}
@@ -253,15 +261,19 @@ export const ENTRIES: Entry[] = [
   },
   {
     id: "player-submitted",
-    render: () => (
+    render: (l) => (
       <PlayerSubmitted
         round={2}
         rounds={3}
         startedAt={ago(39_000)}
-        limitSec={60}
+        limitSec={180}
         photoUrl={photo(30)}
         submitted={2}
         total={4}
+        hints={hints(l).slice(0, 2)}
+        resubmitsLeft={2}
+        penalty={100}
+        onResubmit={noop}
       />
     ),
   },

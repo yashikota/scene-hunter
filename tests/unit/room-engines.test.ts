@@ -165,6 +165,7 @@ describe("GM とプレイヤー（偽の Relay）", () => {
     gm.dispatch({ type: "start", gameId: "g1" });
     gm.dispatch({ type: "gmPhotoUploaded", key: "k" });
     gm.dispatch({ type: "hintsReady", hints: ["a", "b", "c", "d", "e"], at: Date.now() });
+    gm.dispatch({ type: "beginHunt", at: Date.now() });
     await vi.waitFor(() => expect(first.p.view.phase).toBe("playerTurn"));
     first.p.close();
 
@@ -1053,6 +1054,7 @@ describe("プレイヤーの Track のグループと seq（偽の Relay）", ()
     gm.dispatch({ type: "start", gameId: "g1" });
     gm.dispatch({ type: "gmPhotoUploaded", key: "k" });
     gm.dispatch({ type: "hintsReady", hints: ["a", "b", "c", "d", "e"], at: Date.now() });
+    gm.dispatch({ type: "beginHunt", at: Date.now() });
     // join と ping 11 回でグループがいっぱいになる
     for (let i = 0; i < GROUP_MAX_FRAMES - 1; i++) p.send({ type: "ping" });
     // いっぱいでも、shutter と submit では区切らない

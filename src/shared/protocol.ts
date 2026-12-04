@@ -13,6 +13,7 @@ export const PhaseSchema = v.picklist([
   "gmTurn",
   "hinting",
   "hintError",
+  "hintReady",
   "playerTurn",
   "picking",
   "reveal",
@@ -42,6 +43,8 @@ export const RoundScoreSchema = v.object({
   points: v.number(),
   bonus: v.number(),
   streak: nonNegInt,
+  /** 出し直しによる減点（points は減点を引いた後）。古い GM からは届かないので無ければ 0。 */
+  penalty: v.optional(v.number()),
 });
 
 export const TotalSchema = v.object({
@@ -84,6 +87,8 @@ export const GmEventSchema = v.variant("type", [
   v.object({ ...gm, type: v.literal("gm_turn"), round, gameId: v.string() }),
   v.object({ ...gm, type: v.literal("hinting") }),
   v.object({ ...gm, type: v.literal("hint_error") }),
+  /** ヒントができた。GM が「探しに行く」を押すまで、プレイヤーのターンは始めない。 */
+  v.object({ ...gm, type: v.literal("hint_ready") }),
   v.object({ ...gm, type: v.literal("player_turn"), round, limitSec: v.number() }),
   v.object({
     ...gm,
@@ -93,7 +98,13 @@ export const GmEventSchema = v.variant("type", [
     text: v.string(),
   }),
   v.object({ ...gm, type: v.literal("picking"), round }),
-  v.object({ ...gm, type: v.literal("submitted"), pids: v.array(pid) }),
+  v.object({
+    ...gm,
+    type: v.literal("submitted"),
+    pids: v.array(pid),
+    /** 出し直した回数（出し直した人だけ）。古い GM からは届かない。 */
+    resubmits: v.optional(v.record(v.string(), nonNegInt)),
+  }),
   v.object({
     ...gm,
     type: v.literal("results"),
@@ -142,6 +153,8 @@ export const GmSnapshotSchema = v.object({
   /** playerTurn のときだけ、ターン開始からの経過ミリ秒。 */
   turnElapsedMs: v.nullable(v.number()),
   submitted: v.array(pid),
+  /** 出し直した回数（出し直した人だけ）。古い GM からは届かない。 */
+  resubmits: v.optional(v.record(v.string(), nonNegInt)),
   results: v.nullable(v.object({ gmPhotoUrl: v.string(), photos: v.array(ResultPhotoSchema) })),
   /** 直近の ranking。round でどのラウンドの結果か分かる。 */
   ranking: v.nullable(

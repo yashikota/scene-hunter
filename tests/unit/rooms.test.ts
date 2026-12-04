@@ -111,7 +111,7 @@ describe("createRoom", () => {
     expect(j).toMatchObject({
       code: "111111",
       rounds: 3,
-      limitSec: 60,
+      limitSec: 180,
       locale: "ja",
       pid: "pid-1",
     });
@@ -123,7 +123,7 @@ describe("createRoom", () => {
       relayUid: "uid-1-sh-111111",
       locale: "ja",
       rounds: 3,
-      limitSec: 60,
+      limitSec: 180,
     });
   });
 
@@ -150,8 +150,6 @@ describe("createRoom", () => {
     const { d } = setup();
     await expect(createRoom(d, { ...input, pubkey, rounds: 11 })).rejects.toThrow(RangeError);
     await expect(createRoom(d, { ...input, pubkey, rounds: 0 })).rejects.toThrow(RangeError);
-    await expect(createRoom(d, { ...input, pubkey, limitSec: 20 })).rejects.toThrow(RangeError);
-    await expect(createRoom(d, { ...input, pubkey, limitSec: 121 })).rejects.toThrow(RangeError);
     await expect(createRoom(d, { ...input, pubkey, name: "あ".repeat(13) })).rejects.toThrow(
       RangeError,
     );
@@ -254,7 +252,7 @@ describe("joinRoom", () => {
       name: "たろう",
       room: "111111",
     });
-    expect(j).toMatchObject({ locale: "ja", rounds: 3, limitSec: 60 });
+    expect(j).toMatchObject({ locale: "ja", rounds: 3, limitSec: 180 });
     expect(j.moqUrl.endsWith("/TOKEN1")).toBe(true);
     expect(j.pid).not.toBe("pid-1");
   });

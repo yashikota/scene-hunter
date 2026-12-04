@@ -1,7 +1,7 @@
 import * as mo from "motion/react-m";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Locale } from "../../shared/locales";
-import { BASE_POINTS, speedMultiplier, streakBonus } from "../../shared/scoring";
+import { BASE_POINTS, speedMultiplier, streakBonus, TURN_LIMIT_SEC } from "../../shared/scoring";
 import { m } from "../paraglide/messages";
 import { formatMultiplier, formatNumber } from "../ui/format";
 import { LanguageSelect } from "../ui/LanguageSelect";
@@ -12,7 +12,7 @@ import { applyLpHead, lpPath } from "../ui/seo";
 import { RULE_STEPS, RulesArt } from "./RulesArt";
 
 /** 遊び方の例に使う制限時間とラウンド数（部屋を作るときの決まった値）。 */
-const LIMIT_SEC = 60;
+const LIMIT_SEC = TURN_LIMIT_SEC;
 const ROUNDS = 3;
 
 /** スクロールして見えたところで、下から浮かび上がらせる。 */
@@ -448,7 +448,7 @@ function Cta({ delay = 0 }: { delay?: number }) {
  * 計算はゲームと同じ関数（shared/scoring）を使う。
  */
 function ScoreDemo() {
-  const [sec, setSec] = useState(12);
+  const [sec, setSec] = useState(36);
   const multiplier = speedMultiplier(sec * 1000, LIMIT_SEC * 1000);
   return (
     <div className="lp-score">

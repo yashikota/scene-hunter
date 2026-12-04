@@ -3,6 +3,7 @@ import type { Cert, Role, TransferCert } from "../../shared/cert";
 import { importPublicKey } from "../../shared/crypto";
 import { cleanName, NAME_MAX, ROOM_CODE_RE } from "../../shared/entry";
 import type { Locale } from "../../shared/locales";
+import { TURN_LIMIT_SEC } from "../../shared/scoring";
 import { issueRoomToken, verifyRoomToken } from "../hmac";
 import type { RoomTokenPayload } from "../hmac";
 import { moqUrl } from "../relay";
@@ -47,7 +48,6 @@ export class NotFoundError extends Error {}
 const TOKEN_LIFETIME_SEC = 43200;
 const MAX_CREATE_ATTEMPTS = 3;
 const DEFAULT_ROUNDS = 3;
-const DEFAULT_LIMIT_SEC = 60;
 
 export function checkName(raw: string): string {
   const name = cleanName(raw);
@@ -127,13 +127,13 @@ export async function createRoom(
     pubkey: string;
     locale: Locale;
     rounds?: number;
-    limitSec?: number;
     role?: "gm" | "admin";
   },
 ): Promise<Joined> {
   const name = checkName(input.name);
   const rounds = checkInt(input.rounds ?? DEFAULT_ROUNDS, 1, 10, "rounds");
-  const limitSec = checkInt(input.limitSec ?? DEFAULT_LIMIT_SEC, 30, 120, "limitSec");
+  // 制限時間は毎回 3 分で固定する（作る人は選べない）。
+  const limitSec = TURN_LIMIT_SEC;
   await checkPubkey(input.pubkey);
 
   for (let attempt = 0; attempt < MAX_CREATE_ATTEMPTS; attempt++) {

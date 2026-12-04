@@ -81,6 +81,11 @@ export async function gmShoot(gm: Person): Promise<void> {
   await gm.page.getByRole("button", { name: "この写真をお題にする" }).click();
 }
 
+/** GM：ヒントができたら「探しに行く」を押して、プレイヤーのターンを始める。 */
+export async function gmBeginHunt(gm: Person): Promise<void> {
+  await gm.page.getByRole("button", { name: "探しに行く！" }).click();
+}
+
 /** プレイヤー：撮って、確かめて提出する。撮影の画面を離れるまで待つ。 */
 export async function playerSubmit(p: Person): Promise<void> {
   const shutter = p.page.getByRole("button", { name: "撮影する", exact: true });

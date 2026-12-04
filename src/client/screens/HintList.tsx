@@ -13,12 +13,12 @@ export interface HintListProps {
   now: number;
 }
 
-/** 目盛りの秒数（10、20、30、40）。ヒント 2〜5 がこの時刻に出る。 */
+/** 目盛りの秒数（30、60、90、120）。ヒント 2〜5 がこの時刻に出る。 */
 const MARKS = Array.from({ length: HINT_COUNT - 1 }, (_, i) => (i + 1) * HINT_INTERVAL_SEC);
 const at = (sec: number) => `${(sec / HINT_TIMELINE_SEC) * 100}%`;
 
 /**
- * 5 つのヒントの一覧。上に 1 本のバーを置き、10 秒ごとの目盛りで次のヒントが出る時刻を見せる
+ * 5 つのヒントの一覧。上に 1 本のバーを置き、30 秒ごとの目盛りで次のヒントが出る時刻を見せる
  * （全部出たらバーは消す）。まだ公開されていないヒントは薄く出し、GM には文言も添える。
  */
 export function HintList({ hints, shown, turnStartedLocalAt, now }: HintListProps) {

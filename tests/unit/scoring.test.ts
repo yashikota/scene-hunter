@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { scoreRound, speedMultiplier, streakBonus } from "../../src/shared/scoring";
+import {
+  resubmitPenalty,
+  scoreRound,
+  speedMultiplier,
+  streakBonus,
+  TURN_LIMIT_SEC,
+} from "../../src/shared/scoring";
 
 const T = 60_000;
 
@@ -22,6 +28,26 @@ describe("scoring", () => {
   it("t is clamped to [0, T]", () => {
     expect(speedMultiplier(-5, T)).toBe(1);
     expect(speedMultiplier(T + 9999, T)).toBe(0.5);
+  });
+
+  it("3 分を基準に、3 分ちょうどで半分", () => {
+    expect(TURN_LIMIT_SEC).toBe(180);
+    expect(speedMultiplier(90_000, TURN_LIMIT_SEC * 1000)).toBe(0.75);
+    expect(speedMultiplier(180_000, TURN_LIMIT_SEC * 1000)).toBe(0.5);
+  });
+
+  it("出し直しは 1 回 100 点、2 回まで減点し、0 点より下にしない", () => {
+    expect([0, 1, 2, 5].map(resubmitPenalty)).toEqual([0, 100, 200, 200]);
+    const r = scoreRound({
+      picks: ["x", "y", "a"],
+      tMs: { x: 1, y: 1, a: 60_000 },
+      limitMs: T,
+      prevStreak: {},
+      participants: ["x", "y", "a"],
+      resubmits: { a: 2 },
+    });
+    // 3 位で時間ぎりぎり：200 点から 200 点の減点で 0 点
+    expect(r[2]).toMatchObject({ rank: 3, points: 0, penalty: 200 });
   });
 
   it("streak bonus", () => {

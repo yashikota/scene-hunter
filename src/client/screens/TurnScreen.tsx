@@ -3,6 +3,7 @@ import type { Room } from "../game/useRoom";
 import { GmTurn } from "./GmTurn";
 import { GmTurnPlayer } from "./GmTurnPlayer";
 import { HintError } from "./HintError";
+import { HintReadyGm } from "./HintReadyGm";
 import { HintWait } from "./HintWait";
 import { PlayerTurn } from "./PlayerTurn";
 import { PlayerTurnGm } from "./PlayerTurnGm";
@@ -60,6 +61,17 @@ export function TurnScreen({ room, code }: { room: Room; code: string }) {
       ) : (
         <HintWait {...common} code={code} />
       );
+    case "hintReady":
+      return isGm ? (
+        <HintReadyGm
+          {...common}
+          hints={room.gm?.state.hints ?? []}
+          photoUrl={gmPhotoUrl}
+          onBegin={actions.beginHunt}
+        />
+      ) : (
+        <HintWait {...common} code={code} ready />
+      );
     default:
       return isGm ? (
         <PlayerTurnGm
@@ -81,6 +93,7 @@ export function TurnScreen({ room, code }: { room: Room; code: string }) {
           turnStartedLocalAt={view.turnStartedLocalAt}
           hints={view.hints}
           submitted={view.submitted.includes(me.pid)}
+          resubmits={view.resubmits[me.pid] ?? 0}
           submittedCount={counted.filter((p) => view.submitted.includes(p.pid)).length}
           playerCount={counted.length}
           onShutter={actions.shutter}
