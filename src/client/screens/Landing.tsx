@@ -49,7 +49,7 @@ function LandingPage({ locale }: { locale: Locale }) {
   const rules = [
     m.rules_1(),
     m.rules_2(),
-    m.rules_3({ sec: LIMIT_SEC }),
+    m.rules_3({ min: LIMIT_SEC / 60 }),
     m.rules_4(),
     m.rules_5(),
     m.rules_6(),

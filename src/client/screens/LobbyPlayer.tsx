@@ -63,7 +63,11 @@ export function LobbyPlayer({
           }}
         >
           <span className="sh-chip">{m.rounds_chip({ count: rounds })}</span>
-          <span className="sh-chip">{m.seconds({ count: limitSec })}</span>
+          <span className="sh-chip">
+            {limitSec % 60 === 0
+              ? m.minutes({ count: limitSec / 60 })
+              : m.seconds({ count: limitSec })}
+          </span>
         </div>
       </Card>
 

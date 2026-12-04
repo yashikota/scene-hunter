@@ -70,7 +70,7 @@ async function playRound(
   for (const p of players) await expect(p.page.getByText("みんなの写真")).toBeVisible();
 
   // GM：全員が出したので時間を待たずに選ぶ画面へ。上位を選んで決定する
-  await expect(gm.page.getByText("お題に近い順に 3 枚選ぶ")).toBeVisible();
+  await expect(gm.page.getByText("お題に近い写真を選ぶ（最大 3 枚）")).toBeVisible();
   const photos = gm.page.locator("button[aria-pressed]");
   await expect(photos).toHaveCount(players.length);
   // 写真のハッシュが shutter のときと合う（保管先への PUT と GET を通った）ので、どれも有効
@@ -128,7 +128,9 @@ for (const { name, drop } of drops) {
 
       for (const p of players) await playerSubmit(p);
       // GM の一覧ではキャロルが「通信なし」になり、残りの 2 人が出したので時間（3 分）を待たずに選ぶ画面へ
-      await expect(gm.page.getByText("お題に近い順に 3 枚選ぶ")).toBeVisible({ timeout: 40_000 });
+      await expect(gm.page.getByText("お題に近い写真を選ぶ（最大 3 枚）")).toBeVisible({
+        timeout: 40_000,
+      });
       expect(Date.now() - turnStart).toBeLessThan(55_000);
       await expect(gm.page.locator("button[aria-pressed]")).toHaveCount(players.length);
       // 出さなかった人の枠にもキャロルは出ない

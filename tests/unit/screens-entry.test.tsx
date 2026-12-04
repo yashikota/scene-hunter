@@ -27,7 +27,7 @@ const lobbyGm = (over: Partial<Parameters<typeof LobbyGm>[0]> = {}) => (
     gmName="ゆうき"
     players={players}
     rounds={3}
-    limitSec={60}
+    limitSec={180}
     onStart={() => {}}
     onTransfer={async () => {}}
     onDissolve={() => {}}
@@ -348,14 +348,14 @@ describe("Connecting", () => {
 });
 
 describe("LobbyGm", () => {
-  it("GM の印、参加者の label、3 ラウンドと 60 秒の固定表示があり、設定を変える操作は無い", () => {
+  it("GM の印、参加者の label、3 ラウンドと 3 分の固定表示があり、設定を変える操作は無い", () => {
     render(lobbyGm());
     expect(screen.getByText(m.you_are_gm())).toBeTruthy();
     expect(screen.getByText("ゆうき（GM）")).toBeTruthy();
     for (const p of players) expect(screen.getByText(p.label)).toBeTruthy();
     expect(screen.getByText("4 人")).toBeTruthy(); // GM を含める
     // 設定の枠ではなく、1 行の固定表示
-    expect(screen.getByText("3 ラウンド · 60 秒")).toBeTruthy();
+    expect(screen.getByText("3 ラウンド · 3 分")).toBeTruthy();
     // 参加者がいれば、ゲーム中に画面を閉じないよう 1 行だけ伝える
     expect(screen.getByText("画面を閉じないでね")).toBeTruthy();
     expect(screen.queryByText(/始められます/)).toBeNull();
@@ -434,7 +434,7 @@ describe("LobbyGm", () => {
     render(lobbyGm());
     expect(screen.getByText("You are the GM")).toBeTruthy();
     expect(screen.getByText("4 players")).toBeTruthy();
-    expect(screen.getByText("3 rounds · 60 sec")).toBeTruthy();
+    expect(screen.getByText("3 rounds · 3 min")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Start the game" })).toBeTruthy();
   });
 });
@@ -494,7 +494,7 @@ describe("LobbyGm の解散", () => {
 
 describe("遊び方", () => {
   it("ロビーの「遊び方」で、ラウンド数と制限時間を入れたルールを 1 つずつ見せる", () => {
-    render(lobbyGm({ rounds: 5, limitSec: 90 }));
+    render(lobbyGm({ rounds: 5, limitSec: 180 }));
     fireEvent.click(screen.getByRole("button", { name: m.rules_button() }));
     const sheet = screen.getByRole("dialog", { name: m.rules_button() });
     const next = () => fireEvent.click(within(sheet).getByRole("button", { name: m.rules_next() }));
@@ -504,7 +504,7 @@ describe("遊び方", () => {
     ).toBe(true);
     next();
     next();
-    expect(within(sheet).getByText(m.rules_3({ sec: 90 }))).toBeTruthy();
+    expect(within(sheet).getByText(m.rules_3({ min: 3 }))).toBeTruthy();
     expect(within(sheet).queryByText(m.rules_1())).toBeNull();
     fireEvent.click(within(sheet).getByRole("button", { name: m.rules_prev() }));
     expect(within(sheet).getByText(m.rules_2())).toBeTruthy();
@@ -533,7 +533,7 @@ describe("遊び方", () => {
     const next = within(sheet).getByRole("button", { name: m.rules_next() });
     fireEvent.keyDown(next, { key: "ArrowRight" });
     fireEvent.keyDown(next, { key: "ArrowRight" });
-    expect(within(sheet).getByText(m.rules_3({ sec: 60 }))).toBeTruthy();
+    expect(within(sheet).getByText(m.rules_3({ min: 3 }))).toBeTruthy();
     fireEvent.keyDown(next, { key: "ArrowLeft" });
     expect(within(sheet).getByText(m.rules_2())).toBeTruthy();
   });
@@ -582,14 +582,14 @@ describe("LobbyPlayer", () => {
         gmName="ゆうき"
         players={players}
         rounds={3}
-        limitSec={60}
+        limitSec={180}
         onLeave={onLeave}
       />,
     );
     expect(screen.getByText("はるか（あなた）")).toBeTruthy();
     expect(screen.getByText("ゆうき（GM）")).toBeTruthy();
     expect(screen.getByText("3 ラウンド")).toBeTruthy();
-    expect(screen.getByText("60 秒")).toBeTruthy();
+    expect(screen.getByText("3 分")).toBeTruthy();
     expect(screen.getByText("部屋 482913")).toBeTruthy();
     // 押し間違えで抜けないよう、真ん中の確かめを挟む
     fireEvent.click(screen.getByRole("button", { name: m.leave_button() }));
@@ -608,7 +608,7 @@ describe("ロビーで名前を変える", () => {
       gmName="ゆうき"
       players={players}
       rounds={3}
-      limitSec={60}
+      limitSec={180}
       onLeave={() => {}}
       onRename={onRename}
     />
