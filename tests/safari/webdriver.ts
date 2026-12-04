@@ -117,7 +117,7 @@ export class SafariSession {
 
   async screenshot(): Promise<Buffer> {
     const png = await this.cmd("GET", "/screenshot");
-    if (typeof png !== "string") throw new Error("screenshot: not a base64 string");
+    if (typeof png !== "string") throw new TypeError("screenshot: not a base64 string");
     return Buffer.from(png, "base64");
   }
 
@@ -175,7 +175,7 @@ export class SafariSession {
   findButton(label: string | RegExp): Promise<ElementRef | null> {
     const [source, flags] =
       typeof label === "string"
-        ? [`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, ""]
+        ? [`^${label.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, ""]
         : [label.source, label.flags];
     return this.findByScript(
       `const re = new RegExp(arguments[0], arguments[1]);
