@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { localizedHints } from "../../shared/locales";
 import type { Room } from "../game/useRoom";
 import { GmTurn } from "./GmTurn";
 import { GmTurnPlayer } from "./GmTurnPlayer";
@@ -25,6 +26,11 @@ export function TurnScreen({ room, code }: { room: Room; code: string }) {
   const others = view.players.filter((p) => p.pid !== view.gmPid);
   // 「2 / 3 人」の数：提出した人と、つながっている人（通信が切れたらしい人は待たない）。
   const counted = others.filter((p) => (!p.away && !p.left) || view.submitted.includes(p.pid));
+  // ヒントは自分の画面の言語で出す（その言語で作っていなければ、ゲームの言語一覧の先頭の言語）。
+  const gmHints = room.gm
+    ? localizedHints(room.gm.state.hints, room.gm.state.hintTexts, room.locale)
+    : null;
+  const viewHints = localizedHints(view.hints, view.hintTexts, room.locale);
 
   switch (view.phase) {
     case "gmTurn":
@@ -65,7 +71,7 @@ export function TurnScreen({ room, code }: { room: Room; code: string }) {
       return isGm ? (
         <HintReadyGm
           {...common}
-          hints={room.gm?.state.hints ?? []}
+          hints={gmHints ?? []}
           photoUrl={gmPhotoUrl}
           onBegin={actions.beginHunt}
         />
@@ -78,7 +84,7 @@ export function TurnScreen({ room, code }: { room: Room; code: string }) {
           {...common}
           limitSec={view.limitSec}
           turnStartedLocalAt={view.turnStartedLocalAt}
-          hints={room.gm?.state.hints ?? view.hints}
+          hints={gmHints ?? viewHints}
           shown={view.hints.length}
           photoUrl={gmPhotoUrl}
           players={others}
@@ -91,7 +97,7 @@ export function TurnScreen({ room, code }: { room: Room; code: string }) {
           code={code}
           limitSec={view.limitSec}
           turnStartedLocalAt={view.turnStartedLocalAt}
-          hints={view.hints}
+          hints={viewHints}
           submitted={view.submitted.includes(me.pid)}
           resubmits={view.resubmits[me.pid] ?? 0}
           submittedCount={counted.filter((p) => view.submitted.includes(p.pid)).length}

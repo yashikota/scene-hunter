@@ -2,6 +2,7 @@ import { verifyTransfer, type TransferCert } from "../../shared/cert";
 import type { EnvelopeVerifier } from "../../shared/envelope";
 import { seal } from "../../shared/envelope";
 import type { GmEvent, GmSnapshot, PlayerEvent } from "../../shared/protocol";
+import type { Locale } from "../../shared/locales";
 import { followGm } from "../moq/follow";
 import { EVENTS_TRACK, gmPath, playerPath } from "../moq/paths";
 import { MoqSession, type FrameWriter, type MoqConnector } from "../moq/session";
@@ -61,6 +62,8 @@ export interface PlayerEngineDeps {
   saveGmPid(pid: string): void;
   /** 自分が GM の交代先に選ばれた。 */
   onTransferToMe(transfer: TransferCert): void;
+  /** 画面の言語。join に載せて GM に伝える（ヒントをこの言語でも作ってもらう）。 */
+  uiLocale?: () => Locale;
 }
 
 export class PlayerEngine {
@@ -178,7 +181,7 @@ export class PlayerEngine {
       // 書く順は送った順（1 本の鎖）なので、区切りも同じ鎖に入れる。
       this.#groupFrames = 0;
       this.#enqueue(() => this.#writer?.rotate());
-      this.#write({ type: "join", name: this.#me.name }, now);
+      this.#write(this.#join(), now);
     }
     this.#write(body, now);
   }
@@ -218,7 +221,17 @@ export class PlayerEngine {
   /** 名前を変えて取り直した参加証に替え、新しい名前を GM に知らせる。 */
   rename(me: Pick<Me, "name" | "cert">): void {
     this.#me = { ...this.#me, name: me.name, cert: me.cert };
-    this.send({ type: "join", name: me.name });
+    this.send(this.#join());
+  }
+
+  /** 画面の言語を変えた（ロビーでだけ）。GM に知らせ直す。 */
+  relocale(): void {
+    this.send(this.#join());
+  }
+
+  #join(): PlayerEventBody {
+    const locale = this.#deps.uiLocale?.();
+    return { type: "join", name: this.#me.name, ...(locale ? { locale } : {}) };
   }
 
   /** 従っている GM の名前（参加証の名前）。 */
@@ -272,7 +285,7 @@ export class PlayerEngine {
     // 新しい Track は最初のフレームで新しいグループを開く
     this.#groupFrames = 0;
     keepStarting(session, () => this.#closed || this.#pubSession !== session);
-    this.send({ type: "join", name: this.#me.name });
+    this.send(this.#join());
   }
 
   /**
@@ -284,7 +297,7 @@ export class PlayerEngine {
     if (this.#stopped) return;
     this.#groupFrames = 0;
     this.#enqueue(() => this.#writer?.rotate());
-    this.#write({ type: "join", name: this.#me.name }, this.#deps.now());
+    this.#write(this.#join(), this.#deps.now());
   }
 
   /** GM が announce を受け損ねると自分が一覧に載らないので、publish をやり直して announce し直す。 */

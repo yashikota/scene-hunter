@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { isLocale, matchLocale, type Locale } from "../../shared/locales";
 import { setLocale } from "../paraglide/runtime";
 import { applyLocaleFonts } from "./fonts";
@@ -40,14 +40,12 @@ export function useBrowserLocale(): [Locale, (l: Locale) => void] {
     switchLocale(l);
     return l;
   });
-  return [
-    locale,
-    (l) => {
-      switchLocale(l);
-      saveLocale(l);
-      set(l);
-    },
-  ];
+  const choose = useCallback((l: Locale) => {
+    switchLocale(l);
+    saveLocale(l);
+    set(l);
+  }, []);
+  return [locale, choose];
 }
 
 /** WebTransport が使えるブラウザか（Chrome 系、Firefox、iOS 26.4 以降の Safari）。 */

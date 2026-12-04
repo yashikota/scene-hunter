@@ -73,6 +73,9 @@ const TransferCertSchema = v.object({
 const epoch = v.pipe(v.number(), v.integer(), v.minValue(1));
 const gm = { pid, seq: nonNegInt, epoch };
 
+/** 1 つのヒントの、言語ごとの文（キーは Locale）。知らないキーは受け手が無視する。 */
+const HintTextsSchema = v.record(v.string(), v.string());
+
 export const GmEventSchema = v.variant("type", [
   v.object({
     ...gm,
@@ -95,7 +98,10 @@ export const GmEventSchema = v.variant("type", [
     type: v.literal("hint"),
     round,
     index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(4)),
+    /** ゲームの言語一覧の先頭の言語のヒント。texts を知らない古い端末はこれを出す。 */
     text: v.string(),
+    /** 言語ごとの同じヒント（キーは Locale）。1 言語だけのゲームや古い GM からは届かない。 */
+    texts: v.optional(HintTextsSchema),
   }),
   v.object({ ...gm, type: v.literal("picking"), round }),
   v.object({
@@ -150,6 +156,10 @@ export const GmSnapshotSchema = v.object({
   gameId: v.nullable(v.string()),
   /** 出したヒントだけ。 */
   hints: v.array(v.string()),
+  /** hints と同じ並びの、言語ごとのヒント。1 言語だけのゲームや古い GM からは届かない。 */
+  hintTexts: v.optional(v.array(HintTextsSchema)),
+  /** ゲームを始めたときに決めた、ヒントを作る言語の一覧（先頭は GM の言語）。ロビーでは無い。 */
+  gameLocales: v.optional(v.array(v.picklist(LOCALES))),
   /** playerTurn のときだけ、ターン開始からの経過ミリ秒。 */
   turnElapsedMs: v.nullable(v.number()),
   submitted: v.array(pid),
@@ -176,8 +186,16 @@ export const PlayerEventSchema = v.variant("type", [
     phase: PhaseSchema,
     round: nonNegInt,
     gameId: v.nullable(v.string()),
+    /** Admin の画面の言語。start のときにヒントの言語一覧に入れる。古い端末からは届かない。 */
+    locale: v.optional(v.picklist(LOCALES)),
   }),
-  v.object({ ...player, type: v.literal("join"), name: v.string() }),
+  /** locale はプレイヤーの画面の言語（ヒントをこの言語でも作る）。古い端末からは届かない。 */
+  v.object({
+    ...player,
+    type: v.literal("join"),
+    name: v.string(),
+    locale: v.optional(v.picklist(LOCALES)),
+  }),
   v.object({ ...player, type: v.literal("shutter"), round, hash: v.string() }),
   v.object({ ...player, type: v.literal("submit"), round, key: v.string() }),
   v.object({ ...player, type: v.literal("resync") }),
