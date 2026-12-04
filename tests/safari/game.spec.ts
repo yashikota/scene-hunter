@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { SafariSession, type ElementRef } from "./webdriver";
+import { SafariSession } from "./webdriver";
 
 // 本物の Safari（safaridriver）で、手元の moq-relay と SH_E2E の void dev を相手に遊ぶ。
 // Playwright は Safari そのものを動かせないので、ブラウザの操作は WebDriver で送り、
@@ -167,7 +167,7 @@ test("本物の Safari の 3 つのウィンドウで部屋を作って入り、
       await s.waitText("お題に近い写真を選ぶ（最大 3 枚）");
       // 写真のハッシュが撮影のときと合う（保管先への PUT と GET を通った）ので、どれも有効
       const photos = await s.waitFor("two valid photos", async () => {
-        const els = await s.exec<ElementRef[]>(
+        const els = await s.findByScript(
           "return [...document.querySelectorAll('button[aria-pressed]')].filter(b => !b.disabled)",
         );
         return els.length === players.length ? els : null;

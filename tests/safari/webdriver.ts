@@ -129,13 +129,35 @@ export class SafariSession {
     throw new Error(`timed out after ${timeout}ms waiting for ${what}${last ? ` (${last})` : ""}`);
   }
 
+  /**
+   * script（関数の本体）が返す要素を WebDriver の要素として受け取る。
+   * Safari はスクリプトから返した要素への参照で操作すると no such element になることがあるので、
+   * 一度だけ使う印（data 属性）を付けて、WebDriver の find で取り直す。
+   */
+  async findByScript(script: string, ...args: unknown[]): Promise<ElementRef[]> {
+    const mark = `wd${Date.now()}${Math.random().toString(36).slice(2)}`;
+    const count = await this.exec<number>(
+      `const found = (function () { ${script} }).apply(null, arguments[0]);
+       const list = found == null ? [] : Array.isArray(found) ? found : [found];
+       list.forEach((el) => el.setAttribute("data-wd", arguments[1]));
+       return list.length;`,
+      args,
+      mark,
+    );
+    if (count === 0) return [];
+    return (await this.cmd("POST", "/elements", {
+      using: "css selector",
+      value: `[data-wd="${mark}"]`,
+    })) as ElementRef[];
+  }
+
   /** 見えていて押せる、名前が label に合うボタンを探す。 */
   findButton(label: string | RegExp): Promise<ElementRef | null> {
     const [source, flags] =
       typeof label === "string"
         ? [`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, ""]
         : [label.source, label.flags];
-    return this.exec<ElementRef | null>(
+    return this.findByScript(
       `const re = new RegExp(arguments[0], arguments[1]);
        for (const b of document.querySelectorAll("button")) {
          const name = (b.getAttribute("aria-label") || b.innerText || "").trim();
@@ -144,7 +166,7 @@ export class SafariSession {
        return null;`,
       source,
       flags,
-    );
+    ).then((els) => els[0] ?? null);
   }
 
   async clickButton(label: string | RegExp, timeout = 30_000): Promise<void> {
