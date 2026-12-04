@@ -1,0 +1,65 @@
+// ビルドした画面（dist/client）の JS と CSS の大きさ（gzip 後）を測り、予算を超えたら失敗にする。
+// CI の Build の後に動かす（pnpm build の後で node scripts/check-bundle-size.mjs）。
+// 予算は測った値に 1 割ほどの余裕を足して置く。意図して大きくしたときは、ここの数字を上げる。
+import { readdirSync, readFileSync, statSync, appendFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { gzipSync } from "node:zlib";
+
+const ROOT = "dist/client";
+const KB = 1024;
+const BUDGET = {
+  /** 画面の JS の合計 */
+  totalJs: 400 * KB,
+  /** いちばん大きい JS 1 本（最初に読む本体のはず） */
+  largestJs: 250 * KB,
+  /** CSS の合計 */
+  totalCss: 40 * KB,
+};
+
+function walk(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const p = join(dir, name);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
+}
+
+const files = walk(ROOT)
+  .filter((p) => /\.(m?js|css)$/.test(p))
+  .map((p) => ({ path: relative(ROOT, p), gzip: gzipSync(readFileSync(p), { level: 9 }).length }))
+  .toSorted((a, b) => b.gzip - a.gzip);
+if (files.length === 0) throw new Error(`no JS/CSS found under ${ROOT}; run the build first`);
+
+const js = files.filter((f) => !f.path.endsWith(".css"));
+const css = files.filter((f) => f.path.endsWith(".css"));
+const sum = (xs) => xs.reduce((n, f) => n + f.gzip, 0);
+const actual = { totalJs: sum(js), largestJs: js[0]?.gzip ?? 0, totalCss: sum(css) };
+
+const kb = (n) => `${(n / KB).toFixed(1)} KB`;
+const rows = Object.entries(BUDGET).map(([k, budget]) => ({
+  k,
+  actual: actual[k],
+  budget,
+  ok: actual[k] <= budget,
+}));
+const lines = [
+  "## Bundle size (gzip)",
+  "",
+  "| | actual | budget | |",
+  "|---|---:|---:|---|",
+  ...rows.map((r) => `| ${r.k} | ${kb(r.actual)} | ${kb(r.budget)} | ${r.ok ? "✅" : "❌"} |`),
+  "",
+  "<details><summary>files</summary>",
+  "",
+  ...files.slice(0, 20).map((f) => `- ${f.path}: ${kb(f.gzip)}`),
+  "",
+  "</details>",
+];
+console.log(lines.join("\n"));
+if (process.env.GITHUB_STEP_SUMMARY)
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+
+const over = rows.filter((r) => !r.ok);
+if (over.length > 0) {
+  console.error(`bundle size over budget: ${over.map((r) => r.k).join(", ")}`);
+  process.exit(1);
+}

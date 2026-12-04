@@ -16,6 +16,7 @@
     "lint": "vp lint --deny-warnings --report-unused-disable-directives-severity=error",
     "deploy:settings": "node scripts/apply-script-settings.mjs",
     "knip": "knip",
+    "size": "node scripts/check-bundle-size.mjs",
     "fmt": "vp fmt",
     "fmt:check": "vp fmt --check"
   },

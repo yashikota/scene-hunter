@@ -1,14 +1,17 @@
 name: Native Safari transport
 on:
   workflow_dispatch:
-permissions:
-  contents: read
+permissions: {}
 jobs:
   safari:
+    permissions:
+      contents: read
     runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6.1.0
       - uses: actions/setup-node@v7.1.0
         with:
