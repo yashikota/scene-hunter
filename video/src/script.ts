@@ -2,17 +2,20 @@
 // 見出しの多くは LP の「遊び方」と同じ言葉（messages/{言語}.json の lp_step_*）にそろえてある。
 import type { Locale } from "./locales";
 
-export type SceneId =
-  | "intro"
-  | "lobby"
-  | "gmShoot"
-  | "hints"
-  | "hunt"
-  | "shoot"
-  | "pick"
-  | "reveal"
-  | "final"
-  | "outro";
+/** 場面の並び（動画の順）。 */
+export const SCENE_IDS = [
+  "intro",
+  "lobby",
+  "gmShoot",
+  "hints",
+  "hunt",
+  "shoot",
+  "pick",
+  "reveal",
+  "final",
+  "outro",
+] as const;
+export type SceneId = (typeof SCENE_IDS)[number];
 
 export type SceneText = { title: string; line: string };
 export type Script = Record<SceneId, SceneText> & { cta: string; note: string };

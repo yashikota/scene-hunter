@@ -14,6 +14,8 @@ export const LOCALES = [
 ] as const;
 export type Locale = (typeof LOCALES)[number];
 
+export const isLocale = (x: string): x is Locale => LOCALES.some((l) => l === x);
+
 type FontSet = { display: string; displayWeight: number; body: string; css2: string };
 
 const latin: FontSet = {
