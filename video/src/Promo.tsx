@@ -664,7 +664,7 @@ const Caption = ({
 
 const display: CSSProperties = {
   fontFamily: "var(--display)",
-  fontWeight: "var(--display-weight)" as unknown as number,
+  fontWeight: "var(--display-weight)",
 };
 const card: CSSProperties = {
   background: "#fff",
@@ -682,7 +682,7 @@ function useFonts(locale: Locale, text: string) {
     link.rel = "stylesheet";
     link.href = `https://fonts.googleapis.com/css2?${f.css2}&display=block`;
     const done = () => continueRender(handle);
-    link.onload = () => {
+    link.addEventListener("load", () => {
       const families = [f.display, f.body, "M PLUS Rounded 1c"];
       Promise.all(
         families.flatMap((fam) =>
@@ -691,8 +691,8 @@ function useFonts(locale: Locale, text: string) {
       )
         .then(() => document.fonts.ready)
         .then(done, done);
-    };
-    link.onerror = done;
+    });
+    link.addEventListener("error", done);
     document.head.appendChild(link);
     if (!f.css2.includes("M+PLUS")) {
       const extra = document.createElement("link");

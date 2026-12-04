@@ -24,11 +24,11 @@ export function Phrase({ locale, children }: { locale: Locale; children: string 
       {parse(children).map((chunk, i, all) => {
         // 文節の境目の空白はふつうの空白（そこで折り返せる）にし、文節の中の空白
         // （「1 回 100 点」など）では折り返さない
-        const space = i > 0 && (chunk.startsWith(" ") || all[i - 1]!.endsWith(" "));
+        const space = i > 0 && (chunk.startsWith(" ") || all[i - 1]?.endsWith(" "));
         return (
           <Fragment key={i}>
             {i > 0 && (space ? " " : <wbr />)}
-            {chunk.trim().replace(/ /g, "\u00a0")}
+            {chunk.trim().replaceAll(" ", "\u00a0")}
           </Fragment>
         );
       })}

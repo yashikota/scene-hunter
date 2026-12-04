@@ -70,7 +70,7 @@ const context = await browser.newContext({
 });
 await context.route("**/__sample/*", (route) => {
   const name = new URL(route.request().url()).pathname.split("/").pop();
-  route.fulfill({ contentType: "image/jpeg", body: readFileSync(join(SAMPLES, name)) });
+  void route.fulfill({ contentType: "image/jpeg", body: readFileSync(join(SAMPLES, name)) });
 });
 
 for (const locale of LOCALES) {
@@ -108,7 +108,7 @@ async function record(locale, clip, out) {
   await page.reload({ waitUntil: "commit" });
   // React が画面を描いた瞬間を始まりにする（画面キャストの時刻と同じ壁時計の秒）
   await page.waitForFunction(
-    () => (document.getElementById("root")?.childElementCount ?? 0) > 0,
+    () => (document.querySelector("#root")?.childElementCount ?? 0) > 0,
     null,
     {
       polling: "raf",
