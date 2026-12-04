@@ -24,7 +24,7 @@
  *   届かない場合は QWEN_BASE_URL を直接 fetch する形に変える（呼び出し側は変わらない）。
  */
 import { LOCALE_NAMES } from "../shared/locales";
-import type { Locale } from "../shared/locales";
+import type { HintTexts, Locale } from "../shared/locales";
 
 export const HINT_MODEL = "@cf/qwen/qwen3.8-27b";
 /** TODO(未確認): 公式 API 上の表記。help.aliyun.com の製品ページでは `qwen3.8-27b`。 */
@@ -50,8 +50,46 @@ export const LOCALE_ENGLISH_NAMES: Record<Locale, string> = {
   vi: "Vietnamese",
 };
 
+const languageName = (l: Locale): string => LOCALE_ENGLISH_NAMES[l] ?? LOCALE_NAMES[l];
+
+/**
+ * 言語が 2 つ以上のときのスキーマ。ヒントごとに、全言語の文を 1 つのオブジェクトに入れさせる
+ * （言語ごとに別々に作ると、内容と難しさが言語でずれて不公平になるため）。
+ */
+export function multiHintSchema(locales: readonly Locale[]) {
+  const item = {
+    type: "object",
+    properties: Object.fromEntries(locales.map((l) => [l, { type: "string" }])),
+    required: [...locales],
+  };
+  return {
+    type: "object",
+    properties: { hints: { type: "array", items: item, minItems: 5, maxItems: 5 } },
+    required: ["hints"],
+  };
+}
+
+/** 言語が 2 つ以上のときのプロンプト。先頭の言語で書かせ、残りの言語へ意味を変えずに訳させる。 */
+export function buildMultiHintPrompt(locales: readonly Locale[]): string {
+  const [base, ...rest] = locales as [Locale, ...Locale[]];
+  const keys = locales.map((l) => `"${l}" (${languageName(l)})`).join(", ");
+  const example = `{${locales.map((l) => `"${l}": "..."`).join(", ")}}`;
+  return [
+    "You are the host of a photo-hunting game. Players will try to take a photo that matches the attached photo.",
+    "The players speak different languages, so every player must get exactly the same hints in their own language.",
+    `First write exactly 5 hints about the scene in the photo in ${languageName(base)}.`,
+    "Hint 1 must be the vaguest, such as the general mood, colors or kind of object.",
+    "Each following hint must be more specific than the previous one, and hint 5 must be the most concrete, describing what is in the frame and how it is arranged.",
+    "Do not name the specific place where the photo was taken (a proper noun such as a shop, building or town) in hints 1 to 4. You may do so only in hint 5.",
+    "Each hint is one short sentence. Do not number the hints.",
+    `Then translate each hint faithfully into ${rest.map(languageName).join(", ")}. A translation must give exactly the same information as the original: do not add, drop or change any detail, and keep it equally vague or specific.`,
+    `Each hint is an object whose keys are the language codes ${keys}.`,
+    `Respond only with JSON of the form {"hints": [${example}, ... 5 items]}.`,
+  ].join("\n");
+}
+
 export function buildHintPrompt(locale: Locale): string {
-  const language = LOCALE_ENGLISH_NAMES[locale] ?? LOCALE_NAMES[locale];
+  const language = languageName(locale);
   return [
     "You are the host of a photo-hunting game. Players will try to take a photo that matches the attached photo.",
     `Write exactly 5 hints about the scene in the photo. Write them in ${language}.`,
@@ -88,64 +126,100 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(s);
 }
 
-function messages(image: Uint8Array, locale: Locale) {
+function messages(image: Uint8Array, locales: readonly Locale[]) {
+  const prompt = locales.length > 1 ? buildMultiHintPrompt(locales) : buildHintPrompt(locales[0]!);
   return [
     {
       role: "user",
       content: [
-        { type: "text", text: buildHintPrompt(locale) },
+        { type: "text", text: prompt },
         { type: "image_url", image_url: { url: `data:image/jpeg;base64,${toBase64(image)}` } },
       ],
     },
   ];
 }
 
-/** Workers AI の応答（{ response } か chat completion）と Qwen の応答から、ヒントの配列を取り出す。 */
-function extractHints(result: unknown): string[] {
+/** Workers AI の応答（{ response } か chat completion）と Qwen の応答から、hints の中身を取り出す。 */
+function rawHints(result: unknown): unknown {
   const r = result as {
     response?: unknown;
     choices?: { message?: { content?: unknown } }[];
   } | null;
   let v: unknown = r?.response ?? r?.choices?.[0]?.message?.content;
   if (typeof v === "string") v = JSON.parse(v);
-  const hints = (v as { hints?: unknown } | null)?.hints;
-  if (
-    !Array.isArray(hints) ||
-    hints.length !== 5 ||
-    !hints.every((h) => typeof h === "string" && h.trim() !== "")
-  ) {
+  return (v as { hints?: unknown } | null)?.hints;
+}
+
+const nonEmpty = (h: unknown): h is string => typeof h === "string" && h.trim() !== "";
+
+/** 言語が 2 つ以上のとき：5 つのヒントそれぞれに、全言語の空でない文があること。 */
+function extractMultiHints(result: unknown, locales: readonly Locale[]): HintTexts[] {
+  const hints = rawHints(result);
+  if (!Array.isArray(hints) || hints.length !== 5) throw new Error("hints must be 5 items");
+  return hints.map((h: unknown) => {
+    const o = (typeof h === "object" && h !== null ? h : {}) as Record<string, unknown>;
+    const texts: HintTexts = {};
+    for (const l of locales) {
+      const t = Object.hasOwn(o, l) ? o[l] : undefined;
+      if (!nonEmpty(t)) throw new Error(`hint is missing ${l}`);
+      texts[l] = t.trim();
+    }
+    return texts;
+  });
+}
+
+/** 1 言語のとき：5 つの空でない文。 */
+function extractHints(result: unknown): string[] {
+  const hints = rawHints(result);
+  if (!Array.isArray(hints) || hints.length !== 5 || !hints.every(nonEmpty)) {
     throw new Error("hints must be 5 non-empty strings");
   }
   return hints.map((h: string) => h.trim());
 }
 
+export interface GeneratedHints {
+  /** locales の先頭の言語の 5 つのヒント。 */
+  hints: string[];
+  /** 言語が 2 つ以上のときだけ：ヒントごとの、全言語の文（同じ内容）。 */
+  texts?: HintTexts[];
+}
+
+/**
+ * locales（先頭がもとの言語、重なり無し、1 つ以上）の全言語で、同じ内容の 5 つのヒントを 1 回の呼び出しで作る。
+ * 1 言語のときは今までと同じプロンプトとスキーマ。
+ */
 export async function generateHints(
   d: HintDeps,
   image: Uint8Array,
-  locale: Locale,
-): Promise<string[]> {
+  locales: readonly Locale[],
+): Promise<GeneratedHints> {
+  if (locales.length === 0) throw new Error("locales must not be empty");
+  const multi = locales.length > 1;
+  const schema = multi ? multiHintSchema(locales) : HINT_SCHEMA;
   const attempts = d.maxAttempts ?? 3;
   let useQwen = false;
   let last: unknown;
   for (let i = 0; i < attempts; i++) {
     try {
-      const msgs = messages(image, locale);
+      const msgs = messages(image, locales);
       const result = useQwen
         ? await d.qwen({
             model: QWEN_MODEL,
             messages: msgs,
             response_format: {
               type: "json_schema",
-              json_schema: { name: "hints", strict: true, schema: HINT_SCHEMA },
+              json_schema: { name: "hints", strict: true, schema },
             },
             enable_thinking: false,
           })
         : await d.ai.run(HINT_MODEL, {
             messages: msgs,
-            response_format: { type: "json_schema", json_schema: HINT_SCHEMA },
+            response_format: { type: "json_schema", json_schema: schema },
             chat_template_kwargs: { enable_thinking: false },
           });
-      return extractHints(result);
+      if (!multi) return { hints: extractHints(result) };
+      const texts = extractMultiHints(result, locales);
+      return { hints: texts.map((t) => t[locales[0]!]!), texts };
     } catch (e) {
       last = e;
       if (!useQwen && isQuotaError(e)) useQwen = true;

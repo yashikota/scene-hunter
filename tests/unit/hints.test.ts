@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   buildHintPrompt,
+  buildMultiHintPrompt,
+  multiHintSchema,
   generateHints,
   HINT_MODEL,
   HINT_SCHEMA,
@@ -32,23 +34,23 @@ function fakes(aiResults: (unknown | Error)[], qwenResults: (unknown | Error)[] 
 describe("generateHints", () => {
   it("returns 5 hints", async () => {
     const { d } = fakes([ok]);
-    expect(await generateHints(d, img, "ja")).toEqual(five);
+    expect(await generateHints(d, img, ["ja"])).toEqual({ hints: five });
   });
 
   it("accepts a chat-completion shaped result with JSON text", async () => {
     const { d } = fakes([{ choices: [{ message: { content: JSON.stringify({ hints: five }) } }] }]);
-    expect(await generateHints(d, img, "en")).toEqual(five);
+    expect(await generateHints(d, img, ["en"])).toEqual({ hints: five });
   });
 
   it("retries when the first result has 4 hints", async () => {
     const { d, calls } = fakes([{ response: { hints: five.slice(0, 4) } }, ok]);
-    expect(await generateHints(d, img, "ja")).toEqual(five);
+    expect(await generateHints(d, img, ["ja"])).toEqual({ hints: five });
     expect(calls.ai).toBe(2);
   });
 
   it("retries on empty strings", async () => {
     const { d, calls } = fakes([{ response: { hints: ["a", "", "c", "d", "e"] } }, ok]);
-    await generateHints(d, img, "ja");
+    await generateHints(d, img, ["ja"]);
     expect(calls.ai).toBe(2);
   });
 
@@ -57,13 +59,13 @@ describe("generateHints", () => {
       [new Error("4006: you have used up your daily free allocation of 10,000 neurons")],
       [{ choices: [{ message: { content: JSON.stringify({ hints: five }) } }] }],
     );
-    expect(await generateHints(d, img, "ja")).toEqual(five);
+    expect(await generateHints(d, img, ["ja"])).toEqual({ hints: five });
     expect(calls).toEqual({ ai: 1, qwen: 1 });
   });
 
   it("throws when every attempt fails", async () => {
     const { d, calls } = fakes([new Error("x"), { response: {} }, "oops"]);
-    await expect(generateHints(d, img, "ja")).rejects.toThrow(HintGenerationError);
+    await expect(generateHints(d, img, ["ja"])).rejects.toThrow(HintGenerationError);
     expect(calls.ai).toBe(3);
   });
 });
@@ -87,7 +89,7 @@ describe("AI への呼び出しは同時に 1 本", () => {
       },
       qwen: async () => ok,
     };
-    expect(await generateHints(d, img, "ja")).toEqual(five);
+    expect(await generateHints(d, img, ["ja"])).toEqual({ hints: five });
     expect(maxInFlight).toBe(1);
   });
 });
@@ -119,7 +121,7 @@ describe("request bodies", () => {
       ai: { run: async (m: string, i: unknown) => ((got = { m, i }), ok) },
       qwen: async () => ok,
     };
-    await generateHints(d, img, "ko");
+    await generateHints(d, img, ["ko"]);
     expect(got.m).toBe(HINT_MODEL);
     // 思考を止める（推論トークンを出さない）。reasoning_effort は送らない
     expect(got.i.chat_template_kwargs).toEqual({ enable_thinking: false });
@@ -141,7 +143,7 @@ describe("request bodies", () => {
       },
       qwen: async (b: unknown) => ((got = b), ok),
     };
-    await generateHints(d, img, "ko");
+    await generateHints(d, img, ["ko"]);
     expect(got.model).toBe(QWEN_MODEL);
     expect(got.enable_thinking).toBe(false);
     expect(got).not.toHaveProperty("reasoning_effort");
@@ -153,5 +155,56 @@ describe("request bodies", () => {
       { type: "text", text: buildHintPrompt("ko") },
       { type: "image_url", image_url: { url: dataUrl } },
     ]);
+  });
+});
+
+describe("複数の言語のヒント", () => {
+  const row = (i: number) => ({ ja: `ja${i}`, en: `en${i}`, ko: `ko${i}` });
+  const multi = { response: { hints: [1, 2, 3, 4, 5].map(row) } };
+
+  it("1 回の呼び出しで全言語を作り、hints は先頭の言語にする", async () => {
+    const { d, calls } = fakes([multi]);
+    const r = await generateHints(d, img, ["ja", "en", "ko"]);
+    expect(calls.ai).toBe(1);
+    expect(r.hints).toEqual(["ja1", "ja2", "ja3", "ja4", "ja5"]);
+    expect(r.texts).toEqual([1, 2, 3, 4, 5].map(row));
+  });
+
+  it("どれかのヒントに言語が欠けていたら、やり直す", async () => {
+    const broken = {
+      response: { hints: [1, 2, 3, 4, 5].map((i) => (i === 3 ? { ja: "x", en: "y" } : row(i))) },
+    };
+    const { d, calls } = fakes([broken, multi]);
+    const r = await generateHints(d, img, ["ja", "en", "ko"]);
+    expect(calls.ai).toBe(2);
+    expect(r.texts?.[2]).toEqual(row(3));
+  });
+
+  it("一覧に無い言語は返さない", async () => {
+    const { d } = fakes([multi]);
+    const r = await generateHints(d, img, ["en", "ja"]);
+    expect(r.hints[0]).toBe("en1");
+    expect(r.texts?.[0]).toEqual({ en: "en1", ja: "ja1" });
+  });
+
+  it("スキーマは全言語を必須にし、プロンプトは先頭の言語から訳させる", async () => {
+    let got: any;
+    const d = {
+      ai: { run: async (_m: string, i: unknown) => ((got = i), multi) },
+      qwen: async () => multi,
+    };
+    await generateHints(d, img, ["ja", "en"]);
+    expect(got.response_format.json_schema).toEqual(multiHintSchema(["ja", "en"]));
+    expect(got.response_format.json_schema.properties.hints.items.required).toEqual(["ja", "en"]);
+    expect(got.messages[0].content[0].text).toBe(buildMultiHintPrompt(["ja", "en"]));
+    const prompt = buildMultiHintPrompt(["ja", "en"]);
+    expect(prompt).toContain("in Japanese");
+    expect(prompt).toContain("translate each hint faithfully into English");
+  });
+
+  it("言語が空なら呼び出さない", async () => {
+    const { d, calls } = fakes([multi]);
+    await expect(generateHints(d, img, [])).rejects.toThrow();
+    expect(calls.ai).toBe(0);
   });
 });

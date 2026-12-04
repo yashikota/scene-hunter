@@ -138,6 +138,7 @@ function RoomView({ room, code }: { room: ReturnType<typeof useRoom>; code: stri
           onTransfer={actions.transfer}
           onDissolve={() => void actions.dissolve()}
           onRename={actions.rename}
+          language={{ locale: room.locale, onLocale: actions.setLocale }}
         />
       ) : (
         <LobbyPlayer
@@ -150,6 +151,7 @@ function RoomView({ room, code }: { room: ReturnType<typeof useRoom>; code: stri
           limitSec={view.limitSec}
           onLeave={() => void actions.leave()}
           onRename={actions.rename}
+          language={{ locale: room.locale, onLocale: actions.setLocale }}
         />
       );
     case "dissolved":

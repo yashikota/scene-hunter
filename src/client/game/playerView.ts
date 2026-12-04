@@ -34,7 +34,10 @@ export interface PlayerView {
   gmPid: string;
   hostRole?: "gm" | "admin";
   gameId: string | null;
+  /** ゲームの言語一覧の先頭の言語のヒント。 */
   hints: string[];
+  /** hints と同じ並びの、言語ごとのヒント。届いていなければ空。画面には localizedHints で出す。 */
+  hintTexts: Record<string, string>[];
   turnStartedLocalAt: number | null;
   submitted: string[];
   /** 出し直した回数（出し直した人だけ）。 */
@@ -56,6 +59,7 @@ export function initialView(): PlayerView {
     gmPid: "",
     gameId: null,
     hints: [],
+    hintTexts: [],
     turnStartedLocalAt: null,
     submitted: [],
     resubmits: {},
@@ -118,6 +122,7 @@ function reduce(v: PlayerView, e: GmEvent, localNow: number): PlayerView {
         round: e.round,
         gameId: e.gameId,
         hints: [],
+        hintTexts: [],
         turnStartedLocalAt: null,
         submitted: [],
         resubmits: {},
@@ -136,6 +141,7 @@ function reduce(v: PlayerView, e: GmEvent, localNow: number): PlayerView {
         round: e.round,
         limitSec: e.limitSec,
         hints: [],
+        hintTexts: [],
         turnStartedLocalAt: localNow,
         submitted: [],
         resubmits: {},
@@ -144,7 +150,7 @@ function reduce(v: PlayerView, e: GmEvent, localNow: number): PlayerView {
     case "hint":
       // 古いラウンドのヒントと、すでにある index は取り込まない。
       if (e.round !== v.round || e.index !== v.hints.length) return v;
-      return { ...v, hints: [...v.hints, e.text] };
+      return { ...v, hints: [...v.hints, e.text], hintTexts: [...v.hintTexts, e.texts ?? {}] };
     case "picking":
       return e.round === v.round ? { ...v, phase: "picking" } : v;
     case "submitted":
@@ -196,6 +202,7 @@ export function applySnapshot(v: PlayerView, s: GmSnapshot, localNow: number): P
     hostRole: s.hostRole ?? "gm",
     gameId: s.gameId,
     hints: s.hints,
+    hintTexts: s.hintTexts ?? [],
     turnStartedLocalAt: s.turnElapsedMs === null ? null : localNow - s.turnElapsedMs,
     submitted: s.submitted,
     resubmits: s.resubmits ?? {},

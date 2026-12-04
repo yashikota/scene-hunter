@@ -4,7 +4,7 @@ import { Card } from "../ui/Card";
 import { Screen } from "../ui/Screen";
 import { TopBar } from "../ui/TopBar";
 import { RoomBadge } from "../ui/RoomCode";
-import { PlayerTiles, type LobbyMember } from "./LobbyGm";
+import { LobbyLanguage, PlayerTiles, type LobbyLanguageProps, type LobbyMember } from "./LobbyGm";
 import { RulesButton } from "./Rules";
 
 export interface LobbyPlayerProps {
@@ -19,6 +19,8 @@ export interface LobbyPlayerProps {
   onLeave(): void;
   /** 自分の名前を変える。 */
   onRename(name: string): Promise<void>;
+  /** 自分の画面の言語と、その切り替え。 */
+  language?: LobbyLanguageProps;
 }
 
 export function LobbyPlayer({
@@ -31,6 +33,7 @@ export function LobbyPlayer({
   limitSec,
   onLeave,
   onRename,
+  language,
 }: LobbyPlayerProps) {
   return (
     <Screen>
@@ -75,6 +78,8 @@ export function LobbyPlayer({
         meId={me.pid}
         self={{ name: me.name, onRename }}
       />
+
+      {language && <LobbyLanguage {...language} />}
 
       <div className="sh-actions">
         <div className="sh-row sh-row--even">

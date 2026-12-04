@@ -1,6 +1,7 @@
 import type { EnvelopeVerifier } from "../../shared/envelope";
 import { seal } from "../../shared/envelope";
 import type { GmEventBody, GmSnapshot, PlayerEvent } from "../../shared/protocol";
+import { uniqueLocales, type Locale } from "../../shared/locales";
 import { GmInbox } from "../moq/gmInbox";
 import { EVENTS_TRACK, gmPath, STATE_TRACK } from "../moq/paths";
 import { MoqSession, type FrameWriter, type MoqConnector } from "../moq/session";
@@ -113,6 +114,8 @@ export interface GmEngineDeps {
   privateKey: CryptoKey;
   /** ミリ秒。 */
   now: () => number;
+  /** GM の画面の言語。ゲームを始めるときにヒントの言語一覧の先頭にする。無ければ部屋の言語。 */
+  uiLocale?: () => Locale;
 }
 
 export class GmEngine {
@@ -263,6 +266,11 @@ export class GmEngine {
 
   dispatch(action: GmAction): void {
     if (this.#stopped || (this.#me.role === "admin" && action.type === "start")) return;
+    if (action.type === "start") {
+      // GM の言語を先頭に（Admin が始めたときは、その言語を次に）。
+      const mine = this.#deps.uiLocale?.() ?? this.#me.locale;
+      action = { ...action, locales: uniqueLocales([mine, ...(action.locales ?? [])]) };
+    }
     const step = gmReduce(this.state, action);
     if (step.state === this.state && step.emit.length === 0) return;
     this.state = step.state;
@@ -373,7 +381,11 @@ export class GmEngine {
         if (e.command === "becomeGm") {
           if (this.state.phase === "lobby") this.#deps.onAdminGmRequest?.(e.pid);
         } else if (e.command === "start")
-          this.dispatch({ type: "start", gameId: crypto.randomUUID().replaceAll("-", "") });
+          this.dispatch({
+            type: "start",
+            gameId: crypto.randomUUID().replaceAll("-", ""),
+            ...(e.locale ? { locales: [e.locale] } : {}),
+          });
         else this.dispatch({ type: e.command });
       }
       return;
@@ -397,7 +409,13 @@ export class GmEngine {
         return;
       case "join":
         // 名前は Worker が署名した参加証のものを使う。
-        return this.dispatch({ type: "playerJoined", pid: e.pid, name: cert.body.name, at });
+        return this.dispatch({
+          type: "playerJoined",
+          pid: e.pid,
+          name: cert.body.name,
+          at,
+          ...(e.locale ? { locale: e.locale } : {}),
+        });
       case "shutter":
         return this.dispatch({ type: "shutter", round: e.round, pid: e.pid, hash: e.hash, at });
       case "submit":

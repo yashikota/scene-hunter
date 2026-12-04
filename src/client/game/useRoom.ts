@@ -5,7 +5,8 @@ import { EnvelopeVerifier } from "../../shared/envelope";
 import * as api from "../api";
 import { createMoqNetConnector, type MoqConnector } from "../moq/session";
 import { uploadPhoto } from "../photo/upload";
-import { switchLocale } from "../ui/locale";
+import type { Locale } from "../../shared/locales";
+import { useBrowserLocale } from "../ui/locale";
 import { useWakeLock } from "../ui/useWakeLock";
 import type { GmAction, GmState } from "./gmMachine";
 import { forgetGm, GmEngine } from "./gmEngine";
@@ -54,6 +55,8 @@ export interface RoomActions {
   leave(): Promise<void>;
   /** ロビーで自分の名前を変える。参加証を取り直し、GM（自分が GM なら全員）に知らせる。 */
   rename(name: string): Promise<void>;
+  /** ロビーで自分の画面の言語を変える（ゲーム中は変えられない）。GM にも知らせる。 */
+  setLocale(locale: Locale): void;
 }
 
 export interface Room {
@@ -63,6 +66,8 @@ export interface Room {
   /** GM の名前（参加証の名前）。まだ分からなければ空文字。 */
   gmName: string;
   view: PlayerView;
+  /** この端末の画面の言語。部屋の人ごとに違ってよい。ヒントもこの言語で出す（あれば）。 */
+  locale: Locale;
   gm?: { state: GmState; dispatch(a: GmAction): void };
   /**
    * GM の交代の途中なら、その段階（この間は部屋の画面の代わりに待ちの画面を出す）。
@@ -102,10 +107,12 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
   const [me, setMe] = useState<Me>(() => {
     const m = loadMe(code);
     if (!m) throw new Error(`no membership for room ${code}`);
-    // 部屋の言語は、入った時点の値で先に切り替えておく（つなぐまでの画面もその言語で出す）。
-    switchLocale(m.locale);
     return m;
   });
+  // 画面の言語は端末ごと（前に選んだ言語、無ければブラウザの言語）。部屋の言語には合わせない。
+  const [uiLocale, setUiLocale] = useBrowserLocale();
+  const uiLocaleRef = useRef(uiLocale);
+  uiLocaleRef.current = uiLocale;
   const [engine, setEngine] = useState<Engine | null>(null);
   const [claimFailed, setClaimFailed] = useState(false);
   const [, rerender] = useReducer((n: number) => n + 1, 0);
@@ -154,6 +161,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
           verifier,
           privateKey,
           now: nowMs,
+          uiLocale: () => uiLocaleRef.current,
           onAdminGmRequest: (pid) => requestGmRef.current(pid),
         });
         gm.subscribe(rerender);
@@ -168,6 +176,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
           privateKey,
           serverPub: serverPub(),
           now: nowMs,
+          uiLocale: () => uiLocaleRef.current,
           saveSeq: (seq) => saveMe({ ...(loadMe(code) ?? meRef.current), seq }),
           saveGmPid: (gmPid) => saveMe({ ...(loadMe(code) ?? meRef.current), gmPid }),
           onTransferToMe: (transfer) =>
@@ -270,15 +279,6 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
   // GM：ゲームの間は画面を消さない（GM の端末が止まると、撮影の時刻とヒントが狂う）。
   useWakeLock(gmState !== undefined && gmState.phase !== "lobby" && !gmState.dissolved);
 
-  // 部屋の言語を lobby で受け取ったら、画面をその言語にする。
-  const roomLocale = view.phase === "connecting" ? me.locale : view.locale;
-  const [appliedLocale, setAppliedLocale] = useState(me.locale);
-  useEffect(() => {
-    if (roomLocale === appliedLocale) return;
-    switchLocale(roomLocale);
-    setAppliedLocale(roomLocale);
-  }, [roomLocale, appliedLocale]);
-
   // GM：picking に入ったら（results がまだ無ければ）写真を確かめて results を送る。
   const checkKey =
     gmState?.phase === "picking" && gmState.results === null
@@ -312,9 +312,10 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
     resumed.current.add(gm);
     const key = hintsToResume(gm.state);
     if (key === null) return;
-    void requestHintsAction(() => api.requestHints(code, meRef.current.roomToken, key), nowMs).then(
-      (a) => gm.dispatch(a),
-    );
+    void requestHintsAction(
+      () => api.requestHints(code, meRef.current.roomToken, key, gm.state.gameLocales),
+      nowMs,
+    ).then((a) => gm.dispatch(a));
   }, [gm, code]);
 
   const actions = useMemo<RoomActions>(() => {
@@ -335,6 +336,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
           phase: v.phase,
           round: v.round,
           gameId: v.gameId,
+          ...(a.type === "start" ? { locale: uiLocaleRef.current } : {}),
         });
       }
     };
@@ -343,7 +345,12 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
         api.requestUpload(code, token, input),
     });
     const askHints = async (key: string) =>
-      dispatch(await requestHintsAction(() => api.requestHints(code, me.roomToken, key), nowMs));
+      dispatch(
+        await requestHintsAction(
+          () => api.requestHints(code, me.roomToken, key, gm?.state.gameLocales),
+          nowMs,
+        ),
+      );
     const dissolve = async () => {
       if (me.role === "admin" && !gm) {
         dispatch({ type: "dissolve" });
@@ -450,6 +457,13 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
         gm?.rename(next);
         player?.rename(next);
       },
+      setLocale: (locale) => {
+        // ヒントの言語一覧はゲームを始めたときに決めるので、ゲーム中は変えない。
+        if (view.phase !== "lobby" && view.phase !== "connecting") return;
+        uiLocaleRef.current = locale;
+        setUiLocale(locale);
+        player?.relocale();
+      },
       leave: async () => {
         if (gm) return dissolve();
         if (player) {
@@ -460,7 +474,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
         exit();
       },
     };
-  }, [gm, player, code, me.roomToken, me.role, exit, updateMe, view]);
+  }, [gm, player, code, me.roomToken, me.role, exit, updateMe, view, setUiLocale]);
 
   const label =
     me.role === "gm" ? me.name : (view.players.find((p) => p.pid === me.pid)?.label ?? me.name);
@@ -481,6 +495,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
     me: { pid: me.pid, label, name: me.name },
     gmName: gm ? me.name : (player?.gmName() ?? ""),
     view,
+    locale: uiLocale,
     gm: gm && { state: gm.state, dispatch: (a) => gm.dispatch(a) },
     status,
     gmDisconnectedSince: player?.gmDisconnectedSince ?? null,

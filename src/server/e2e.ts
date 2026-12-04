@@ -8,6 +8,7 @@
  * - ヒント：AI を呼ばず、決まった 5 つを返す。
  * - 回数制限：数え方は同じで上限だけ上げる（localhost では全員が同じ IP になるため）。
  */
+import type { HintTexts, Locale } from "../shared/locales";
 import type { Presigner } from "./presign";
 import { MAX_PHOTO_BYTES } from "./presign";
 import type { Limiter } from "./limits";
@@ -56,6 +57,16 @@ export const E2E_HINTS = [
   "e2e hint 4: it is in the middle of the frame",
   "e2e hint 5: the fake camera test pattern",
 ] as const;
+
+/** e2e の決まったヒント。言語が 2 つ以上なら、2 つ目からは「[言語] 」を頭に付けた文を texts に入れる。 */
+export function e2eHints(locales: readonly Locale[]): { hints: string[]; texts?: HintTexts[] } {
+  const hints = [...E2E_HINTS];
+  if (locales.length < 2) return { hints };
+  const texts = hints.map((h) =>
+    Object.fromEntries(locales.map((l, i) => [l, i === 0 ? h : `[${l}] ${h}`])),
+  );
+  return { hints, texts };
+}
 
 const PUT_EXPIRES_SEC = 300;
 const GET_EXPIRES_SEC = 3600;

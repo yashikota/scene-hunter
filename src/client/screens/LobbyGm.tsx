@@ -13,6 +13,8 @@ import { Icon, ICON } from "../ui/Icon";
 import { RoomCode } from "../ui/RoomCode";
 import { ConfirmSheet, Sheet } from "../ui/Sheet";
 import { TopBar } from "../ui/TopBar";
+import { LanguageSelect } from "../ui/LanguageSelect";
+import type { Locale } from "../../shared/locales";
 import { EditableName } from "./Rename";
 import { RoleSwitch } from "./RoleSwitch";
 import { RulesButton } from "./Rules";
@@ -99,6 +101,20 @@ export function PlayerTiles({
   );
 }
 
+export interface LobbyLanguageProps {
+  locale: Locale;
+  onLocale(locale: Locale): void;
+}
+
+/** ロビーで画面の言語を選ぶ。言語は人ごとに違ってよく、ヒントは開始時の全員の言語で作る。 */
+export function LobbyLanguage({ locale, onLocale }: LobbyLanguageProps) {
+  return (
+    <div style={{ display: "flex", justifyContent: "center" }}>
+      <LanguageSelect locale={locale} onLocale={onLocale} />
+    </div>
+  );
+}
+
 export interface LobbyGmProps {
   role?: "gm" | "admin";
   onSwitchRole?(role: "gm" | "admin"): Promise<void>;
@@ -112,6 +128,8 @@ export interface LobbyGmProps {
   onDissolve(): void;
   /** 自分（GM）の名前を変える。 */
   onRename(name: string): Promise<void>;
+  /** 自分の画面の言語と、その切り替え。ヒントはゲーム開始時の全員の言語で作る。 */
+  language?: LobbyLanguageProps;
 }
 
 /** 共有するリンク。開くと番号が入ったトップになる。 */
@@ -129,6 +147,7 @@ export function LobbyGm({
   onTransfer,
   onDissolve,
   onRename,
+  language,
 }: LobbyGmProps) {
   const [choosing, setChoosing] = useState(false);
   const [transferring, setTransferring] = useState(false);
@@ -228,6 +247,8 @@ export function LobbyGm({
         players={players}
         self={{ name: gmName, onRename }}
       />
+
+      {language && <LobbyLanguage {...language} />}
 
       <RulesButton rounds={rounds} limitSec={limitSec} />
 
