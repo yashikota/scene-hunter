@@ -371,6 +371,13 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
         picks: s.picks.filter((p) => p !== pid),
       };
       const emit: GmEventBody[] = [];
+      // 提出済みの人が出たら、提出の一覧を流し直す（流さないと他の人の画面に提出済みのまま残る）
+      if (own(s.submissions, pid))
+        emit.push({
+          type: "submitted",
+          pids: Object.keys(next.submissions),
+          resubmits: next.resubmits ?? {},
+        });
       if (s.phase === "picking" && s.results) {
         const results = resultsOf(next, s.results.gmPhotoUrl, s.results.photos);
         next = { ...next, results };

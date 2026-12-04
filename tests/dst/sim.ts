@@ -131,6 +131,26 @@ export class Sim {
     await tick();
   }
 
+  /** 名前がこの接頭辞の channel は、この時刻まで届けない（ネットワークの分断の再現）。 */
+  readonly #holds = new Map<string, number>();
+
+  hold(prefix: string, untilMs: number): void {
+    this.#holds.set(prefix, Math.max(this.#holds.get(prefix) ?? 0, untilMs));
+  }
+
+  releaseHolds(): void {
+    this.#holds.clear();
+  }
+
+  #held(name: string): boolean {
+    const now = Date.now();
+    for (const [prefix, until] of this.#holds) {
+      if (until <= now) this.#holds.delete(prefix);
+      else if (name.startsWith(prefix)) return true;
+    }
+    return false;
+  }
+
   /** 毎歩の前に呼ぶ（回線を切るなどの障害を差し込む）。 */
   onStep?: () => void;
 
@@ -149,7 +169,7 @@ export class Sim {
     this.onStep?.();
     // 本物の暗号が終わる順番で列に入る順番は変わるので、名前で並べてから選ぶ（選ぶ順番だけをシードで決める）
     const ready = [...this.#channels.entries()]
-      .filter(([, q]) => q.length > 0)
+      .filter(([name, q]) => q.length > 0 && !this.#held(name))
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     if (ready.length > 0 && !this.rng.chance(this.#latency)) {
       const [name, q] = ready[this.rng.int(ready.length)];
@@ -166,7 +186,13 @@ export class Sim {
       vi.advanceTimersByTime(ms);
       return true;
     }
-    if (vi.getTimerCount() === 0) return false;
+    const holdEnd = Math.min(...this.#holds.values());
+    if (vi.getTimerCount() === 0) {
+      if (!Number.isFinite(holdEnd)) return false;
+      this.trace.push(`→hold`);
+      vi.advanceTimersByTime(holdEnd - Date.now());
+      return true;
+    }
     const before = Date.now();
     vi.advanceTimersToNextTimer();
     this.trace.push(`→${Date.now() - before}ms`);

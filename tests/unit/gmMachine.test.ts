@@ -999,6 +999,8 @@ describe("部屋を出た人と、通信が切れた人", () => {
     expect(r.state.phase).toBe("picking");
     expect(r.state.picks).toEqual([]);
     expect(r.emit).toEqual([
+      // 提出の一覧も流し直す（c の提出が消える）
+      { type: "submitted", pids: anyOrder(["a", "b"]), resubmits: {} },
       {
         type: "results",
         round: 1,

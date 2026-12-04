@@ -17,14 +17,14 @@ export function useCamera() {
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    let cancelled = false;
+    const controller = new AbortController();
     setState("starting");
-    void startCamera(video).then((r) => {
+    void startCamera(video, controller.signal).then((r) => {
       if ("error" in r) {
-        if (!cancelled) setState(r.error);
+        if (!controller.signal.aborted) setState(r.error);
         return;
       }
-      if (cancelled) {
+      if (controller.signal.aborted) {
         r.stop();
         return;
       }
@@ -32,7 +32,7 @@ export function useCamera() {
       setState("ready");
     });
     return () => {
-      cancelled = true;
+      controller.abort();
       stopRef.current?.();
       stopRef.current = null;
     };
@@ -40,14 +40,30 @@ export function useCamera() {
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
-  const capture = useCallback(async (): Promise<Blob> => {
+  /** 撮影中か、撮り終えた写真（カメラは止めてある）。retry するまでは、もう一度押しても同じ写真を返す。 */
+  const shotRef = useRef<Promise<Blob> | null>(null);
+  useEffect(() => {
+    shotRef.current = null;
+  }, [attempt]);
+
+  const capture = useCallback((): Promise<Blob> => {
+    // シャッターの連打：止めたカメラを写すと JPEG にできない（Safari の toBlob は null）ので、最初の 1 枚を返す
+    if (shotRef.current) return shotRef.current;
     const video = videoRef.current;
-    if (!video) throw new Error("camera is not mounted");
-    const { canvas, w, h } = captureFrame(video);
-    const blob = await encodeJpeg(canvas, w, h);
-    stopRef.current?.();
-    stopRef.current = null;
-    return blob;
+    if (!video) return Promise.reject(new Error("camera is not mounted"));
+    const shot = (async () => {
+      const { canvas, w, h } = captureFrame(video);
+      const blob = await encodeJpeg(canvas, w, h);
+      stopRef.current?.();
+      stopRef.current = null;
+      return blob;
+    })();
+    shotRef.current = shot;
+    // 失敗したら、もう一度撮れるようにする
+    shot.catch(() => {
+      if (shotRef.current === shot) shotRef.current = null;
+    });
+    return shot;
   }, []);
 
   return { videoRef, state, retry, capture };
