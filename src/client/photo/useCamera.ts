@@ -17,14 +17,14 @@ export function useCamera() {
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    let cancelled = false;
+    const controller = new AbortController();
     setState("starting");
-    void startCamera(video).then((r) => {
+    void startCamera(video, controller.signal).then((r) => {
       if ("error" in r) {
-        if (!cancelled) setState(r.error);
+        if (!controller.signal.aborted) setState(r.error);
         return;
       }
-      if (cancelled) {
+      if (controller.signal.aborted) {
         r.stop();
         return;
       }
@@ -32,7 +32,7 @@ export function useCamera() {
       setState("ready");
     });
     return () => {
-      cancelled = true;
+      controller.abort();
       stopRef.current?.();
       stopRef.current = null;
     };

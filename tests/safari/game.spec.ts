@@ -32,6 +32,11 @@ const FAKE_CAMERA = `
     p.then(() => log.push('play ok'), (e) => log.push('play ' + e.name + ': ' + e.message));
     return p;
   };
+  const toBlob = HTMLCanvasElement.prototype.toBlob;
+  HTMLCanvasElement.prototype.toBlob = function (cb, ...rest) {
+    const size = this.width + 'x' + this.height;
+    return toBlob.call(this, (b) => { log.push('toBlob ' + size + ' -> ' + (b ? b.size : 'null')); cb(b); }, ...rest);
+  };
   window.__safariCamera = canvas;
 `;
 

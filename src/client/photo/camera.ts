@@ -7,9 +7,14 @@ function toCameraError(e: unknown): CameraError {
   return name === "NotAllowedError" || name === "SecurityError" ? "denied" : "unavailable";
 }
 
-/** 背面カメラを優先して起動し、video に映す。失敗は例外にせず error で返す。 */
+/**
+ * 背面カメラを優先して起動し、video に映す。失敗は例外にせず error で返す。
+ * signal が中断されていたら（StrictMode の二重実行やアンマウントで取りやめた起動）、取れたトラックを止めて
+ * video には触らない。触ると、あとから始めた起動の video.play() を Safari が AbortError で中断する。
+ */
 export async function startCamera(
   video: HTMLVideoElement,
+  signal?: AbortSignal,
 ): Promise<{ stop(): void } | { error: CameraError }> {
   let stream: MediaStream;
   try {
@@ -19,6 +24,10 @@ export async function startCamera(
     });
   } catch (e) {
     return { error: toCameraError(e) };
+  }
+  if (signal?.aborted) {
+    for (const t of stream.getTracks()) t.stop();
+    return { error: "unavailable" };
   }
   const stop = () => {
     for (const t of stream.getTracks()) t.stop();

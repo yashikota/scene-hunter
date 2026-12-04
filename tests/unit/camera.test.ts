@@ -42,6 +42,23 @@ describe("startCamera", () => {
     expect(track.stop).toHaveBeenCalled();
     expect(video.srcObject).toBeNull();
   });
+
+  it("取りやめた起動は、取れたトラックを止めて video に触らない", async () => {
+    const track = { stop: vi.fn() };
+    const stream = { getTracks: () => [track] };
+    const controller = new AbortController();
+    stubUserMedia(async () => {
+      controller.abort();
+      return stream;
+    });
+    const other = { id: "あとから始めた起動の映像" };
+    const video = fakeVideo({ srcObject: other });
+    const r = await startCamera(video as unknown as HTMLVideoElement, controller.signal);
+    expect(r).toEqual({ error: "unavailable" });
+    expect(track.stop).toHaveBeenCalled();
+    expect(video.srcObject).toBe(other);
+    expect(video.play).not.toHaveBeenCalled();
+  });
 });
 
 describe("captureFrame", () => {
