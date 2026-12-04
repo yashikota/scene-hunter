@@ -1127,6 +1127,20 @@ describe("プレイヤーの Track のグループと seq（偽の Relay）", ()
     p.close();
     gm.close();
   });
+
+  it("ページを捨てる pagehide（persisted が false）では、自分の接続をすぐ閉じる", async () => {
+    const { gm, relay } = await playerSetup();
+    const mine = relay.connections.filter((c) => c.publishes.some((x) => x.path === "p/alice"));
+    expect(mine.length).toBeGreaterThan(0);
+    // happy-dom の PageTransitionEvent は persisted を持たないので、Event に足して作る
+    const pagehide = (persisted: boolean) => Object.assign(new Event("pagehide"), { persisted });
+    // bfcache に入るとき（persisted が true）は閉じない（戻ってきたら続ける）
+    window.dispatchEvent(pagehide(true));
+    expect(mine.every((c) => !c.closed)).toBe(true);
+    window.dispatchEvent(pagehide(false));
+    expect(mine.every((c) => c.closed)).toBe(true);
+    gm.close();
+  });
 });
 
 describe("GM 未指定の管理者ロビー", () => {
