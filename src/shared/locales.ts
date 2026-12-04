@@ -1,3 +1,5 @@
+// scripts/ から Node でそのまま読むので、このファイルはほかのモジュールを import しない。
+
 export const LOCALES = [
   "ja",
   "en",
@@ -28,7 +30,7 @@ export const LOCALE_NAMES: Record<Locale, string> = {
 };
 
 export function isLocale(x: unknown): x is Locale {
-  return typeof x === "string" && (LOCALES as readonly string[]).includes(x);
+  return LOCALES.some((l) => l === x);
 }
 
 const HANS_REGIONS = new Set(["CN", "SG"]);
@@ -82,7 +84,10 @@ export function localizedHints(
   });
 }
 
-/** 重なりを除いた言語の一覧（最初に出た順）。 */
-export function uniqueLocales(locales: readonly (Locale | undefined)[]): Locale[] {
-  return [...new Set(locales.filter((l): l is Locale => l !== undefined && isLocale(l)))];
+/**
+ * 重なりを除いた言語の一覧（最初に出た順）。知らない値（古い端末や壊れた保存から来たもの）も受け取り、
+ * Locale だけを残す。
+ */
+export function uniqueLocales(locales: readonly unknown[]): Locale[] {
+  return [...new Set(locales.filter(isLocale))];
 }

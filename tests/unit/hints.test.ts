@@ -9,6 +9,9 @@ import {
   HintGenerationError,
   isQuotaError,
   QWEN_MODEL,
+  type HintDeps,
+  type QwenBody,
+  type WorkersAiInput,
 } from "../../src/server/hints";
 
 const five = ["a", "b", "c", "d", "e"];
@@ -116,34 +119,36 @@ describe("request bodies", () => {
   const dataUrl = "data:image/jpeg;base64,AQID";
 
   it("sends the Workers AI input", async () => {
-    let got: any;
-    const d = {
-      ai: { run: async (m: string, i: unknown) => ((got = { m, i }), ok) },
+    let got: { m: string; i: WorkersAiInput } | undefined;
+    const d: HintDeps = {
+      ai: { run: async (m, i) => ((got = { m, i }), ok) },
       qwen: async () => ok,
     };
     await generateHints(d, img, ["ko"]);
+    if (!got) throw new Error("Workers AI was not called");
     expect(got.m).toBe(HINT_MODEL);
     // 思考を止める（推論トークンを出さない）。reasoning_effort は送らない
     expect(got.i.chat_template_kwargs).toEqual({ enable_thinking: false });
     expect(got.i).not.toHaveProperty("reasoning_effort");
     expect(got.i.response_format).toEqual({ type: "json_schema", json_schema: HINT_SCHEMA });
-    expect(got.i.messages[0].content).toEqual([
+    expect(got.i.messages[0]?.content).toEqual([
       { type: "text", text: buildHintPrompt("ko") },
       { type: "image_url", image_url: { url: dataUrl } },
     ]);
   });
 
   it("sends the Qwen API body", async () => {
-    let got: any;
-    const d = {
+    let got: QwenBody | undefined;
+    const d: HintDeps = {
       ai: {
         run: async () => {
           throw Object.assign(new Error("x"), { status: 429 });
         },
       },
-      qwen: async (b: unknown) => ((got = b), ok),
+      qwen: async (b) => ((got = b), ok),
     };
     await generateHints(d, img, ["ko"]);
+    if (!got) throw new Error("Qwen was not called");
     expect(got.model).toBe(QWEN_MODEL);
     expect(got.enable_thinking).toBe(false);
     expect(got).not.toHaveProperty("reasoning_effort");
@@ -151,7 +156,7 @@ describe("request bodies", () => {
       type: "json_schema",
       json_schema: { name: "hints", strict: true, schema: HINT_SCHEMA },
     });
-    expect(got.messages[0].content).toEqual([
+    expect(got.messages[0]?.content).toEqual([
       { type: "text", text: buildHintPrompt("ko") },
       { type: "image_url", image_url: { url: dataUrl } },
     ]);
@@ -188,15 +193,19 @@ describe("複数の言語のヒント", () => {
   });
 
   it("スキーマは全言語を必須にし、プロンプトは先頭の言語から訳させる", async () => {
-    let got: any;
-    const d = {
-      ai: { run: async (_m: string, i: unknown) => ((got = i), multi) },
+    let got: WorkersAiInput | undefined;
+    const d: HintDeps = {
+      ai: { run: async (_m, i) => ((got = i), multi) },
       qwen: async () => multi,
     };
     await generateHints(d, img, ["ja", "en"]);
+    if (!got) throw new Error("Workers AI was not called");
     expect(got.response_format.json_schema).toEqual(multiHintSchema(["ja", "en"]));
-    expect(got.response_format.json_schema.properties.hints.items.required).toEqual(["ja", "en"]);
-    expect(got.messages[0].content[0].text).toBe(buildMultiHintPrompt(["ja", "en"]));
+    expect(multiHintSchema(["ja", "en"]).properties.hints.items.required).toEqual(["ja", "en"]);
+    expect(got.messages[0]?.content[0]).toEqual({
+      type: "text",
+      text: buildMultiHintPrompt(["ja", "en"]),
+    });
     const prompt = buildMultiHintPrompt(["ja", "en"]);
     expect(prompt).toContain("in Japanese");
     expect(prompt).toContain("translate each hint faithfully into English");

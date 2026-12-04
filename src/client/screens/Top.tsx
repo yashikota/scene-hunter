@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type SubmitEvent } from "react";
 import type { Locale } from "../../shared/locales";
 import { createAndSave, findRoom, isRoomFound } from "../game/membership";
 import * as mo from "motion/react-m";
@@ -98,20 +98,20 @@ function TopForm({
 
   /** StrictMode の二重実行でも、リンクの番号は 1 回だけ確かめる。 */
   const autoChecked = useRef<string | null>(null);
-  useEffect(() => {
-    // 番号の入ったリンクから来たときは、そのまま部屋を確かめて名前の入力へ進む。
-    // 確かめ済み（名前の入力から「戻る」で来た）なら進まない。進むと戻れなくなる
+  // 番号の入ったリンクから来たときは、そのまま部屋を確かめて名前の入力へ進む。
+  // 確かめ済み（名前の入力から「戻る」で来た）なら進まない。進むと戻れなくなる
+  const checkLinkCode = useEffectEvent((linkCode: string) => {
     if (
-      !ROOM_CODE_RE.test(initialCode) ||
-      (deps.isFound ?? isRoomFound)(initialCode) ||
-      autoChecked.current === initialCode
+      !ROOM_CODE_RE.test(linkCode) ||
+      (deps.isFound ?? isRoomFound)(linkCode) ||
+      autoChecked.current === linkCode
     )
       return;
-    autoChecked.current = initialCode;
-    void find(initialCode);
-    // リンクの番号が変わったときだけ確かめる（deps と find は描くたびに作り直される）
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialCode]);
+    autoChecked.current = linkCode;
+    void find(linkCode);
+  });
+  // リンクの番号が変わったときだけ確かめる
+  useEffect(() => checkLinkCode(initialCode), [initialCode]);
 
   const join = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();

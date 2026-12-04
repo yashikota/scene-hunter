@@ -9,7 +9,7 @@ type Ctx = Parameters<typeof e2eMode>[0];
 
 const notFound = (c: Ctx) => c.json({ error: "not_found" }, 404);
 const forbidden = (c: Ctx) => c.json({ error: "forbidden" }, 403);
-const storage = (c: Ctx) => (c.env as { STORAGE: R2Bucket }).STORAGE;
+const storage = (c: Ctx) => c.env.STORAGE;
 const nowSec = () => Math.floor(Date.now() / 1000);
 
 export const PUT = defineHandler(async (c) => {

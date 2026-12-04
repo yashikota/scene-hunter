@@ -96,7 +96,7 @@ const drops: { name: string; drop(p: Person): Promise<void> }[] = [
     // 接続は残したまま、ページのタイマー（ping など）をすべて止める
     drop: (p) =>
       p.page.evaluate(() => {
-        const last = setInterval(() => {}, 1e9) as unknown as number;
+        const last = window.setInterval(() => {}, 1e9);
         for (let id = 0; id <= last; id++) clearInterval(id);
       }),
   },

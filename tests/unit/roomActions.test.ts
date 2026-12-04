@@ -15,10 +15,12 @@ import {
   TRANSFER_LINGER_MS,
   type RoomActionDeps,
 } from "../../src/client/game/roomActions";
-import type { Cert, TransferCert } from "../../src/shared/cert";
+import type { GmEngine } from "../../src/client/game/gmEngine";
+import type { PlayerEngine } from "../../src/client/game/playerEngine";
+import { fakeCert, fakeTransfer } from "./support/fixtures";
 
 const CODE = "123456";
-const cert = { body: { name: "x" } } as unknown as Cert;
+const cert = fakeCert({ name: "x" });
 
 const meOf = (over: Partial<Me> = {}): Me => ({
   code: CODE,
@@ -47,7 +49,7 @@ const gmStateOf = (over: Partial<GmState> = {}): GmState => ({
 function fakeGm(state: GmState) {
   return {
     state,
-    dispatch: vi.fn(),
+    dispatch: vi.fn<GmEngine["dispatch"]>(),
     flush: vi.fn(async () => {}),
     close: vi.fn(),
     changeRole: vi.fn(),
@@ -59,7 +61,7 @@ function fakePlayer(view: PlayerView, epoch = 4) {
   return {
     view,
     epoch,
-    send: vi.fn(),
+    send: vi.fn<PlayerEngine["send"]>(),
     flush: vi.fn(async () => {}),
     leave: vi.fn(),
     rename: vi.fn(),
@@ -80,10 +82,10 @@ function deps(over: Partial<RoomActionDeps> = {}) {
       requestUpload: vi.fn(async () => ({ key: "k", url: "u" })),
       closeRoom: vi.fn(async () => void log.push("closeRoom")),
       switchHostRole: vi.fn(async () => ({ roomToken: "t2", cert })),
-      transfer: vi.fn(async () => ({ body: { to: "bob" } }) as unknown as TransferCert),
+      transfer: vi.fn(async () => fakeTransfer({ to: "bob" })),
       rename: vi.fn(async (_c, _t, input: { name: string }) => ({
         roomToken: "t3",
-        cert: { body: { name: `${input.name}!` } } as unknown as Cert,
+        cert: fakeCert({ name: `${input.name}!` }),
       })),
     },
     uploadPhoto: vi.fn(async () => "photo-key"),
@@ -137,7 +139,7 @@ describe("小さな純粋関数", () => {
   );
 
   it("roomStatus：失敗が一番強く、次に交代の途中の段階", () => {
-    const transfer = {} as TransferCert;
+    const transfer = fakeTransfer();
     expect(roomStatus(undefined, false)).toBeNull();
     expect(roomStatus({ kind: "claim", transfer, fromEpoch: 1 }, false)).toBe("claiming");
     expect(roomStatus({ kind: "rejoin", gmPid: "b" }, false)).toBe("rejoining");
@@ -163,7 +165,14 @@ describe("小さな純粋関数", () => {
     expect(photoCheckKey(gmStateOf({ phase: "picking", gameId: "g", round: 2 }))).toBe("g:2");
     expect(photoCheckKey(gmStateOf({ phase: "reveal", gameId: "g", round: 2 }))).toBeNull();
     expect(
-      photoCheckKey(gmStateOf({ phase: "picking", gameId: "g", round: 2, results: {} as never })),
+      photoCheckKey(
+        gmStateOf({
+          phase: "picking",
+          gameId: "g",
+          round: 2,
+          results: { gmPhotoUrl: "g", photos: [] },
+        }),
+      ),
     ).toBeNull();
   });
 
@@ -250,7 +259,7 @@ describe("createRoomActions：GM", () => {
     expect(d.api.transfer).toHaveBeenCalledWith(CODE, "tok", "bob", true);
     expect(gm.dispatch).toHaveBeenCalledWith({
       type: "transferred",
-      transfer: { body: { to: "bob" } },
+      transfer: fakeTransfer({ to: "bob" }),
     });
     expect(order).toEqual(["flush", "close"]);
     expect(gm.close).toHaveBeenCalledWith(TRANSFER_LINGER_MS);
@@ -330,7 +339,7 @@ describe("createRoomActions：GM", () => {
       name: "はるか",
       pubkey: "pub",
     });
-    const next = { name: "はるか!", roomToken: "t3", cert: { body: { name: "はるか!" } } };
+    const next = { name: "はるか!", roomToken: "t3", cert: fakeCert({ name: "はるか!" }) };
     expect(patched(d)).toMatchObject(next);
     expect(d.saveLastName).toHaveBeenCalledWith("はるか!");
     expect(gm.rename).toHaveBeenCalledWith(next);

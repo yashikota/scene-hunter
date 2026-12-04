@@ -2,7 +2,7 @@
 //
 // 1. python3 scripts/lp-screens/sample_photos.py   （はめ込む風景を samples/ に作る。numpy と Pillow がいる）
 // 2. SH_CLIENT_ONLY=1 pnpm dev                       （画面だけの dev サーバー。/__screens を使う）
-// 3. node scripts/lp-screens/capture.mjs             （SH_BASE_URL で dev サーバーの URL を変えられる）
+// 3. node scripts/lp-screens/capture.ts              （SH_BASE_URL で dev サーバーの URL を変えられる）
 //
 // 画面は開発用の一覧（src/client/dev/ScreenGallery.tsx）を ?sample 付きで開いて撮る。
 // UI は本物で、写真は /__sample/*.jpg を samples/ の画像で返し、カメラの映像は samples/camera.jpg を偽のカメラに流す。
@@ -11,6 +11,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import { LP_SHOTS } from "../../src/client/screens/lpShots.ts";
+import { isLocale, LOCALES as ALL_LOCALES } from "../../src/shared/locales.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
@@ -18,30 +20,10 @@ const SAMPLES = join(HERE, "samples");
 const OUT = join(ROOT, "public", "lp", "screens");
 const BASE_URL = process.env.SH_BASE_URL ?? "http://localhost:5173";
 
-/** LP に並べる画面（src/client/screens/Landing.tsx の SHOTS と同じ並び）。 */
-const SHOTS = [
-  "lobby-gm",
-  "gm-turn",
-  "hint-ready-gm",
-  "player-turn",
-  "player-submitted",
-  "results-pick",
-  "results-reveal",
-  "final",
-];
-const LOCALES = process.env.SH_LOCALES?.split(",") ?? [
-  "ja",
-  "en",
-  "zh-Hans",
-  "zh-Hant",
-  "ko",
-  "es",
-  "fr",
-  "de",
-  "pt-BR",
-  "id",
-  "vi",
-];
+/** LP に並べる画面。 */
+const SHOTS = LP_SHOTS.map((s) => s.id);
+/** SH_LOCALES（カンマ区切り）で撮る言語を絞れる。 */
+const LOCALES = process.env.SH_LOCALES?.split(",").filter(isLocale) ?? ALL_LOCALES;
 
 /** 端末の大きさ（CSS ピクセル）と、書き出す画像の幅。 */
 const VIEWPORT = { width: 390, height: 844 };
@@ -74,7 +56,7 @@ execFileSync("ffmpeg", [
 ]);
 
 const browser = await chromium.launch({
-  executablePath: process.env.SH_CHROMIUM,
+  ...(process.env.SH_CHROMIUM ? { executablePath: process.env.SH_CHROMIUM } : {}),
   args: [
     "--use-fake-ui-for-media-stream",
     "--use-fake-device-for-media-stream",
@@ -89,7 +71,7 @@ const context = await browser.newContext({
   permissions: ["camera"],
 });
 await context.route("**/__sample/*", async (route) => {
-  const name = new URL(route.request().url()).pathname.split("/").pop();
+  const name = new URL(route.request().url()).pathname.split("/").pop() ?? "";
   await route.fulfill({ contentType: "image/jpeg", body: readFileSync(join(SAMPLES, name)) });
 });
 const page = await context.newPage();
@@ -121,7 +103,7 @@ for (const locale of LOCALES) {
 await browser.close();
 
 /** ブラウザの canvas で縮めて WebP にする（画像の道具を増やさないため）。 */
-async function toWebp(png) {
+async function toWebp(png: { toString(encoding: "base64"): string }): Promise<Uint8Array> {
   const helper = await context.newPage();
   const dataUrl = await helper.evaluate(
     async ({ src, width }) => {
@@ -132,6 +114,7 @@ async function toWebp(png) {
       canvas.width = width;
       canvas.height = Math.round((img.height * width) / img.width);
       const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("canvas 2d is not available");
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       return canvas.toDataURL("image/webp", 0.82);
@@ -139,5 +122,6 @@ async function toWebp(png) {
     { src: `data:image/png;base64,${png.toString("base64")}`, width: OUT_WIDTH },
   );
   await helper.close();
-  return Buffer.from(dataUrl.split(",")[1], "base64");
+  // data: の URL は fetch でそのまま中身のバイト列にできる
+  return new Uint8Array(await (await fetch(dataUrl)).arrayBuffer());
 }

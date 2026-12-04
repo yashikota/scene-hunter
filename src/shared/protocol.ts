@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { HOST_ROLES, TransferCertSchema } from "./cert";
 import { LOCALES } from "./locales";
 
 // MoQ の封筒（envelope.ts）の body に入るイベントのスキーマ。
@@ -8,7 +9,7 @@ const pid = v.string();
 const round = v.pipe(v.number(), v.integer(), v.minValue(1));
 const nonNegInt = v.pipe(v.number(), v.integer(), v.minValue(0));
 
-const PhaseSchema = v.picklist([
+export const PhaseSchema = v.picklist([
   "lobby",
   "gmTurn",
   "hinting",
@@ -35,7 +36,7 @@ const LobbyPlayerSchema = v.object({
 });
 export type LobbyPlayer = v.InferOutput<typeof LobbyPlayerSchema>;
 
-const RoundScoreSchema = v.object({
+export const RoundScoreSchema = v.object({
   pid,
   rank: v.nullable(v.union([v.literal(1), v.literal(2), v.literal(3)])),
   tMs: v.nullable(v.number()),
@@ -47,7 +48,7 @@ const RoundScoreSchema = v.object({
   penalty: v.optional(v.number()),
 });
 
-const TotalSchema = v.object({
+export const TotalSchema = v.object({
   pid,
   total: v.number(),
   rank: v.pipe(v.number(), v.integer(), v.minValue(1)),
@@ -56,18 +57,6 @@ const TotalSchema = v.object({
 export type Total = v.InferOutput<typeof TotalSchema>;
 
 const ResultPhotoSchema = v.object({ pid, url: v.string(), valid: v.boolean() });
-
-const TransferCertSchema = v.object({
-  body: v.object({
-    room: v.string(),
-    from: v.string(),
-    retainAdmin: v.optional(v.boolean()),
-    to: v.string(),
-    iat: v.number(),
-    exp: v.number(),
-  }),
-  sig: v.string(),
-});
 
 // epoch は送ったパス gm/{epoch} の epoch。別の epoch に流し直したフレームを受け手が捨てるために入れる。
 const epoch = v.pipe(v.number(), v.integer(), v.minValue(1));
@@ -82,7 +71,7 @@ export const GmEventSchema = v.variant("type", [
     type: v.literal("lobby"),
     players: v.array(LobbyPlayerSchema),
     gmPid: pid,
-    hostRole: v.optional(v.picklist(["gm", "admin"])),
+    hostRole: v.optional(v.picklist(HOST_ROLES)),
     locale: v.picklist(LOCALES),
     rounds: round,
     limitSec: v.number(),
@@ -152,7 +141,7 @@ export const GmSnapshotSchema = v.object({
   locale: v.picklist(LOCALES),
   players: v.array(LobbyPlayerSchema),
   gmPid: pid,
-  hostRole: v.optional(v.picklist(["gm", "admin"])),
+  hostRole: v.optional(v.picklist(HOST_ROLES)),
   gameId: v.nullable(v.string()),
   /** 出したヒントだけ。 */
   hints: v.array(v.string()),

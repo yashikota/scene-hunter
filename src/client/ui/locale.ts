@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { isLocale, matchLocale, type Locale } from "../../shared/locales";
 import { setLocale } from "../paraglide/runtime";
 import { applyLocaleFonts } from "./fonts";
+import { LOCALE_KEY } from "../storageKeys";
 
 /** 画面の言語を切り替える（文言、フォント、<html lang>）。ページは読み込み直さない。 */
 export function switchLocale(locale: Locale): void {
@@ -9,8 +10,6 @@ export function switchLocale(locale: Locale): void {
   applyLocaleFonts(locale);
   document.documentElement.lang = locale;
 }
-
-const LOCALE_KEY = "sh:locale";
 
 /** 前に選んだ言語。選んでいなければ、または読めなければ null。 */
 function loadSavedLocale(): Locale | null {

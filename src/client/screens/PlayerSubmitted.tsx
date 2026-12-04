@@ -2,6 +2,7 @@ import * as mo from "motion/react-m";
 import { m } from "../paraglide/messages";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
+import { Icon, ICON } from "../ui/Icon";
 import { Screen } from "../ui/Screen";
 import { TopBar } from "../ui/TopBar";
 import { useNow } from "../ui/useNow";
@@ -65,10 +66,9 @@ export function PlayerSubmitted({
             height: 48,
             borderRadius: 14,
             background: "var(--color-accent)",
-            fontSize: 24,
           }}
         >
-          ✓
+          <Icon d={ICON.check} size={28} />
         </mo.span>
         <h1 className="sh-display" style={{ fontSize: 24 }}>
           {m.sent_title()}

@@ -2,6 +2,7 @@ import { uniqueLocales, type Locale } from "../../shared/locales";
 import { MAX_PHOTO_BYTES, parsePhotoKey } from "../presign";
 import { authorize, NotFoundError } from "./rooms";
 import type { RoomDeps } from "./rooms";
+import type { PhotoReader } from "../storage";
 
 /** 回数制限を超えた（429）。 */
 export class RateLimitedError extends Error {}
@@ -9,7 +10,7 @@ export class RateLimitedError extends Error {}
 export class PayloadTooLargeError extends Error {}
 
 export interface HintInputDeps extends Pick<RoomDeps, "store" | "hmacSecret" | "now"> {
-  photos: Pick<R2Bucket, "get">;
+  photos: PhotoReader;
   /** 回数制限。キーごとに数え、超えていれば false。 */
   allow(key: string): Promise<boolean>;
 }

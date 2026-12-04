@@ -9,6 +9,7 @@ import {
   transfer,
 } from "../../src/client/api";
 import { uploadPhoto } from "../../src/client/photo/upload";
+import { parseJson } from "../../src/shared/guards";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -25,7 +26,7 @@ describe("uploadPhoto", () => {
       .mockResolvedValueOnce({ key: "k1", url: "https://r2/one" })
       .mockResolvedValueOnce({ key: "k2", url: "https://r2/two" });
     const fetchMock = vi
-      .fn()
+      .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response(null, { status: 500 }))
       .mockResolvedValueOnce(new Response(null, { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
@@ -34,10 +35,10 @@ describe("uploadPhoto", () => {
     expect(requestUpload).toHaveBeenCalledTimes(2);
     expect(requestUpload).toHaveBeenCalledWith({ ...meta, size: 1234 });
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["https://r2/one", "https://r2/two"]);
-    const init = fetchMock.mock.calls[1]![1];
-    expect(init.method).toBe("PUT");
-    expect(init.headers).toEqual({ "Content-Type": "image/jpeg" });
-    expect(init.body).toBe(blob);
+    const init = fetchMock.mock.calls[1]?.[1];
+    expect(init?.method).toBe("PUT");
+    expect(init?.headers).toEqual({ "Content-Type": "image/jpeg" });
+    expect(init?.body).toBe(blob);
   });
 
   it("通信エラーも失敗として扱い、2 回目も失敗なら投げる", async () => {
@@ -167,10 +168,24 @@ describe("listPhotos", () => {
   });
 });
 
+/** fetch に渡された URL。 */
+const urlOf = (input: Parameters<typeof fetch>[0] | undefined): string =>
+  input === undefined
+    ? ""
+    : typeof input === "string"
+      ? input
+      : input instanceof URL
+        ? input.href
+        : input.url;
+
+/** fetch に渡された JSON の本文。 */
+const jsonBody = (init: RequestInit | undefined): unknown =>
+  typeof init?.body === "string" ? parseJson(init.body) : undefined;
+
 describe("requestHints", () => {
   const call = () => requestHints("ABCD", "tok", "key1");
   const stub = (res: () => Promise<Response>) => {
-    const f = vi.fn((..._a: unknown[]) => res());
+    const f = vi.fn<typeof fetch>(() => res());
     vi.stubGlobal("fetch", f);
     return f;
   };
@@ -179,9 +194,9 @@ describe("requestHints", () => {
     const f = stub(async () => json({ hints: ["a", "b", "c"] }));
     expect(await call()).toEqual({ ok: true, hints: ["a", "b", "c"] });
     const req = f.mock.calls[0]!;
-    const headers = new Headers((req[1] as RequestInit).headers);
+    const headers = new Headers(req[1]?.headers);
     expect(headers.get("authorization")).toBe("Bearer tok");
-    expect(String(req[0])).toContain("/api/rooms/ABCD/hints");
+    expect(urlOf(req[0])).toContain("/api/rooms/ABCD/hints");
   });
 
   it.each([
@@ -206,29 +221,27 @@ describe("requestHints", () => {
 
 describe("そのほかの呼び出し", () => {
   it("listPhotos は query を送り photos を返す", async () => {
-    const f = vi.fn(async (..._a: unknown[]) =>
-      json({ photos: [{ pid: "p", key: "k", url: "u" }] }),
-    );
+    const f = vi.fn<typeof fetch>(async () => json({ photos: [{ pid: "p", key: "k", url: "u" }] }));
     vi.stubGlobal("fetch", f);
     expect(await listPhotos("ABCD", "tok", { gameId: "g", round: 3 })).toEqual([
       { pid: "p", key: "k", url: "u" },
     ]);
-    expect(String((f.mock.calls[0] as unknown[])[0])).toMatch(/gameId=g&round=3/);
+    expect(urlOf(f.mock.calls[0]?.[0])).toMatch(/gameId=g&round=3/);
   });
 
   it("transfer は to、claim は交代証を送り、closeRoom は完了する", async () => {
-    const f = vi.fn(async (..._a: unknown[]) => json({ ok: true }));
+    const f = vi.fn<typeof fetch>(async () => json({ ok: true }));
     vi.stubGlobal("fetch", f);
     await transfer("ABCD", "tok", "p2");
-    expect(JSON.parse(String((f.mock.calls[0] as any)[1].body))).toEqual({ to: "p2" });
+    expect(jsonBody(f.mock.calls[0]?.[1])).toEqual({ to: "p2" });
     const cert = { body: { room: "ABCD", from: "a", to: "b", iat: 1, exp: 2 }, sig: "s" };
     await claim("ABCD", "tok", { transfer: cert, pubkey: "k", name: "n" });
-    expect(JSON.parse(String((f.mock.calls[1] as any)[1].body))).toEqual({
+    expect(jsonBody(f.mock.calls[1]?.[1])).toEqual({
       transfer: cert,
       pubkey: "k",
       name: "n",
     });
     await closeRoom("ABCD", "tok");
-    expect(String((f.mock.calls[2] as unknown[])[0])).toContain("/api/rooms/ABCD/close");
+    expect(urlOf(f.mock.calls[2]?.[0])).toContain("/api/rooms/ABCD/close");
   });
 });
