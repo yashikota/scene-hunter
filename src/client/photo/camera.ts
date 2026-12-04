@@ -10,7 +10,7 @@ function toCameraError(e: unknown): CameraError {
 
 /** 背面カメラを優先して起動し、video に映す。失敗は例外にせず error で返す。 */
 export async function startCamera(
-  video: HTMLVideoElement,
+  video: Pick<HTMLVideoElement, "srcObject" | "play">,
 ): Promise<{ stop(): void } | { error: CameraError }> {
   let stream: MediaStream;
   try {

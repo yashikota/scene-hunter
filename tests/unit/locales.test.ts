@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
+import * as v from "valibot";
 import { describe, expect, it } from "vite-plus/test";
+import { parseJson } from "../../src/shared/guards";
 import { LOCALE_FONTS } from "../../src/client/ui/fonts";
 import { LOCALES, matchLocale } from "../../src/shared/locales";
 
-const load = (l: string): Record<string, string> =>
-  JSON.parse(readFileSync(`messages/${l}.json`, "utf8"));
+const load = (l: string): Record<string, unknown> =>
+  v.parse(v.record(v.string(), v.unknown()), parseJson(readFileSync(`messages/${l}.json`, "utf8")));
 
 describe("locales", () => {
   it.each([

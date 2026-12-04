@@ -198,7 +198,7 @@ describe("プレイヤーのイベント", () => {
 
 describe("小さな道具", () => {
   it("uniqueLocales は最初に出た順で重なりと未知の値を除く", () => {
-    expect(uniqueLocales(["en", undefined, "ja", "en", "xx" as "ja"])).toEqual(["en", "ja"]);
+    expect(uniqueLocales(["en", undefined, "ja", "en", "xx"])).toEqual(["en", "ja"]);
   });
 
   it("e2e のヒントは 2 言語以上で texts を付ける", () => {

@@ -9,7 +9,10 @@ import {
   saveLink,
   type KeyValueStorage,
 } from "../../src/client/game/gmPersist";
-import { becomeAdminUntilDone, type Me } from "../../src/client/game/membership";
+import { becomeAdminUntilDone } from "../../src/client/game/membership";
+import { FakeRelay } from "./fakeMoq";
+import { makeIdentities } from "./moqKeys";
+import { fakeCert, makeMe } from "./support/fixtures";
 
 const ROOM = "123456";
 
@@ -69,14 +72,16 @@ describe("gmPersist（保存先を差し替える）", () => {
     expect(() => forgetGm(ROOM, broken)).not.toThrow();
   });
 
-  it("GmEngine は渡した保存先から状態を戻す", () => {
+  it("GmEngine は渡した保存先から状態を戻す", async () => {
     const st = memoryStorage();
     saveGm(ROOM, { ...state(), rounds: 5 }, st);
-    const me = { code: ROOM, pid: "gm", locale: "ja", rounds: 3, limitSec: 180 } as Me;
+    const keys = await makeIdentities();
+    const gmId = await keys.mk("gm", "gm");
+    const me = makeMe({ pid: "gm", role: "gm", cert: gmId.cert, rounds: 3, limitSec: 180 });
     const gm = new GmEngine(me, {
-      connector: {} as never,
-      verifier: {} as never,
-      privateKey: {} as never,
+      connector: new FakeRelay().connector,
+      verifier: keys.verifier(),
+      privateKey: gmId.kp.privateKey,
       now: () => 0,
       storage: st,
     });
@@ -85,8 +90,8 @@ describe("gmPersist（保存先を差し替える）", () => {
 });
 
 describe("becomeAdminUntilDone", () => {
-  const me = { code: ROOM, roomToken: "t0", name: "a", pubkey: "pk", role: "gm" } as Me;
-  const ok = { roomToken: "t1", cert: {} as never };
+  const me = makeMe({ roomToken: "t0", name: "a", pubkey: "pk", role: "gm" });
+  const ok = { roomToken: "t1", cert: fakeCert() };
   const err = (status: number) => Object.assign(new Error(`http ${status}`), { status });
 
   it("401 の間は待ってやり直し、通ったら管理者になる（毎回、最新の資格で頼む）", async () => {

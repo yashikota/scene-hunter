@@ -8,7 +8,12 @@ import {
   type GmState,
 } from "../../src/client/game/gmMachine";
 import { loadGm, saveGm } from "../../src/client/game/gmPersist";
-import { GmEventSchema, GmSnapshotSchema, PlayerEventSchema } from "../../src/shared/protocol";
+import {
+  GmEventSchema,
+  GmSnapshotSchema,
+  PlayerEventSchema,
+  type GmEventBody,
+} from "../../src/shared/protocol";
 
 const T = 60_000;
 const HINTS = ["h0", "h1", "h2", "h3", "h4"];
@@ -29,13 +34,11 @@ const run = (state: GmState, ...actions: GmAction[]) => {
   return { state: s, emit };
 };
 
-/** 結果の写真は混ぜて並べるので、順番を問わずに中身だけ比べる。 */
-const anyOrder = (items: unknown[]) =>
-  expect.toSatisfy(
-    (xs: unknown[]) =>
-      xs.length === items.length && items.every((x) => xs.some((y) => equal(x, y))),
-  );
-const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** 結果の写真は混ぜて並べるので、pid の順に並べ直してから中身を比べる。 */
+const sortPhotos = (e: GmEventBody): GmEventBody =>
+  e.type === "results"
+    ? { ...e, photos: e.photos.toSorted((a, b) => a.pid.localeCompare(b.pid)) }
+    : e;
 
 const join = (pid: string, name = pid, at = 0): GmAction => ({
   type: "playerJoined",
@@ -544,16 +547,16 @@ describe("選択と得点", () => {
         ],
       },
     );
-    expect(r.emit).toEqual([
+    expect(r.emit.map(sortPhotos)).toEqual([
       {
         type: "results",
         round: 1,
         gmPhotoUrl: "https://r2/gm",
-        photos: anyOrder([
+        photos: [
           { pid: "a", url: "https://r2/a", valid: true },
           { pid: "b", url: "https://r2/b", valid: false },
           { pid: "c", url: "https://r2/c", valid: true },
-        ]),
+        ],
       },
     ]);
   });
@@ -590,14 +593,14 @@ describe("選択と得点", () => {
       { type: "resultsReady", gmPhotoUrl: "g", photos },
       { type: "photoChecked", pid: "a", valid: false },
     );
-    expect(r.emit.at(-1)).toEqual({
+    expect(r.emit.map(sortPhotos).at(-1)).toEqual({
       type: "results",
       round: 1,
       gmPhotoUrl: "g",
-      photos: anyOrder([
+      photos: [
         { pid: "a", url: "https://r2/a", valid: false },
         { pid: "b", url: "https://r2/b", valid: true },
-      ]),
+      ],
     });
     expect(r.state.results?.photos.find((p) => p.pid === "a")?.valid).toBe(false);
   });
@@ -746,7 +749,7 @@ describe("選択と得点", () => {
       { type: "shutter", round: 1, pid: "a", hash: "x", at: START + 1000 },
       { type: "backToLobby" },
       { type: "dissolve" },
-    ] as GmAction[]) {
+    ] satisfies GmAction[]) {
       const r2 = gmReduce(r.state, a);
       expect(r2.state).toBe(r.state);
       expect(r2.emit).toEqual([]);
@@ -761,7 +764,7 @@ describe("選択と得点", () => {
       { type: "confirmPicks" },
       { type: "nextRound" },
       { type: "tick", now: 1 },
-    ] as GmAction[]) {
+    ] satisfies GmAction[]) {
       const r = gmReduce(s, a);
       expect(r.state).toBe(s);
       expect(r.emit).toEqual([]);
@@ -999,15 +1002,15 @@ describe("部屋を出た人と、通信が切れた人", () => {
     const r = run(s, { type: "playerLeft", pid: "c" });
     expect(r.state.phase).toBe("picking");
     expect(r.state.picks).toEqual([]);
-    expect(r.emit).toEqual([
+    expect(r.emit.map(sortPhotos)).toEqual([
       {
         type: "results",
         round: 1,
         gmPhotoUrl: "g",
-        photos: anyOrder([
+        photos: [
           { pid: "a", url: "a", valid: true },
           { pid: "b", url: "b", valid: true },
-        ]),
+        ],
       },
     ]);
     s = run(r.state, { type: "togglePick", pid: "a" }, { type: "confirmPicks" }).state;

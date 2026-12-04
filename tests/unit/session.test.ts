@@ -4,6 +4,7 @@ import { MoqSession } from "../../src/client/moq/session";
 import type { PlayerEvent } from "../../src/shared/protocol";
 import { FakeRelay, flush } from "./fakeMoq";
 import { enc, makeIdentities } from "./moqKeys";
+import { readFrame } from "./support/frames";
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 const text = (b: Uint8Array) => new TextDecoder().decode(b);
@@ -255,11 +256,10 @@ describe("MoqSession の後始末と異常系", () => {
     try {
       const s = new MoqSession("https://relay/x", { connect: () => new Promise(() => {}) });
       const started = s.start();
-      // タイマーを進める前に拒否を待ち受けておき、進めた後で await する
-      // oxlint-disable-next-line vitest/valid-expect
-      const assertion = expect(started).rejects.toThrow("タイムアウト");
+      // タイマーを進める間に拒否が「処理されない拒否」にならないよう、先に受け手を付けておく
+      started.catch(() => {});
       await vi.advanceTimersByTimeAsync(10_000);
-      await assertion;
+      await expect(started).rejects.toThrow("タイムアウト");
     } finally {
       vi.useRealTimers();
     }
@@ -333,9 +333,7 @@ describe("GmInbox", () => {
     await flush();
     // 署名の無いフレーム、mallory が自分の鍵で alice を名乗るフレーム、mallory 本人のフレーム
     track.writeFrame(enc({ body: { pid: "alice", seq: 1_000_000, type: "resync" }, sig: "x" }));
-    const forged = JSON.parse(
-      new TextDecoder().decode(await mallory.frame({ seq: 999_999, type: "resync" })),
-    );
+    const forged = readFrame(await mallory.frame({ seq: 999_999, type: "resync" }));
     track.writeFrame(enc({ ...forged, body: { ...forged.body, pid: "alice" } }));
     track.writeFrame(await mallory.frame({ seq: 999_998, type: "resync" }));
     track.writeFrame(await alice.frame({ seq: 1, type: "join", name: "alice" }));

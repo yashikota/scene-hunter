@@ -9,11 +9,12 @@ import type { RoomTokenPayload } from "../hmac";
 import { moqUrl } from "../relay";
 import type { RelayApi } from "../relay";
 import type { createRoomStore, RoomRecord } from "../roomStore";
+import type { PhotoLister, PhotoRemover } from "../storage";
 
 export interface RoomDeps {
   relay: RelayApi;
   store: ReturnType<typeof createRoomStore>;
-  storage: Pick<R2Bucket, "list" | "delete">;
+  storage: PhotoLister & PhotoRemover;
   hmacSecret: string;
   serverKey: CryptoKey;
   /** 現在時刻（ミリ秒）。 */

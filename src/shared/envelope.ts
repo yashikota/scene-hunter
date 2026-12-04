@@ -18,7 +18,7 @@ export async function seal<B extends { pid: string }>(
 }
 
 /** 届いたフレームの封筒の形。body の中身は、署名を確かめた後に受け手がそれぞれのスキーマで確かめる。 */
-const EnvelopeSchema = v.object({
+export const EnvelopeSchema = v.object({
   cert: v.optional(CertSchema),
   body: v.looseObject({ pid: v.string() }),
   sig: v.string(),

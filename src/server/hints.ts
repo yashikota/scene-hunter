@@ -111,9 +111,30 @@ export function isQuotaError(e: unknown): boolean {
 
 export class HintGenerationError extends Error {}
 
+type Messages = ReturnType<typeof messages>;
+type JsonSchema = typeof HINT_SCHEMA | ReturnType<typeof multiHintSchema>;
+
+/** Workers AI に渡す入力。 */
+export interface WorkersAiInput {
+  messages: Messages;
+  response_format: { type: "json_schema"; json_schema: JsonSchema };
+  chat_template_kwargs: { enable_thinking: boolean };
+}
+
+/** Qwen の公式 API（OpenAI 互換の chat completions）に送る本文。 */
+export interface QwenBody {
+  model: string;
+  messages: Messages;
+  response_format: {
+    type: "json_schema";
+    json_schema: { name: string; strict: boolean; schema: JsonSchema };
+  };
+  enable_thinking: boolean;
+}
+
 export interface HintDeps {
-  ai: { run(model: string, input: unknown): Promise<unknown> };
-  qwen: (body: unknown) => Promise<unknown>;
+  ai: { run(model: string, input: WorkersAiInput): Promise<unknown> };
+  qwen: (body: QwenBody) => Promise<unknown>;
   maxAttempts?: number;
 }
 
