@@ -42,10 +42,10 @@ test.afterEach(async () => {
           body: await safari.screenshot(),
           contentType: "image/png",
         });
-        await info.attach(`window-${i}.txt`, {
-          body: `${await safari.url()}\n\n${await safari.bodyText()}`,
-          contentType: "text/plain",
-        });
+        const text = `${await safari.url()}\n\n${await safari.bodyText()}`;
+        // CI の成果物を開かなくても分かるよう、ログにも出す
+        console.log(`[safari] window ${i}: ${text.slice(0, 2000)}`);
+        await info.attach(`window-${i}.txt`, { body: text, contentType: "text/plain" });
       } catch {}
     }
   }

@@ -27,8 +27,8 @@ export async function newPerson(
   const context = await browser.newContext({
     ...(test.info().project.metadata.device === "android" && !pc ? devices["Pixel 7"] : {}),
     locale: "ja-JP",
-    // 偽のカメラの許可は Chromium だけ（Firefox は設定で、WebKit は既定で偽のカメラを使う）
-    permissions: browser.browserType().name() === "chromium" ? ["camera"] : [],
+    // Firefox はカメラの許可を設定（firefoxUserPrefs）で与える
+    permissions: browser.browserType().name() === "firefox" ? [] : ["camera"],
   });
   const page = await context.newPage();
   return { name, context, page };

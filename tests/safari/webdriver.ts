@@ -122,6 +122,7 @@ export class SafariSession {
           return value as NonNullable<T>;
       } catch (error) {
         if (!(error instanceof WebDriverError && RETRYABLE.has(error.code))) throw error;
+        if (String(error) !== String(last)) console.log(`[safari] retrying ${what}: ${error}`);
         last = error;
       }
       await new Promise((r) => setTimeout(r, 250));
@@ -226,7 +227,10 @@ async function call(base: string, method: string, path: string, body?: unknown):
   };
   const value = json.value as { error?: string; message?: string } | undefined;
   if (!res.ok || (value && typeof value === "object" && "error" in value && value.error)) {
-    throw new WebDriverError(value?.error ?? `HTTP ${res.status}`, value?.message ?? "");
+    throw new WebDriverError(
+      value?.error ?? `HTTP ${res.status}`,
+      `${method} ${path.replace(/^\/session\/[^/]+/, "")} ${value?.message ?? ""}`,
+    );
   }
   return json.value;
 }
