@@ -4,7 +4,14 @@
 
 const ELEMENT = "element-6066-11e4-a52f-4f8c75cd3d1f";
 
-export type ElementRef = { [ELEMENT]: string };
+export type ElementRef = Record<string, string>;
+
+/** 要素の id。W3C の鍵（ELEMENT）で返すはずだが、古い "ELEMENT" の鍵で返す実装もあるので両方を見る。 */
+function elementId(el: ElementRef): string {
+  const id = el[ELEMENT] ?? el.ELEMENT ?? Object.values(el)[0];
+  if (!id) throw new Error(`not a WebDriver element: ${JSON.stringify(el)}`);
+  return id;
+}
 
 export class WebDriverError extends Error {
   constructor(
@@ -92,12 +99,12 @@ export class SafariSession {
 
   /** ネイティブのクリック（信頼されたイベント）で押す。 */
   async click(el: ElementRef): Promise<void> {
-    await this.cmd("POST", `/element/${el[ELEMENT]}/click`, {});
+    await this.cmd("POST", `/element/${elementId(el)}/click`, {});
   }
 
   async type(el: ElementRef, text: string): Promise<void> {
-    await this.cmd("POST", `/element/${el[ELEMENT]}/clear`, {});
-    await this.cmd("POST", `/element/${el[ELEMENT]}/value`, { text });
+    await this.cmd("POST", `/element/${elementId(el)}/clear`, {});
+    await this.cmd("POST", `/element/${elementId(el)}/value`, { text });
   }
 
   async screenshot(): Promise<Buffer> {
