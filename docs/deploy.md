@@ -131,6 +131,12 @@ curl -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'content-type: 
 - 症状：`cloudflare.ratelimits` に binding を置き、`void secret put` で秘密情報を登録してから `void deploy --platform cloudflare` すると `Cloudflare binding RL_CREATE cannot be uploaded with pinned secrets.` で止まった。秘密情報を引き継ぐアップロードの `bindingsFromOutput` に Rate Limiting の case が無かったため。
 - 1.1.11 では `patches/void@1.1.11.patch` で case を足していたが、Void 1.2.0 以降は上流に `case "rate-limit"`（`{ name, type: "ratelimit", namespace_id, simple }` に変換）が入ったので、パッチと `patchedDependencies` は消した。
 
+### Void 1.13.1：秘密情報を環境変数で渡すと void dev が起動しない
+
+- 症状：`HMAC_SECRET` など `env.ts` で必須の秘密情報を環境変数（e2e の webServer など）で渡して `void dev` を動かすと、`Worker var HMAC_SECRET conflicts with a Cloudflare binding of the same name.` で止まる。1.13.0 までは起きない。
+- 原因：dev では環境変数を Worker の vars に入れるが、1.13.1 から必須の秘密情報も同じ名前の binding として足され、`toNativeCloudflareConfig` が名前の重なりを例外にするようになった。
+- 対処：Void は 1.13.0 に止めている（lockfile）。上流で直ったら上げる。Renovate の更新 PR で e2e が通るかで確かめられる。
+
 ### Rate Limiting は厳密ではない
 
 Cloudflare の Rate Limiting はデータセンターごとに数え、結果の反映が遅れる。`RL_CREATE`（60 秒に 2 回）でも、続けて 10 回送ると 429 になるのは 6 回目前後からだった。
