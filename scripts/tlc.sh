@@ -16,15 +16,17 @@ if ! tlc GmTransfer.cfg; then
 fi
 for cfg in bugs/*.cfg; do
   echo "== $cfg（直す前。破れるはず）"
-  if out=$(tlc "$cfg" 2>&1); then
-    echo "$out" | tail -5
+  # TLC の終了コード：12 は不変条件（Safety）、13 は時相の性質（Liveness）が破れた
+  rc=0
+  out=$(tlc "$cfg" 2>&1) || rc=$?
+  if [ "$rc" -eq 12 ] || [ "$rc" -eq 13 ]; then
+    echo "$out" | grep -m1 -E "^Error: .*(violated|is violated)" || echo "破れた（終了コード $rc）"
+  elif [ "$rc" -eq 0 ]; then
     echo "::error::$cfg で性質が破れなかった（モデルがこのバグを捉えていない）"
     status=1
-  elif echo "$out" | grep -q "is violated"; then
-    echo "$out" | grep -m1 "is violated"
   else
-    echo "$out" | tail -20
-    echo "::error::$cfg が性質の違反以外の理由で失敗した"
+    echo "$out" | tail -30
+    echo "::error::$cfg が性質の違反以外の理由で失敗した（終了コード $rc）"
     status=1
   fi
 done
