@@ -115,11 +115,15 @@ export class MoqSession {
   readonly #announcedPaths = new Set<string>();
   readonly #statusListeners = new Set<(status: SessionStatus) => void>();
 
-  constructor(
-    private readonly url: string,
-    private readonly connector: MoqConnector,
-    private readonly budget = 40,
-  ) {}
+  private readonly url: string;
+  private readonly connector: MoqConnector;
+  private readonly budget: number;
+
+  constructor(url: string, connector: MoqConnector, budget = 40) {
+    this.url = url;
+    this.connector = connector;
+    this.budget = budget;
+  }
 
   /** いまの接続で使ったリクエストの数。 */
   get requestCount(): number {
@@ -513,11 +517,19 @@ export function createMoqNetConnector(): MoqConnector {
 class MoqNetConnection implements MoqConnection {
   readonly #broadcasts = new Map<string, Moq.Broadcast.Producer>();
 
+  private readonly conn: Awaited<ReturnType<typeof Moq.Connection.connect>>;
+  private readonly local: Moq.Origin.Producer;
+  private readonly remote: Moq.Origin.Producer;
+
   constructor(
-    private readonly conn: Awaited<ReturnType<typeof Moq.Connection.connect>>,
-    private readonly local: Moq.Origin.Producer,
-    private readonly remote: Moq.Origin.Producer,
-  ) {}
+    conn: Awaited<ReturnType<typeof Moq.Connection.connect>>,
+    local: Moq.Origin.Producer,
+    remote: Moq.Origin.Producer,
+  ) {
+    this.conn = conn;
+    this.local = local;
+    this.remote = remote;
+  }
 
   publish(path: string, track: string): MoqTrackWriter {
     let b = this.#broadcasts.get(path);
