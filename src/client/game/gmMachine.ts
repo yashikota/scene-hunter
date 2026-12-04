@@ -268,7 +268,7 @@ const resultsOf = (s: GmState, gmPhotoUrl: string, photos: { pid: string; url: s
   photos: photos
     .filter((ph) => own(s.submissions, ph.pid))
     .map((ph) => ({ pid: ph.pid, url: ph.url, valid: own(s.photoValid, ph.pid) !== false }))
-    .sort((a, b) => shuffleKey(s, a.pid) - shuffleKey(s, b.pid) || (a.pid < b.pid ? -1 : 1)),
+    .toSorted((a, b) => shuffleKey(s, a.pid) - shuffleKey(s, b.pid) || (a.pid < b.pid ? -1 : 1)),
 });
 
 /** 合計の降順に並べ、同点は同じ順位にする。delta は前回の順位 − 今回の順位。 */
@@ -276,7 +276,7 @@ function rankTotals(players: Record<string, GmPlayer>, prev: Total[] | undefined
   const prevRank = new Map(prev?.map((t) => [t.pid, t.rank]));
   const sorted = Object.entries(players)
     .map(([pid, p]) => ({ pid, total: p.total }))
-    .sort((a, b) => b.total - a.total);
+    .toSorted((a, b) => b.total - a.total);
   return sorted.map((t) => {
     const rank = sorted.findIndex((x) => x.total === t.total) + 1;
     const before = prevRank.get(t.pid);

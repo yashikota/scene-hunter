@@ -109,6 +109,8 @@ function TopForm({
       return;
     autoChecked.current = initialCode;
     void find(initialCode);
+    // リンクの番号が変わったときだけ確かめる（deps と find は描くたびに作り直される）
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [initialCode]);
 
   const join = (e: FormEvent) => {

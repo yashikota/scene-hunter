@@ -30,9 +30,10 @@ const run = (state: GmState, ...actions: GmAction[]) => {
 };
 
 /** 結果の写真は混ぜて並べるので、順番を問わずに中身だけ比べる。 */
-const anyOrder = <T>(items: T[]) =>
+const anyOrder = (items: unknown[]) =>
   expect.toSatisfy(
-    (xs: T[]) => xs.length === items.length && items.every((x) => xs.some((y) => equal(x, y))),
+    (xs: unknown[]) =>
+      xs.length === items.length && items.every((x) => xs.some((y) => equal(x, y))),
   );
 const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -520,7 +521,7 @@ describe("選択と得点", () => {
     expect(s.phase).toBe("picking");
     s = run(
       s,
-      ...["a", "b", "c", "d", "e"].map((pid) => ({ type: "togglePick", pid }) as GmAction),
+      ...["a", "b", "c", "d", "e"].map((pid) => ({ type: "togglePick" as const, pid })),
     ).state;
     expect(s.picks).toEqual(["a", "b", "c"]);
     s = run(s, { type: "togglePick", pid: "b" }).state;
@@ -570,7 +571,7 @@ describe("選択と得点", () => {
       return r.state.results!.photos.map((p) => p.pid);
     };
     const order = resultsFor("game1", 1);
-    expect([...order].sort()).toEqual(pids);
+    expect([...order].toSorted()).toEqual(pids);
     expect(order).not.toEqual(pids); // 提出の順のままではない
     expect(resultsFor("game1", 1)).toEqual(order); // 同じラウンドなら同じ並び
     expect(resultsFor("game1", 2)).not.toEqual(order);
@@ -1010,7 +1011,7 @@ describe("部屋を出た人と、通信が切れた人", () => {
       },
     ]);
     s = run(r.state, { type: "togglePick", pid: "a" }, { type: "confirmPicks" }).state;
-    expect(s.lastRanking?.totals.map((t) => t.pid).sort()).toEqual(["a", "b", "c"]);
+    expect(s.lastRanking?.totals.map((t) => t.pid).toSorted()).toEqual(["a", "b", "c"]);
     expect(s.lastRanking?.totals.find((t) => t.pid === "c")?.total).toBe(0);
   });
 

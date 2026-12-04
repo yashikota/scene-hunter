@@ -73,11 +73,13 @@ describe("MoqSession", () => {
     for (let i = 0; i < 3; i++) s.subscribe("gm/1", "events", (b) => got[i]!.push(text(b)));
     // 存在しないパスへの購読（すぐ終わる）を 33 本で予算 40 に達する
     const ended: unknown[] = [];
+    let countAt32 = 0;
     for (let i = 0; i < 34; i++) {
       s.subscribe(`gm/${100 + i}`, "state", () => {}, { blind: true, onEnd: (e) => ended.push(e) });
       await flush();
-      if (i === 32) expect(s.requestCount).toBe(39);
+      if (i === 32) countAt32 = s.requestCount;
     }
+    expect(countAt32).toBe(39);
     // 1 + 3 + 3 + 34 = 41 件目の購読（全体で 41 回目の購読）で張り直す
     expect(s.requestCount).toBe(40);
     expect(relay.connections).toHaveLength(1);
@@ -253,6 +255,8 @@ describe("MoqSession の後始末と異常系", () => {
     try {
       const s = new MoqSession("https://relay/x", { connect: () => new Promise(() => {}) });
       const started = s.start();
+      // タイマーを進める前に拒否を待ち受けておき、進めた後で await する
+      // oxlint-disable-next-line vitest/valid-expect
       const assertion = expect(started).rejects.toThrow("タイムアウト");
       await vi.advanceTimersByTimeAsync(10_000);
       await assertion;

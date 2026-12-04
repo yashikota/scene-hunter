@@ -259,7 +259,7 @@ describe("ResultsReveal", () => {
     ["en", "1,150", "+1,150"],
     ["de", "1.150", "+1.150"],
   ] as const)("%s では点数が Intl の書式になる", (locale, total, gain) => {
-    setLocale(locale, { reload: false });
+    void setLocale(locale, { reload: false });
     render(
       reveal({
         scores: [

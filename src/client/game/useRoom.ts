@@ -207,6 +207,8 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
       if (made?.kind === "player") made.player.close(linger.current);
       linger.current = 0;
     };
+    // me は pid と privateKey だけを見て張り直す（名前の変更などで接続を作り直さない）
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [code, hosting, me.pid, me.privateKey, rejoining, connector, updateMe, exit]);
 
   // 交代先に選ばれたら、交代証で GM の参加証を取り直す（再読み込みしても保存した交代証で続ける）。
@@ -237,6 +239,8 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
       (async () => {
         if (!pending.retainAdmin)
           return rejoinUntilDone(loadMe(code) ?? meRef.current, { stopped: () => stopped });
+        // stopped は後始末（下の return）で true になる
+        // oxlint-disable-next-line eslint/no-unmodified-loop-condition
         while (!stopped) {
           const cur = loadMe(code) ?? meRef.current;
           try {
@@ -273,6 +277,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
   const view = useMemo(
     () => (gm ? gm.view() : (playerView ?? initialView())),
     // gm.view() は gm.state から作るので、gmState が変わったら作り直す
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
     [gm, gmState, playerView, me.role],
   );
 

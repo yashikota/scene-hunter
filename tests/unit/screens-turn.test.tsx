@@ -50,7 +50,7 @@ async function shoot() {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
   vi.setSystemTime(T0);
-  setLocale("ja", { reload: false });
+  void setLocale("ja", { reload: false });
   stop.mockReset();
   camera.startCamera.mockReset().mockResolvedValue({ stop });
   camera.captureFrame.mockReset().mockReturnValue({ canvas: {}, w: 640, h: 480 });
@@ -195,7 +195,7 @@ describe("PlayerTurn", () => {
     render(playerTurn({ turnStartedLocalAt: T0 - 61_000 }));
     await settle();
     expect(
-      (screen.getByRole("button", { name: m.shutter_button() }) as HTMLButtonElement).disabled,
+      screen.getByRole<HTMLButtonElement>("button", { name: m.shutter_button() }).disabled,
     ).toBe(true);
   });
 
@@ -363,9 +363,9 @@ describe("GmTurn", () => {
       vi.advanceTimersByTime(250);
     });
     expect(screen.getByRole("timer").textContent).toContain("0");
-    expect(
-      (screen.getByRole("button", { name: m.pick_photo() }) as HTMLButtonElement).disabled,
-    ).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: m.pick_photo() }).disabled).toBe(
+      false,
+    );
   });
 
   it("撮影した写真を確かめてから出す", async () => {

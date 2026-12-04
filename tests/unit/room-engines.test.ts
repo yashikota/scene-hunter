@@ -30,7 +30,7 @@ const meOf = (id: Identity, role: "gm" | "player" | "admin", seq = 0): Me => ({
   name: id.cert.body.name,
   role,
   roomToken: "t",
-  cert: id.cert as Cert,
+  cert: id.cert,
   privateKey: "",
   pubkey: id.cert.body.pubkey,
   moqUrl: "https://relay/x",
@@ -292,7 +292,9 @@ describe("GM の交代（偽の Relay）", () => {
     };
     const alice = player(aliceId);
     const bob = player(bobId);
-    await vi.waitFor(() => expect(Object.keys(gm.state.players).sort()).toEqual(["alice", "bob"]));
+    await vi.waitFor(() =>
+      expect(Object.keys(gm.state.players).toSorted()).toEqual(["alice", "bob"]),
+    );
     await vi.waitFor(() => expect(bob.view.players).toHaveLength(2));
     expect(bob.gmPid).toBe("gm");
 
@@ -310,7 +312,7 @@ describe("GM の交代（偽の Relay）", () => {
     await vi.waitFor(() => expect(bob.gmPid).toBe("alice"));
     expect(bob.view.lastSeq).toBe(-1); // 新しい GM の seq は 0 から
     // 交代先は保存して、再読み込みしても交代先だけに従う
-    expect(pinned.sort()).toEqual(["alice:alice", "bob:alice"]);
+    expect(pinned.toSorted()).toEqual(["alice:alice", "bob:alice"]);
     gm.close();
 
     // 1 回目の claim は通信の失敗。やり直しで GM の参加証を受け取る。
@@ -748,7 +750,7 @@ describe("部屋を出る、通信が切れる（偽の Relay）", () => {
       key: CryptoKey,
       cert: Cert,
     ) => g.writeFrame(encodeFrame(await seal(body, key, cert)));
-    const alice = { key: aliceId.kp.privateKey, cert: aliceId.cert as Cert };
+    const alice = { key: aliceId.kp.privateKey, cert: aliceId.cert };
     await write(
       aliceTrack,
       { pid: "alice", seq: 0, type: "join", name: "x" },
@@ -759,7 +761,7 @@ describe("部屋を出る、通信が切れる（偽の Relay）", () => {
       malloryTrack,
       { pid: "mallory", seq: 0, type: "join", name: "x" },
       malloryId.kp.privateKey,
-      malloryId.cert as Cert,
+      malloryId.cert,
     );
     await vi.waitFor(() => expect(Object.keys(gm.state.players)).toEqual(["alice", "mallory"]));
 
@@ -775,14 +777,14 @@ describe("部屋を出る、通信が切れる（偽の Relay）", () => {
       aliceTrack,
       { pid: "alice", seq: 2, type: "leave" },
       forged.kp.privateKey,
-      forged.cert as Cert,
+      forged.cert,
     );
     // mallory の Track に載せた、alice を名乗る leave（mallory 本人の署名）
     await write(
       malloryTrack,
       { pid: "alice", seq: 1, type: "leave" },
       malloryId.kp.privateKey,
-      malloryId.cert as Cert,
+      malloryId.cert,
     );
     // 偽のフレームが処理し終わったことを、後に続く本物の away（届くと away になる）で確かめる
     await write(aliceTrack, { pid: "alice", seq: 3, type: "away" }, alice.key, alice.cert);

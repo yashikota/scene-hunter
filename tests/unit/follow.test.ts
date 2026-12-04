@@ -215,7 +215,7 @@ describe("followGm", () => {
     for (let n = 2; n <= 11; n++) gmBroadcast(t.relay, n);
     await sleep(700); // gm/2 は乗り換え直後に Track not found になっているので、やり直しを待つ
     const live = () =>
-      [...t.relay.connections.at(-1)!.live].map((x) => `${x.path}#${x.track}`).sort();
+      [...t.relay.connections.at(-1)!.live].map((x) => `${x.path}#${x.track}`).toSorted();
     // 乗り換え済みの gm/1 の 2 本 + 乗り換え先を探す 2 本（current + 1 と announce の最大）
     expect(live()).toEqual(["gm/1#events", "gm/1#state", "gm/11#state", "gm/2#state"]);
     stop();

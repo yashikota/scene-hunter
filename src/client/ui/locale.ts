@@ -5,7 +5,7 @@ import { applyLocaleFonts } from "./fonts";
 
 /** 画面の言語を切り替える（文言、フォント、<html lang>）。ページは読み込み直さない。 */
 export function switchLocale(locale: Locale): void {
-  setLocale(locale, { reload: false });
+  void setLocale(locale, { reload: false });
   applyLocaleFonts(locale);
   document.documentElement.lang = locale;
 }

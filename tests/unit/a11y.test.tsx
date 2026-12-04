@@ -33,12 +33,12 @@ describe("Sheet", () => {
     const dialog = screen.getByRole("dialog", { name: "確かめ" });
     expect(dialog.contains(document.activeElement)).toBe(true);
     // 後ろの画面（render の入れ物）は操作できない。シートは body の直下にある
-    expect((container as HTMLElement).inert).toBe(true);
+    expect(container.inert).toBe(true);
     expect(container.contains(dialog)).toBe(false);
 
     fireEvent.keyDown(document, { key: "Escape" });
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect((container as HTMLElement).inert).toBe(false);
+    expect(container.inert).toBe(false);
     expect(document.activeElement).toBe(opener);
   });
 });

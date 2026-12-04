@@ -43,7 +43,7 @@ describe("uploadPhoto", () => {
   it("通信エラーも失敗として扱い、2 回目も失敗なら投げる", async () => {
     const requestUpload = vi.fn().mockResolvedValue({ key: "k", url: "https://r2/x" });
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("network")));
-    await expect(uploadPhoto({ requestUpload }, blob, meta)).rejects.toThrow();
+    await expect(uploadPhoto({ requestUpload }, blob, meta)).rejects.toThrow("photo upload failed");
     expect(requestUpload).toHaveBeenCalledTimes(2);
   });
 
@@ -133,7 +133,9 @@ describe("checkRoom", () => {
     const fetchMock = vi.fn(async () => html());
     vi.stubGlobal("fetch", fetchMock);
     const sleep = vi.fn().mockResolvedValue(undefined);
-    await expect(checkRoom("482913", { sleep })).rejects.toThrow();
+    await expect(checkRoom("482913", { sleep })).rejects.toThrow(
+      "unexpected response from room check",
+    );
     // 部屋が無いとは言い切れないので確かめ直さない（打ち間違いの 404 とは区別する）
     expect(fetchMock).toHaveBeenCalledOnce();
   });
@@ -159,7 +161,9 @@ describe("listPhotos", () => {
           }),
       ),
     );
-    await expect(listPhotos("482913", "tok", { gameId: "g", round: 1 })).rejects.toThrow();
+    await expect(listPhotos("482913", "tok", { gameId: "g", round: 1 })).rejects.toThrow(
+      "unexpected response from photo list",
+    );
   });
 });
 

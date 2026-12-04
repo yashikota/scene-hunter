@@ -45,6 +45,69 @@ export default defineConfig({
           strategy: ["globalVariable", "baseLocale"],
         }),
       ],
+  lint: {
+    // 生成物と検証用の使い捨てコードは検査しない
+    ignorePatterns: [
+      "src/client/paraglide/**",
+      "src/client/routeTree.gen.ts",
+      "docs/**",
+      ".superpowers/**",
+    ],
+    plugins: [
+      "eslint",
+      "typescript",
+      "unicorn",
+      "oxc",
+      "react",
+      "import",
+      "jsx-a11y",
+      "promise",
+      "vitest",
+    ],
+    // 間違いと、ほぼ間違いのコードは警告ではなくエラーにする（CI は --deny-warnings で警告でも落とす）
+    categories: { correctness: "error", suspicious: "error" },
+    options: { typeAware: true },
+    rules: {
+      // 新しい JSX transform なので React を import しない
+      "react/react-in-jsx-scope": "off",
+      // props の関数は interface のメソッド記法で書いており、this を使わないので外して呼んでよい
+      "typescript/unbound-method": "off",
+      // as による型の絞り込みは、外から来る値（JSON、Cloudflare の env）を扱うので使う
+      "typescript/no-unsafe-type-assertion": "off",
+      // 役割（status、alert など）を明示する書き方を残す
+      "jsx-a11y/prefer-tag-over-role": "off",
+      // 小さなヘルパーを使う場所の近くに置く書き方を許す
+      "unicorn/consistent-function-scoping": "off",
+      "vitest/require-mock-type-parameters": "off",
+      // useEffect の後始末を返す・返さないの書き分けは React の決まりどおり（関数の戻り値の抜けは tsc の noImplicitReturns で見る）
+      "typescript/consistent-return": "off",
+      // then の中で副作用だけを起こす書き方を許す（floating promise は typescript/no-floating-promises で見る）
+      "promise/always-return": "off",
+      // CSS は副作用の import で読み込む
+      // React Compiler 向けの規則。このアプリは Compiler を使わず、依存の抜けは react-hooks/exhaustive-deps で見る
+      "react/refs": "off",
+      "react/set-state-in-effect": "off",
+      "react/exhaustive-effect-dependencies": "off",
+      "react/memo-dependencies": "off",
+      // 開いたダイアログやシートの最初のボタンにフォーカスを移すのに使う
+      "jsx-a11y/no-autofocus": "off",
+      // Promise の結果をコールバックに渡す橋渡し（onClose など）は意図した書き方
+      "promise/no-callback-in-promise": "off",
+      "import/no-unassigned-import": ["error", { allow: ["**/*.css"] }],
+    },
+    overrides: [
+      {
+        files: ["tests/**"],
+        rules: {
+          "eslint/no-shadow": "off",
+          "typescript/no-extraneous-class": "off",
+          // e2e でページに仕込む window.__forge などを使う
+          "eslint/no-underscore-dangle": "off",
+          "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expectPoints"] }],
+        },
+      },
+    ],
+  },
   fmt: {
     printWidth: 100,
     // 生成物と検証用の使い捨てコードは整形しない

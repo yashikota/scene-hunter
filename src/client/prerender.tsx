@@ -10,7 +10,7 @@ import { lpHead, lpHeadTags } from "./ui/seo";
 
 export async function renderLp(l: Locale): Promise<{ html: string; title: string; head: string }> {
   await loadBudoux();
-  setLocale(l, { reload: false });
+  void setLocale(l, { reload: false });
   const html = renderToString(
     <MotionRoot>
       <LandingIn lang={l} />

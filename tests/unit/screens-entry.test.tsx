@@ -38,7 +38,7 @@ const lobbyGm = (over: Partial<Parameters<typeof LobbyGm>[0]> = {}) => (
 
 beforeEach(() => {
   setLanguages(["ja-JP"]);
-  setLocale("ja", { reload: false });
+  void setLocale("ja", { reload: false });
 });
 
 afterEach(() => {
@@ -136,7 +136,7 @@ describe("Top", () => {
       fireEvent.change(screen.getByLabelText(m.code_label()), { target: { value: "482913" } });
       fireEvent.click(screen.getByRole("button", { name: m.join_button() }));
       expect((await screen.findByRole("alert")).textContent).toBe(m.error_not_found());
-      expect((screen.getByLabelText(m.code_label()) as HTMLInputElement).value).toBe("482913");
+      expect(screen.getByLabelText<HTMLInputElement>(m.code_label()).value).toBe("482913");
       expect(onEntered).not.toHaveBeenCalled();
     });
 
@@ -179,14 +179,14 @@ describe("Top に番号を渡して開く", () => {
         deps={{ create: vi.fn(), find }}
       />,
     );
-    expect((screen.getByLabelText(m.code_label()) as HTMLInputElement).value).toBe("123456");
+    expect(screen.getByLabelText<HTMLInputElement>(m.code_label()).value).toBe("123456");
     await vi.waitFor(() => expect(onEntered).toHaveBeenCalledWith("123456"));
   });
 
   it("番号が無いときは空のままで、確かめない", () => {
     const find = vi.fn();
     render(<Top onCreate={() => {}} onEntered={() => {}} deps={{ create: vi.fn(), find }} />);
-    expect((screen.getByLabelText(m.code_label()) as HTMLInputElement).value).toBe("");
+    expect(screen.getByLabelText<HTMLInputElement>(m.code_label()).value).toBe("");
     expect(find).not.toHaveBeenCalled();
   });
 });
@@ -222,9 +222,7 @@ describe("/r/{code} を直接開く（まだ入っていない部屋）", () => 
     const router = open("/r/445566");
     await screen.findByLabelText(m.name_label());
     fireEvent.click(screen.getByRole("button", { name: m.cancel() }));
-    expect(((await screen.findByLabelText(m.code_label())) as HTMLInputElement).value).toBe(
-      "445566",
-    );
+    expect((await screen.findByLabelText<HTMLInputElement>(m.code_label())).value).toBe("445566");
     await act(() => new Promise((r) => setTimeout(r, 50)));
     expect(router.state.location.pathname).toBe("/r/445566");
     expect(screen.queryByLabelText(m.name_label())).toBeNull();
@@ -235,7 +233,7 @@ describe("/r/{code} を直接開く（まだ入っていない部屋）", () => 
     const fetchMock = vi.fn(async () => json({ exists: true }));
     vi.stubGlobal("fetch", fetchMock);
     const router = open("/?code=112233");
-    expect(((await screen.findByLabelText(m.code_label())) as HTMLInputElement).value).toBe("");
+    expect((await screen.findByLabelText<HTMLInputElement>(m.code_label())).value).toBe("");
     await act(() => new Promise((r) => setTimeout(r, 50)));
     expect(router.state.location.pathname).toBe("/");
     expect(fetchMock).not.toHaveBeenCalled();
@@ -265,7 +263,7 @@ describe("/r/{code} を直接開く（まだ入っていない部屋）", () => 
       expect(fetchMock).toHaveBeenCalledTimes(3);
       expect(router.state.location.pathname).toBe("/r/135791");
       expect(screen.getByRole("alert").textContent).toBe(m.error_not_found());
-      expect((screen.getByLabelText(m.code_label()) as HTMLInputElement).value).toBe("135791");
+      expect(screen.getByLabelText<HTMLInputElement>(m.code_label()).value).toBe("135791");
       expect(screen.queryByLabelText(m.name_label())).toBeNull();
     } finally {
       vi.useRealTimers();
@@ -303,7 +301,7 @@ describe("NameStep", () => {
       throw new Error("blocked");
     });
     render(<NameStep onSubmit={vi.fn()} onBack={() => {}} />);
-    expect((screen.getByLabelText(m.name_label()) as HTMLInputElement).value).toBe("");
+    expect(screen.getByLabelText<HTMLInputElement>(m.name_label()).value).toBe("");
     get.mockRestore();
   });
 
@@ -377,7 +375,7 @@ describe("LobbyGm", () => {
 
   it("GM を入れて 3 人そろうまでは開始できず、あと何人かを出す。通信が切れた人は数えない", () => {
     const start = () =>
-      (screen.getByRole("button", { name: m.start_button() }) as HTMLButtonElement).disabled;
+      screen.getByRole<HTMLButtonElement>("button", { name: m.start_button() }).disabled;
     const [a, b] = [players[0]!, players[1]!];
     const { rerender } = render(lobbyGm({ players: [] }));
     expect(screen.getByText(m.start_need_players({ count: 2 }))).toBeTruthy();
@@ -396,7 +394,7 @@ describe("LobbyGm", () => {
     fireEvent.click(screen.getByRole("button", { name: m.transfer_button() }));
     const dialog = screen.getByRole("dialog", { name: m.transfer_title() });
     expect(
-      (within(dialog).getByRole("button", { name: m.transfer_select_hint() }) as HTMLButtonElement)
+      within(dialog).getByRole<HTMLButtonElement>("button", { name: m.transfer_select_hint() })
         .disabled,
     ).toBe(true);
     fireEvent.click(within(dialog).getByRole("radio", { name: "そうた" }));
@@ -412,9 +410,9 @@ describe("LobbyGm", () => {
     const onSwitchRole = vi.fn(async () => {});
     render(lobbyGm({ role: "admin", onTransfer, onSwitchRole }));
     expect(screen.getByText("3 人", { exact: true })).toBeTruthy();
-    expect(
-      (screen.getByRole("button", { name: m.start_button() }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: m.start_button() }).disabled).toBe(
+      true,
+    );
     expect(screen.getByRole("button", { name: m.become_gm_button() }).textContent).toBe(
       m.become_gm_button(),
     );
@@ -430,7 +428,7 @@ describe("LobbyGm", () => {
   });
 
   it("setLocale('en') で描くと英語の文言になる", () => {
-    setLocale("en", { reload: false });
+    void setLocale("en", { reload: false });
     render(lobbyGm());
     expect(screen.getByText("You are the GM")).toBeTruthy();
     expect(screen.getByText("4 players")).toBeTruthy();
@@ -500,7 +498,7 @@ describe("遊び方", () => {
     const next = () => fireEvent.click(within(sheet).getByRole("button", { name: m.rules_next() }));
     expect(within(sheet).getByText(m.rules_1())).toBeTruthy();
     expect(
-      (within(sheet).getByRole("button", { name: m.rules_prev() }) as HTMLButtonElement).disabled,
+      within(sheet).getByRole<HTMLButtonElement>("button", { name: m.rules_prev() }).disabled,
     ).toBe(true);
     next();
     next();
@@ -546,7 +544,7 @@ describe("LobbyGm のリンクのコピー", () => {
     stubClipboard(undefined);
     render(lobbyGm());
     fireEvent.click(screen.getByRole("button", { name: m.copy_link() }));
-    expect(((await screen.findByRole("textbox")) as HTMLInputElement).value).toBe(
+    expect((await screen.findByRole<HTMLInputElement>("textbox")).value).toBe(
       `${location.origin}/r/482913`,
     );
   });

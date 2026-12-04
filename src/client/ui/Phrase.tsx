@@ -40,7 +40,7 @@ export function useBudoux(): void {
 
 /** 文節の切れ目に <wbr> を入れた文。BudouX の無い言語では、文をそのまま出す。 */
 export function Phrase({ children }: { children: string }) {
-  const parse = parsers?.[getLocale() as Locale];
+  const parse = parsers?.[getLocale()];
   if (!parse) return <>{children}</>;
   return (
     <>

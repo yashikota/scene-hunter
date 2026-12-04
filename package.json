@@ -13,7 +13,7 @@
     "e2e:prod": "playwright test -c playwright.prod.config.ts",
     "pretypecheck": "pnpm i18n:compile",
     "typecheck": "void prepare && tsc --noEmit",
-    "lint": "vp lint",
+    "lint": "vp lint --deny-warnings --report-unused-disable-directives-severity=error",
     "deploy:settings": "node scripts/apply-script-settings.mjs",
     "fmt": "vp fmt",
     "fmt:check": "vp fmt --check"
