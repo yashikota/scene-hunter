@@ -15,6 +15,16 @@ const encode = vi.hoisted(() => ({
   loadImageFile: vi.fn(),
 }));
 vi.mock("../../src/client/photo/encode", () => encode);
+const haptics = vi.hoisted(() => ({ trigger: vi.fn() }));
+vi.mock("web-haptics", () => ({
+  defaultPatterns: { success: "success", error: "error" },
+  WebHaptics: class {
+    trigger = (p: unknown) => {
+      haptics.trigger(p);
+      return Promise.resolve();
+    };
+  },
+}));
 
 import { CameraBlocked } from "../../src/client/screens/CameraBlocked";
 import { GmTurn } from "../../src/client/screens/GmTurn";
@@ -289,20 +299,22 @@ describe("提出した後と出し直し", () => {
 });
 
 describe("バイブレーションと残り時間", () => {
-  it("ヒントが届いたときと、残り 30 秒になったときに震える", () => {
-    const vibrate = vi.fn();
-    vi.stubGlobal("navigator", Object.assign(navigator, { vibrate }));
+  it("ヒントが届いたときと、残り 30 秒になったときに震え、画面を光らせる", () => {
+    const vibrate = haptics.trigger.mockReset();
     const { rerender } = render(playerTurn({ limitSec: 180 }));
     // 開いた時点のヒントでは震えない
     expect(vibrate).not.toHaveBeenCalled();
     rerender(playerTurn({ limitSec: 180, hints: ["a", "b", "c", "d"] }));
     expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(vibrate).toHaveBeenLastCalledWith("success");
+    expect(document.documentElement.classList.contains("sh-flash")).toBe(true);
     expect(screen.getByRole("timer").className).not.toContain("sh-timer--warn");
     act(() => {
       vi.setSystemTime(T0 + 126_000); // 残り 30 秒
       vi.advanceTimersByTime(250);
     });
     expect(vibrate).toHaveBeenCalledTimes(2);
+    expect(vibrate).toHaveBeenLastCalledWith("error");
     expect(screen.getByRole("timer").textContent).toBe("0:30");
     expect(screen.getByRole("timer").className).toContain("sh-timer--warn");
     act(() => {
