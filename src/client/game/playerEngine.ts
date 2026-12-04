@@ -151,12 +151,16 @@ export class PlayerEngine {
     // タブを閉じる（かもしれない）ときは away を送る。再読み込みでも起きるので leave にはしない
     // （再読み込みした後の join で GM は away を解く）。届かなくても ping が途切れて away になる。
     if (typeof window !== "undefined") {
-      const hide = () => {
+      const hide = (e: Event) => {
         this.send({ type: "away" });
         // 閉じるかもしれないので、確保した分ではなく使った分だけを保存し直す（再読み込みでの飛びを小さくする）。
         // bfcache から戻って続けるときは、次に送るときに確保し直す。
         this.#seqReserved = this.#seq;
         this.#deps.saveSeq(this.#seq);
+        // ページを捨てる（bfcache に入らない）ときは、接続をこちらから閉じる。Firefox は捨てたページの
+        // WebTransport を数十秒閉じないので、再読み込みした後の p/{pid} の publish より古い方に GM の購読が残り、
+        // その間に送ったもの（管理者の「ゲームを始める」など）が GM に届かない。
+        if ((e as Partial<PageTransitionEvent>).persisted === false) this.close();
       };
       const show = (e: PageTransitionEvent) => {
         if (e.persisted) this.send({ type: "ping" });

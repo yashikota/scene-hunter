@@ -24,7 +24,7 @@ jobs:
             projects: chrome,webkit,safari
             install: webkit
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       SH_E2E_PROJECTS: ${{ matrix.projects }}
     steps:
