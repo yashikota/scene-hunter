@@ -30,11 +30,57 @@ export async function newPerson(
     // Firefox はカメラの許可を設定（firefoxUserPrefs）で与える
     permissions: browser.browserType().name() === "firefox" ? [] : ["camera"],
   });
+  // 失敗したときに原因を読めるよう、コンソールと WebTransport の開閉を時刻つきで残す（diagnostics を参照）
+  await context.addInitScript(() => {
+    const Native = globalThis.WebTransport as typeof WebTransport | undefined;
+    if (!Native) return;
+    let n = 0;
+    globalThis.WebTransport = class extends Native {
+      constructor(url: string | URL, options?: WebTransportOptions) {
+        super(url, options);
+        const id = ++n;
+        console.debug(`[wt ${id}] new ${String(url).split("?")[0]}`);
+        this.ready.then(
+          () => console.debug(`[wt ${id}] ready`),
+          (e: unknown) => console.debug(`[wt ${id}] ready failed ${String(e)}`),
+        );
+        this.closed.then(
+          (c) => console.debug(`[wt ${id}] closed ${c.closeCode} ${c.reason}`),
+          (e: unknown) => console.debug(`[wt ${id}] closed with error ${String(e)}`),
+        );
+      }
+    };
+  });
   const page = await context.newPage();
+  const log: string[] = [];
+  const t0 = Date.now();
+  page.on("console", (m) => log.push(`${Date.now() - t0}ms ${m.type()} ${m.text()}`));
+  page.on("pageerror", (e) => log.push(`${Date.now() - t0}ms pageerror ${e.message}`));
+  diagnostics.set(name, { page, log, text: "" });
   return { name, context, page };
 }
 
+/** 1 人ごとのコンソールの記録と、閉じる直前の画面の文字。失敗したテストのあとにだけ出す。 */
+const diagnostics = new Map<string, { page: Page; log: string[]; text: string }>();
+
+test.beforeEach(() => diagnostics.clear());
+
+test.afterEach(() => {
+  const info = test.info();
+  if (info.status === info.expectedStatus) return;
+  for (const [name, d] of diagnostics) {
+    console.log(
+      `[e2e] ${name} ${d.page.url()}\n--- screen ---\n${d.text.slice(0, 1500)}\n--- console (last 60) ---\n${d.log.slice(-60).join("\n")}`,
+    );
+  }
+});
+
 export async function closeAll(people: Person[]): Promise<void> {
+  // テストの本体が失敗していても finally で閉じるので、閉じる前に画面の文字を残しておく
+  for (const p of people) {
+    const d = diagnostics.get(p.name);
+    if (d) d.text = await p.page.innerText("body", { timeout: 2000 }).catch(() => "?");
+  }
   await Promise.all(people.map((p) => p.context.close().catch(() => {})));
 }
 
