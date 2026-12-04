@@ -1,7 +1,7 @@
 /**
- * AI のヒント生成。Workers AI の Qwen 3.8 27B を使い、無料枠を超えたら Qwen の公式 API に切り替える。
+ * AI のヒント生成。Workers AI の Qwen 3.8 27B を使い、無料枠を超えたら Qwen の公式 API（src/server/qwen.ts）に切り替える。
  *
- * 出典と確度（2026-10-17 に確認）:
+ * 出典（2026-12-04 に確かめた）:
  * - Workers AI: https://developers.cloudflare.com/workers-ai/models/qwen3.8-27b/
  *   モデル ID `@cf/qwen/qwen3.8-27b`。思考は chat_template_kwargs.enable_thinking=false で止める
  *   （2026-10-17 に 720p の JPEG で計測：reasoning_effort: 'low' でも推論トークンが約 330 出たが、
@@ -9,26 +9,22 @@
  *   Workers AI の待ち行列で、1 回 6.7〜78 秒とばらつく）。
  *   JSON モードは https://developers.cloudflare.com/workers-ai/features/json-mode/ の形
  *   （response_format.json_schema に素のスキーマ、応答は { response: {...} }）。
- *   画像部分の形と、無料枠超過のエラーの形はドキュメントに無く未確認。
- *   そのため isQuotaError は HTTP 429 と、メッセージの "neurons" / "4006" / "daily free allocation" で判定する。
- * - Qwen 公式 API: モデル ID `qwen3.8-27b`（https://help.aliyun.com/en/model-studio/qwen3-8-27b ）。
- *   OpenAI 互換（https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-chat-completions ）で、
- *   画像は image_url の data URL、構造化出力は response_format.json_schema{name,strict,schema}、
- *   シンガポールの base URL は
- *   https://{WorkspaceId}.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1（旧 dashscope-intl も可）。
- * - TODO(未確認): 公式 API で思考を止める enable_thinking: false（DashScope の OpenAI 互換の文書にある
- *   トップレベルの値）が qwen3.8-27b にも効くか。
+ *   無料枠を超えたときのエラーの形は文書に無いので、isQuotaError は HTTP 429 と、
+ *   メッセージの "neurons" / "4006" / "daily free allocation" のどれかで判定する。
+ * - Qwen 公式 API: モデル ID `qwen3.8-27b`（https://help.aliyun.com/en/model-studio/deep-thinking の
+ *   ハイブリッドのモデルの一覧にある）。思考は本文の一番上の enable_thinking: false で止める（同じ文書。
+ *   OpenAI の SDK では extra_body に入れるが、HTTP の本文では一番上になる）。
+ *   画像は image_url の data URL、構造化出力は response_format.json_schema{name,strict,schema}
+ *   （https://help.aliyun.com/en/model-studio/qwen-api-via-openai-chat-completions ）。
  * - AI への呼び出しは同時に 1 本だけ。やり直しは前の呼び出しが終わってから。ai.run は途中で取り消せないので、
  *   1 回ごとの時間切れも設けない（打ち切って次を出すと、課金される呼び出しが並行して走るため）。
- * - TODO(未確認): ai.provider('qwen') が AI Gateway 経由でこの base URL に届くか。
- *   届かない場合は QWEN_BASE_URL を直接 fetch する形に変える（呼び出し側は変わらない）。
  */
 import { isRecord, parseJson } from "../shared/guards";
 import { LOCALE_NAMES } from "../shared/locales";
 import type { HintTexts, Locale } from "../shared/locales";
 
 export const HINT_MODEL = "@cf/qwen/qwen3.8-27b";
-/** TODO(未確認): 公式 API 上の表記。help.aliyun.com の製品ページでは `qwen3.8-27b`。 */
+/** Qwen 公式 API のモデル ID。 */
 export const QWEN_MODEL = "qwen3.8-27b";
 
 export const HINT_SCHEMA = {

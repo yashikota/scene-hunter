@@ -105,7 +105,7 @@ git worktree remove ../sh-deploy
 
 Void 1.1.11 は版に属さない設定（observability）を Cloudflare に送らない。`pnpm deploy:settings` は `void.config.ts` の値を script-settings に PATCH する（`CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` が要る）。
 
-Qwen への切り替え（Workers AI の無料枠を使い切ったときのヒントの生成）は、`QWEN_API_KEY` を登録するまで動かない。いまは登録しておらず、本物のキーで呼んだことも無い（`QWEN_MODEL` と Alibaba への振り分けは未確認）。登録していない間に Workers AI の無料枠を使い切ると、ヒントの生成は失敗し、GM の画面にやり直しと解散のボタンが出る。キーを登録する前に、本物のキーで 1 回呼んで確かめ、部屋ごとの `RL_HINTS`（60 秒に 3 回）より厳しい上限を Qwen の側に置く。
+Qwen への切り替え（Workers AI の無料枠を使い切ったときのヒントの生成）は、`QWEN_API_KEY` を登録するまで動かない。いまは登録しておらず、本物のキーで呼んだことも無い。モデル ID と思考の止め方は Alibaba の文書で確かめた（`src/server/hints.ts`）。Cloudflare AI Gateway は Alibaba を振り分け先に持たないので、Qwen は `src/server/qwen.ts` から直接呼ぶ。入口は既定で `dashscope-intl.aliyuncs.com` で、ワークスペースの入口を使うなら `QWEN_BASE_URL` を登録する。登録していない間に Workers AI の無料枠を使い切ると、ヒントの生成は失敗し、GM の画面にやり直しと解散のボタンが出る。キーを登録する前に、本物のキーで 1 回呼んで確かめ、部屋ごとの `RL_HINTS`（60 秒に 3 回）より厳しい上限を Qwen の側に置く。
 
 `.env` に `CF_API_TOKEN` を置くと Void がそれをデプロイに使うので、置かない（MoQ のトークンは `MOQ_TOKEN` などの別名にする）。
 

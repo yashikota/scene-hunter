@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { GmInbox } from "../../src/client/moq/gmInbox";
-import { MoqSession } from "../../src/client/moq/session";
+import { MoqSession, needsWebKitWorkaround } from "../../src/client/moq/session";
 import type { PlayerEvent } from "../../src/shared/protocol";
 import { FakeRelay, flush } from "./fakeMoq";
 import { enc, makeIdentities } from "./moqKeys";
@@ -385,5 +385,35 @@ describe("GmInbox", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(got).toEqual([1]);
     inbox.close();
+  });
+});
+
+describe("WebKit の回り道（needsWebKitWorkaround）", () => {
+  const SAFARI =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1";
+  const CHROME =
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+  const as = (userAgent: string) => {
+    vi.stubGlobal("navigator", { userAgent });
+    vi.stubGlobal("WebTransport", class {});
+  };
+
+  it("@moq/net がいまも WebKit を断るので、Safari では回り道をする（断らなくなったら回り道ごと消す）", () => {
+    as(SAFARI);
+    try {
+      expect(needsWebKitWorkaround(SAFARI, true)).toBe(true);
+      expect(needsWebKitWorkaround(SAFARI, false)).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("Chrome では回り道をしない", () => {
+    as(CHROME);
+    try {
+      expect(needsWebKitWorkaround(CHROME, true)).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
