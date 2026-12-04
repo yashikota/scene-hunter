@@ -66,10 +66,13 @@ describe("captureFrame", () => {
 
   it("長辺 1280 に収めた canvas に写す", () => {
     const drawImage = vi.fn();
-    const canvas = { width: 0, height: 0, getContext: () => ({ drawImage }) };
+    const getContext = vi.fn(() => ({ drawImage }));
+    const canvas = { width: 0, height: 0, getContext };
     vi.stubGlobal("document", { createElement: () => canvas });
     const video = { videoWidth: 4000, videoHeight: 3000 };
     const r = captureFrame(video as HTMLVideoElement);
+    // JPEG にするため読み戻すので、CPU に置く canvas にする
+    expect(getContext).toHaveBeenCalledWith("2d", { willReadFrequently: true });
     expect([r.w, r.h]).toEqual([1280, 960]);
     expect([canvas.width, canvas.height]).toEqual([1280, 960]);
     expect(drawImage).toHaveBeenCalledWith(video, 0, 0, 1280, 960);

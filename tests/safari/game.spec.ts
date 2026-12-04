@@ -229,11 +229,9 @@ test("本物の Safari の 3 つのタブで部屋を作って入り、3 ラウ�
 
   // GM：部屋を作り、GM として遊ぶ側にする
   await s.goto(baseURL!);
-  // 物理カメラだけを canvas の映像に差し替える（src/client/dev/fakeCamera.ts）。video / canvas / JPEG の処理は Safari のもの。
-  // localStorage はタブ間で共有され、ページを読み直しても残る。
-  await s.exec(
-    "localStorage.setItem('sh:locale', 'ja'); localStorage.setItem('sh:e2e:fake-camera', '1')",
-  );
+  // カメラは差し替えない。自動操作中の Safari は getUserMedia に Safari の用意する Mock の映像を返すので、
+  // 撮影・JPEG 化・アップロードまでアプリの本番と同じコードを通す。
+  await s.exec("localStorage.setItem('sh:locale', 'ja')");
   await s.goto(baseURL!);
   await s.exec(MEDIA_TRACE);
   const gm = await s.currentWindow();

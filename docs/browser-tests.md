@@ -17,6 +17,9 @@ Relay は固定バージョンの OS 別バイナリを SHA-256 で検証する�
 `safari` は Playwright の WebKit ではなく、macOS runner の Safari 本体を safaridriver（W3C WebDriver）で操作する（`tests/safari/*.spec.ts`）。
 Playwright は Safari 本体を動かせないため、テストの実行・サーバー起動・やり直し・レポートは Playwright Test に任せ、ブラウザ操作だけを `tests/safari/webdriver.ts` から WebDriver に送る。
 手元の Relay の自己署名証明書は `serverCertificateHashes`（Safari 26.4 以降）で固定する。
+カメラは差し替えない。自動操作中の Safari は getUserMedia に Safari の Mock の映像を返すので、撮影・JPEG 化・アップロードは本番と同じコードを通る。
+GitHub Actions の macOS（Safari 27.2）では GPU の canvas を読み戻せない（`getImageData` / `toBlob` / `toDataURL` が失敗する）。
+撮影と JPEG 化の canvas は `willReadFrequently` で CPU に置いているので影響しない。GPU の canvas が読めるようになったかは、記録用のテストの結果に残る。
 これまで Safari で踏んだ WebTransport の問題（@moq/net の WebKit 拒否、サブプロトコル、長時間通信の停止、WebSocket への退避）を避けられているかを、130 秒の送受信と 60 秒ごとの交換で確かめ、3 タブで 3 ラウンドを通す。
 あわせて、交換を止めても届き続けるか（WebKit 側の修正）を見張りとして記録する（失敗にはしない）。
 
