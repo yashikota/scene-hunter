@@ -47,9 +47,10 @@ for (const name of ["topic", "camera", "p1", "p6"]) {
 copyFileSync(join(ROOT, "public", "camera.webp"), join(PUBLIC, "camera.webp"));
 
 const camera = join(SAMPLES, "camera.y4m");
+// prettier-ignore
 execFileSync("ffmpeg", [
-  ...["-y", "-loglevel", "error", "-loop", "1", "-i", join(SAMPLES, "camera.jpg")],
-  ...["-t", "1", "-r", "5", "-pix_fmt", "yuv420p", camera],
+  "-y", "-loglevel", "error", "-loop", "1", "-i", join(SAMPLES, "camera.jpg"),
+  "-t", "1", "-r", "5", "-pix_fmt", "yuv420p", camera,
 ]);
 
 const browser = await chromium.launch({
@@ -134,10 +135,11 @@ async function record(locale, clip, out) {
   });
   list.push(`file '${join(tmp, `${String(shots.length - 1).padStart(5, "0")}.jpg`)}'`);
   writeFileSync(join(tmp, "list.txt"), list.join("\n"));
+  // prettier-ignore
   execFileSync("ffmpeg", [
-    ...["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(tmp, "list.txt")],
-    ...["-vf", `fps=${FPS},scale=780:1688:flags=lanczos,format=yuv420p`],
-    ...["-c:v", "libx264", "-crf", "16", "-preset", "medium", "-t", String(clip.seconds), out],
+    "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(tmp, "list.txt"),
+    "-vf", `fps=${FPS},scale=780:1688:flags=lanczos,format=yuv420p`,
+    "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-t", String(clip.seconds), out,
   ]);
   rmSync(tmp, { recursive: true, force: true });
 }

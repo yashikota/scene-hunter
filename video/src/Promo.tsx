@@ -473,7 +473,6 @@ const PhoneContent = ({
   locale: Locale;
   frames: number;
 }) => {
-  const frame = useCurrentFrame();
   const tapFrame = scene.tap ? Math.round(scene.tap.at * FPS) : null;
   const cut = scene.after && tapFrame !== null ? tapFrame + 6 : null;
   const clipFrames = 11.5 * FPS; // 撮った長さ（12 秒）より少し短く
