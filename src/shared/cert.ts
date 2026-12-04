@@ -73,12 +73,7 @@ export async function verifyCert(serverPub: string, cert: unknown, room: string,
   return verifySigned("cert", serverPub, cert.body, cert.sig, room, nowSec);
 }
 
-export async function verifyTransfer(
-  serverPub: string,
-  t: unknown,
-  room: string,
-  nowSec: number,
-) {
+export async function verifyTransfer(serverPub: string, t: unknown, room: string, nowSec: number) {
   if (!v.is(TransferCertSchema, t)) return false;
   return verifySigned("transfer", serverPub, t.body, t.sig, room, nowSec);
 }

@@ -9,6 +9,7 @@ import { saveLocale, switchLocale, useBrowserLocale } from "../ui/locale";
 import { Phrase, useBudoux } from "../ui/Phrase";
 import { SPRING } from "../ui/motion";
 import { applyLpHead, lpPath } from "../ui/seo";
+import { LP_SHOTS, type LpShotId } from "./lpShots";
 import { RULE_STEPS, RulesArt } from "./RulesArt";
 
 /** 遊び方の例に使う制限時間とラウンド数（部屋を作るときの決まった値）。 */
@@ -29,7 +30,7 @@ export function Landing() {
   return <LandingPage locale={locale} />;
 }
 
-/** /lp/{言語}：言語を決めたページ。検索エンジン向けに、ビルドのときに HTML へ書き出す（scripts/prerender-lp.mjs）。 */
+/** /lp/{言語}：言語を決めたページ。検索エンジン向けに、ビルドのときに HTML へ書き出す（scripts/prerender-lp.ts）。 */
 export function LandingIn({ lang }: { lang: Locale }) {
   // 書き出し（サーバー）では document が無いので、言語の切り替えは画面でだけ行う
   useState(() => typeof document !== "undefined" && switchLocale(lang));
@@ -405,20 +406,19 @@ function Flow() {
   );
 }
 
-/**
- * LP に並べる実際の画面。画像は public/lp/screens/{言語}/{id}.webp で、
- * 開発用の画面の一覧を本物の UI のまま撮ったもの（scripts/lp-screens/capture.mjs）。写真の風景だけはめ込み。
- */
-const SHOTS = [
-  { id: "lobby-gm", gm: true, caption: m.lp_shot_1 },
-  { id: "gm-turn", gm: true, caption: m.lp_shot_2 },
-  { id: "hint-ready-gm", gm: true, caption: m.lp_shot_3 },
-  { id: "player-turn", gm: false, caption: m.lp_shot_4 },
-  { id: "player-submitted", gm: false, caption: m.lp_shot_5 },
-  { id: "results-pick", gm: true, caption: m.lp_shot_6 },
-  { id: "results-reveal", gm: false, caption: m.lp_shot_7 },
-  { id: "final", gm: false, caption: m.lp_shot_8 },
-] as const;
+/** LP の画面ごとの説明。 */
+const SHOT_CAPTIONS: Record<LpShotId, () => string> = {
+  "lobby-gm": m.lp_shot_1,
+  "gm-turn": m.lp_shot_2,
+  "hint-ready-gm": m.lp_shot_3,
+  "player-turn": m.lp_shot_4,
+  "player-submitted": m.lp_shot_5,
+  "results-pick": m.lp_shot_6,
+  "results-reveal": m.lp_shot_7,
+  final: m.lp_shot_8,
+};
+/** LP に並べる実際の画面（id と並びは lpShots.ts）。 */
+const SHOTS = LP_SHOTS.map((shot) => ({ ...shot, caption: SHOT_CAPTIONS[shot.id] }));
 
 /** 撮った画像の大きさ（390 × 844 の画面を幅 480 に縮めたもの）。 */
 const SHOT_W = 480;

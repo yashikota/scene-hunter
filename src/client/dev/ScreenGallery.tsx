@@ -40,7 +40,7 @@ const svgPhoto = (hue: number) =>
 
 const params = new URLSearchParams(location.search);
 /**
- * ?sample：LP の画面一覧の撮影用（scripts/lp-screens/capture.mjs）。
+ * ?sample：LP の画面一覧の撮影用（scripts/lp-screens/capture.ts）。
  * 写真を /__sample/*.jpg（撮影のときに風景の画像を返す）にし、名前をその言語のふつうの名前にする。
  */
 const SAMPLE = params.has("sample");

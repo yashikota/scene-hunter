@@ -51,7 +51,10 @@ async function listUntilDone(
   return undefined;
 }
 
-async function fetchWithRetry(url: string, d: PhotoCheckDeps): Promise<Uint8Array<ArrayBuffer> | null> {
+async function fetchWithRetry(
+  url: string,
+  d: PhotoCheckDeps,
+): Promise<Uint8Array<ArrayBuffer> | null> {
   for (let i = 0; i <= FETCH_RETRIES; i++) {
     try {
       return await withTimeout(d.fetchBytes(url));

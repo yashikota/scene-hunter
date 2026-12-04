@@ -104,7 +104,11 @@ export const GmStateSchema = v.object({
     }),
   ),
   lastRanking: v.nullable(
-    v.object({ round: v.number(), scores: v.array(RoundScoreSchema), totals: v.array(TotalSchema) }),
+    v.object({
+      round: v.number(),
+      scores: v.array(RoundScoreSchema),
+      totals: v.array(TotalSchema),
+    }),
   ),
   /** 解散したら true。以後のアクションはすべて無視する。 */
   dissolved: v.boolean(),

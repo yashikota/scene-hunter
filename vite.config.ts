@@ -11,7 +11,7 @@ const underTest = Boolean(process.env.VITEST);
 const clientOnly = Boolean(process.env.SH_CLIENT_ONLY);
 
 /**
- * 画面（client）のビルドが終わったら、紹介のページを言語ごとの HTML に書き出す（scripts/prerender-lp.mjs）。
+ * 画面（client）のビルドが終わったら、紹介のページを言語ごとの HTML に書き出す（scripts/prerender-lp.ts）。
  * `void deploy --platform cloudflare` は自分で vite build を回すので、package.json の build ではなくここで行う。
  */
 const prerenderLp = (): Plugin => ({
@@ -22,7 +22,7 @@ const prerenderLp = (): Plugin => ({
     order: "post",
     handler() {
       if (this.environment?.name !== "client") return;
-      execFileSync(process.execPath, ["scripts/prerender-lp.mjs"], { stdio: "inherit" });
+      execFileSync(process.execPath, ["scripts/prerender-lp.ts"], { stdio: "inherit" });
     },
   },
 });

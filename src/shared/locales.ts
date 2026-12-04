@@ -1,4 +1,4 @@
-import { isOneOf } from "./guards";
+// scripts/ から Node でそのまま読むので、このファイルはほかのモジュールを import しない。
 
 export const LOCALES = [
   "ja",
@@ -30,7 +30,7 @@ export const LOCALE_NAMES: Record<Locale, string> = {
 };
 
 export function isLocale(x: unknown): x is Locale {
-  return isOneOf(LOCALES, x);
+  return LOCALES.some((l) => l === x);
 }
 
 const HANS_REGIONS = new Set(["CN", "SG"]);
