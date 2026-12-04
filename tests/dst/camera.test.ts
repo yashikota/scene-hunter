@@ -67,7 +67,8 @@ class Media {
   getUserMedia = (): Promise<FakeStream> =>
     new Promise((resolve, reject) => {
       this.later("getUserMedia", () => {
-        if (this.denied) return reject(Object.assign(new Error("denied"), { name: "NotAllowedError" }));
+        if (this.denied)
+          return reject(Object.assign(new Error("denied"), { name: "NotAllowedError" }));
         if (this.rng.chance(this.busy))
           return reject(Object.assign(new Error("busy"), { name: "NotReadableError" }));
         const t = new FakeTrack(this.tracks.length);
@@ -119,7 +120,8 @@ function installFakes(): () => void {
     value(this: HTMLVideoElement) {
       const s = stateOf(this);
       return new Promise<void>((resolve, reject) => {
-        if (!s.src) return reject(Object.assign(new Error("no source"), { name: "NotSupportedError" }));
+        if (!s.src)
+          return reject(Object.assign(new Error("no source"), { name: "NotSupportedError" }));
         const src = s.src;
         const entry = { resolve, reject };
         s.plays.push(entry);
@@ -153,26 +155,28 @@ function installFakes(): () => void {
   Object.defineProperty(proto, "videoHeight", size(1080));
 
   const cproto = HTMLCanvasElement.prototype as unknown as Record<string, unknown>;
-  const savedCanvas = ["getContext", "toBlob"].map((k) => [k, Object.getOwnPropertyDescriptor(cproto, k)] as const);
+  const savedCanvas = ["getContext", "toBlob"].map(
+    (k) => [k, Object.getOwnPropertyDescriptor(cproto, k)] as const,
+  );
   // 写した映像が本物か（映っている video を写したか）を canvas に覚える
   const drawn = new WeakMap<HTMLCanvasElement, boolean>();
   Object.defineProperty(cproto, "getContext", {
     configurable: true,
     value(this: HTMLCanvasElement) {
-      const canvas = this;
-      return {
-        drawImage(src: unknown) {
-          if (src instanceof HTMLVideoElement) drawn.set(canvas, src.videoWidth > 0);
-          else if (src instanceof HTMLCanvasElement) drawn.set(canvas, drawn.get(src) ?? false);
-        },
+      const draw = (src: unknown) => {
+        if (src instanceof HTMLVideoElement) drawn.set(this, src.videoWidth > 0);
+        else if (src instanceof HTMLCanvasElement) drawn.set(this, drawn.get(src) ?? false);
       };
+      return { drawImage: draw };
     },
   });
   Object.defineProperty(cproto, "toBlob", {
     configurable: true,
     value(this: HTMLCanvasElement, cb: (b: Blob | null) => void) {
       const ok = drawn.get(this) ?? false;
-      media.later("toBlob", () => cb(ok && this.width > 0 ? new Blob(["jpeg"], { type: "image/jpeg" }) : null));
+      media.later("toBlob", () =>
+        cb(ok && this.width > 0 ? new Blob(["jpeg"], { type: "image/jpeg" }) : null),
+      );
     },
   });
 
@@ -184,8 +188,14 @@ function installFakes(): () => void {
   });
 
   return () => {
-    for (const [k, d] of saved) d ? Object.defineProperty(proto, k, d) : delete proto[k];
-    for (const [k, d] of savedCanvas) d ? Object.defineProperty(cproto, k, d) : delete cproto[k];
+    for (const [k, d] of saved) {
+      if (d) Object.defineProperty(proto, k, d);
+      else delete proto[k];
+    }
+    for (const [k, d] of savedCanvas) {
+      if (d) Object.defineProperty(cproto, k, d);
+      else delete cproto[k];
+    }
     if (savedMd) Object.defineProperty(nav, "mediaDevices", savedMd);
     else delete (nav as Record<string, unknown>).mediaDevices;
   };
@@ -249,7 +259,12 @@ async function runCamera(seed: number, profile: CameraProfile): Promise<void> {
   media = new Media(seed);
   media.busy = profile.busy;
   const rng = media.rng;
-  const probe: Probe = { state: "starting", video: null, retry: () => {}, capture: async () => new Blob() };
+  const probe: Probe = {
+    state: "starting",
+    video: null,
+    retry: () => {},
+    capture: async () => new Blob(),
+  };
   const el = () => createElement(Camera, { probe });
   let mounted: { unmount(): void } | null = null;
   const mount = () => {
@@ -266,10 +281,15 @@ async function runCamera(seed: number, profile: CameraProfile): Promise<void> {
       expect(media.liveTracks, `${where}：画面を離れたのにカメラが点いたまま`).toBe(0);
       return;
     }
-    expect(media.liveTracks, `${where}：カメラのトラックが 2 本以上点いている`).toBeLessThanOrEqual(1);
+    expect(media.liveTracks, `${where}：カメラのトラックが 2 本以上点いている`).toBeLessThanOrEqual(
+      1,
+    );
     if (probe.state === "ready" && !captured.has(attempt)) {
       const s = v ? stateOf(v) : null;
-      expect(s?.src?.track.live, `${where}：ready なのに映像が無い（${v?.constructor.name} ${String(s?.src)}）`).toBe(true);
+      expect(
+        s?.src?.track.live,
+        `${where}：ready なのに映像が無い（${v?.constructor.name} ${String(s?.src)}）`,
+      ).toBe(true);
       expect(s?.playing, `${where}：ready なのに再生されていない`).toBe(true);
     }
     if (probe.state === "starting") expect.fail(`${where}：落ち着いたのに starting のまま`);

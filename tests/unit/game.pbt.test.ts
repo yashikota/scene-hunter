@@ -9,10 +9,20 @@
 import fc from "fast-check";
 import * as v from "valibot";
 import { describe, expect, it } from "vite-plus/test";
-import { gmReduce, initialGmState, type GmAction, type GmState } from "../../src/client/game/gmMachine";
+import {
+  gmReduce,
+  initialGmState,
+  type GmAction,
+  type GmState,
+} from "../../src/client/game/gmMachine";
 import { applyEvent, initialView, type PlayerView } from "../../src/client/game/playerView";
 import type { TransferCert } from "../../src/shared/cert";
-import { GmEventSchema, GmSnapshotSchema, type GmEvent, type GmEventBody } from "../../src/shared/protocol";
+import {
+  GmEventSchema,
+  GmSnapshotSchema,
+  type GmEvent,
+  type GmEventBody,
+} from "../../src/shared/protocol";
 import {
   BASE_POINTS,
   MAX_RESUBMITS,
@@ -69,7 +79,10 @@ type Cmd =
 const who = fc.nat({ max: WHO.length - 1 });
 const roundOff = fc.constantFrom(0, 0, 0, -1, 1);
 const cmd: fc.Arbitrary<Cmd> = fc.oneof(
-  { weight: 3, arbitrary: fc.record({ k: fc.constant("join" as const), who, name: fc.nat({ max: 2 }) }) },
+  {
+    weight: 3,
+    arbitrary: fc.record({ k: fc.constant("join" as const), who, name: fc.nat({ max: 2 }) }),
+  },
   {
     weight: 4,
     arbitrary: fc.record({
@@ -89,7 +102,13 @@ const cmd: fc.Arbitrary<Cmd> = fc.oneof(
       goodPrefix: fc.boolean(),
     }),
   },
-  { weight: 4, arbitrary: fc.record({ k: fc.constant("wait" as const), ms: fc.integer({ min: 0, max: 100_000 }) }) },
+  {
+    weight: 4,
+    arbitrary: fc.record({
+      k: fc.constant("wait" as const),
+      ms: fc.integer({ min: 0, max: 100_000 }),
+    }),
+  },
   {
     weight: 8,
     arbitrary: fc.record({
@@ -113,7 +132,9 @@ const cmd: fc.Arbitrary<Cmd> = fc.oneof(
   // 部屋を戻す操作は少なめに（多いと先のフェーズまで進まない）
   {
     weight: 1,
-    arbitrary: fc.record({ k: fc.constantFrom("lobby", "transfer", "dissolve") }) as fc.Arbitrary<Cmd>,
+    arbitrary: fc.record({
+      k: fc.constantFrom("lobby", "transfer", "dissolve"),
+    }) as fc.Arbitrary<Cmd>,
   },
 );
 
@@ -145,7 +166,13 @@ function toAction(c: Cmd, s: GmState, now: number): GmAction | null {
       return { type: "togglePick", pid };
     case "photo":
       return s.shutters[pid]
-        ? { type: "submit", round: s.round, pid, key: `rooms/${s.room}/${s.gameId}/${s.round}/${pid}-1`, at: now }
+        ? {
+            type: "submit",
+            round: s.round,
+            pid,
+            key: `rooms/${s.room}/${s.gameId}/${s.round}/${pid}-1`,
+            at: now,
+          }
         : { type: "shutter", round: s.round, pid, hash: "h", at: now };
     case "shutter":
       return { type: "shutter", round: s.round + c.round, pid, hash: "h", at: now };
@@ -203,8 +230,15 @@ function deepFreeze<T>(x: T): T {
 }
 
 function setup(r: { players: number; rounds: number; limitSec: number }): GmState {
-  let s = initialGmState({ room: ROOM, gmPid: "gm", locale: "ja", rounds: r.rounds, limitSec: r.limitSec });
-  for (const pid of PIDS.slice(0, r.players)) s = gmReduce(s, { type: "playerJoined", pid, name: pid, at: 0 }).state;
+  let s = initialGmState({
+    room: ROOM,
+    gmPid: "gm",
+    locale: "ja",
+    rounds: r.rounds,
+    limitSec: r.limitSec,
+  });
+  for (const pid of PIDS.slice(0, r.players))
+    s = gmReduce(s, { type: "playerJoined", pid, name: pid, at: 0 }).state;
   return s;
 }
 
@@ -264,12 +298,28 @@ describe("ゲームの流れ（PBT）", { timeout: 600_000 }, () => {
           for (const e of step.emit as GmEventBody[]) {
             const framed = { ...e, pid: "gm", seq: ++seq, epoch: 1 };
             const parsed = v.safeParse(GmEventSchema, framed);
-            if (!parsed.success) throw new Error(`${e.type} が受け手の検証に落ちる：${JSON.stringify(parsed.issues[0].path)}`);
+            if (!parsed.success)
+              throw new Error(
+                `${e.type} が受け手の検証に落ちる：${JSON.stringify(parsed.issues[0].path)}`,
+              );
             view = applyEvent(view, parsed.output as GmEvent, now);
-            local = applyEvent(local, { ...(parsed.output as GmEvent), seq: local.lastSeq + 1 }, now);
+            local = applyEvent(
+              local,
+              { ...(parsed.output as GmEvent), seq: local.lastSeq + 1 },
+              now,
+            );
           }
-          const snap = { ...snapshotOf(step.state, now), pid: "gm", seq: 1, epoch: 1, lastEventSeq: seq };
-          expect(v.safeParse(GmSnapshotSchema, snap).success, "スナップショットが受け手の検証に落ちる").toBe(true);
+          const snap = {
+            ...snapshotOf(step.state, now),
+            pid: "gm",
+            seq: 1,
+            epoch: 1,
+            lastEventSeq: seq,
+          };
+          expect(
+            v.safeParse(GmSnapshotSchema, snap).success,
+            "スナップショットが受け手の検証に落ちる",
+          ).toBe(true);
           // この 1 歩：前のスナップショットの画面 + 流したイベント ＝ 後のスナップショットの画面
           const want = step.state.dissolved
             ? project({ ...snapView(before, now, 0), phase: "dissolved" })
@@ -280,7 +330,9 @@ describe("ゲームの流れ（PBT）", { timeout: 600_000 }, () => {
           for (const e of step.emit) events.add(e.type);
         }
         // 最初から：イベントだけで作った画面 ＝ 最後のスナップショットの画面
-        const want = s.dissolved ? project({ ...view, phase: "dissolved" }) : project(snapView(s, now, 0));
+        const want = s.dissolved
+          ? project({ ...view, phase: "dissolved" })
+          : project(snapView(s, now, 0));
         expect(project(view)).toEqual(want);
       }),
       params,
@@ -326,7 +378,8 @@ describe("ゲームの流れ（PBT）", { timeout: 600_000 }, () => {
             continue;
           }
           const step = gmReduce(s, a);
-          for (const e of step.emit) events.push({ ...e, pid: "gm", seq: events.length, epoch: 1 } as GmEvent);
+          for (const e of step.emit)
+            events.push({ ...e, pid: "gm", seq: events.length, epoch: 1 } as GmEvent);
           s = step.state;
         }
         let view = initialView();
@@ -347,7 +400,10 @@ describe("採点（PBT）", { timeout: 600_000 }, () => {
       fc.record({
         participants: fc.constant(participants),
         picks: fc.shuffledSubarray(participants, { maxLength: Math.min(3, participants.length) }),
-        tMs: fc.dictionary(fc.constantFrom(...participants), fc.integer({ min: -1000, max: 400_000 })),
+        tMs: fc.dictionary(
+          fc.constantFrom(...participants),
+          fc.integer({ min: -1000, max: 400_000 }),
+        ),
         limitMs: fc.constantFrom(60_000, 180_000),
         prevStreak: fc.dictionary(fc.constantFrom(...participants), fc.nat({ max: 10 })),
         resubmits: fc.dictionary(fc.constantFrom(...participants), fc.nat({ max: 5 })),
@@ -382,20 +438,25 @@ describe("採点（PBT）", { timeout: 600_000 }, () => {
 
   it("速いほど、出し直しが少ないほど点は下がらない", () => {
     fc.assert(
-      fc.property(input, fc.integer({ min: 0, max: 200_000 }), fc.nat({ max: 3 }), (x, dt, more) => {
-        const [first] = x.picks;
-        if (!first) return;
-        const base = scoreRound(x).find((sc) => sc.pid === first)!;
-        const slower = scoreRound({ ...x, tMs: { ...x.tMs, [first]: x.tMs[first] + dt } }).find(
-          (sc) => sc.pid === first,
-        )!;
-        const resubmitted = scoreRound({
-          ...x,
-          resubmits: { ...x.resubmits, [first]: (x.resubmits[first] ?? 0) + more },
-        }).find((sc) => sc.pid === first)!;
-        expect(slower.points).toBeLessThanOrEqual(base.points);
-        expect(resubmitted.points).toBeLessThanOrEqual(base.points);
-      }),
+      fc.property(
+        input,
+        fc.integer({ min: 0, max: 200_000 }),
+        fc.nat({ max: 3 }),
+        (x, dt, more) => {
+          const [first] = x.picks;
+          if (!first) return;
+          const base = scoreRound(x).find((sc) => sc.pid === first)!;
+          const slower = scoreRound({ ...x, tMs: { ...x.tMs, [first]: x.tMs[first] + dt } }).find(
+            (sc) => sc.pid === first,
+          )!;
+          const resubmitted = scoreRound({
+            ...x,
+            resubmits: { ...x.resubmits, [first]: (x.resubmits[first] ?? 0) + more },
+          }).find((sc) => sc.pid === first)!;
+          expect(slower.points).toBeLessThanOrEqual(base.points);
+          expect(resubmitted.points).toBeLessThanOrEqual(base.points);
+        },
+      ),
       params,
     );
   });
@@ -415,8 +476,11 @@ describe("採点（PBT）", { timeout: 600_000 }, () => {
           for (const e of step.emit) {
             if (e.type !== "ranking" && e.type !== "final") continue;
             const totals = e.totals;
-            expect(totals.map((t) => t.total)).toEqual([...totals.map((t) => t.total)].sort((x, y) => y - x));
-            for (const t of totals) expect(t.rank).toBe(1 + totals.filter((o) => o.total > t.total).length);
+            expect(totals.map((t) => t.total)).toEqual(
+              totals.map((t) => t.total).sort((x, y) => y - x),
+            );
+            for (const t of totals)
+              expect(t.rank).toBe(1 + totals.filter((o) => o.total > t.total).length);
             expect(new Set(totals.map((t) => t.pid)).size).toBe(totals.length);
           }
           s = step.state;

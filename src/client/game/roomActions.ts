@@ -110,7 +110,10 @@ export function photoCheckKey(s: GmState | undefined): string | null {
 export const canChangeLocale = (phase: PlayerView["phase"]): boolean =>
   phase === "lobby" || phase === "connecting";
 
-type GmHandle = Pick<GmEngine, "state" | "dispatch" | "flush" | "close" | "handOver" | "changeRole" | "rename">;
+type GmHandle = Pick<
+  GmEngine,
+  "state" | "dispatch" | "flush" | "close" | "handOver" | "changeRole" | "rename"
+>;
 type PlayerHandle = Pick<
   PlayerEngine,
   "view" | "epoch" | "send" | "flush" | "leave" | "rename" | "relocale"

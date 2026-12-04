@@ -11,7 +11,13 @@
 // - 行き止まりが無い：解散していないどの状態からも、最終結果（final）にたどり着ける
 // - 網羅：全フェーズ、全イベントの種類、各フェーズで効くはずのアクションをすべて踏んだ
 import { describe, expect, it } from "vite-plus/test";
-import { gmReduce, initialGmState, type GmAction, type GmState, type Phase } from "../../src/client/game/gmMachine";
+import {
+  gmReduce,
+  initialGmState,
+  type GmAction,
+  type GmState,
+  type Phase,
+} from "../../src/client/game/gmMachine";
 import { applyEvent } from "../../src/client/game/playerView";
 import type { TransferCert } from "../../src/shared/cert";
 import type { GmEvent } from "../../src/shared/protocol";
@@ -34,7 +40,6 @@ type Ability =
   | "pick"
   /** 撮ってからしばらく（30 秒刻みで）待ってから提出する。無ければ撮ったその場で提出する。 */
   | "submitLate";
-const EVERYTHING: Ability[] = ["join", "rename", "leave", "away", "back", "shutter", "submit", "resubmit", "valid", "invalid", "pick"];
 
 interface Config {
   name: string;
@@ -57,10 +62,15 @@ interface Node {
 }
 
 const transfer = { body: { from: "gm", to: "a" }, sig: "x" } as unknown as TransferCert;
-const keyOf = (s: GmState, pid: string, n: number) => `rooms/${ROOM}/${s.gameId}/${s.round}/${pid}-${n}`;
+const keyOf = (s: GmState, pid: string, n: number) =>
+  `rooms/${ROOM}/${s.gameId}/${s.round}/${pid}-${n}`;
 
 /** その状態で GM が受け取りうるアクション（と、時刻を進める「待つ」）を全部。 */
-function actions(n: Node, can: Record<string, Ability[]>, clock: Config["clock"]): { label: string; action: GmAction | null; dt?: number }[] {
+function actions(
+  n: Node,
+  can: Record<string, Ability[]>,
+  clock: Config["clock"],
+): { label: string; action: GmAction | null; dt?: number }[] {
   const { state: s, now } = n;
   const out: { label: string; action: GmAction | null; dt?: number }[] = [];
   const add = (label: string, action: GmAction) => {
@@ -83,7 +93,13 @@ function actions(n: Node, can: Record<string, Ability[]>, clock: Config["clock"]
       !((sh && !s.submissions[pid] && sh.at !== now) || (re && re.at !== now));
     if (onTime) {
       add(`submit ${pid}`, { type: "submit", round: s.round, pid, key: keyOf(s, pid, 1), at: now });
-      add(`resubmit ${pid}`, { type: "submit", round: s.round, pid, key: keyOf(s, pid, 2), at: now });
+      add(`resubmit ${pid}`, {
+        type: "submit",
+        round: s.round,
+        pid,
+        key: keyOf(s, pid, 2),
+        at: now,
+      });
     }
     add(`valid ${pid}`, { type: "photoChecked", pid, valid: true });
     add(`invalid ${pid}`, { type: "photoChecked", pid, valid: false });
@@ -126,7 +142,11 @@ function keyOfNode({ state, now }: Node): string {
     if ((k === "at" || k === "turnStartedAt") && typeof v === "number") return v - now;
     if (k === "seq") return 0;
     if (v && typeof v === "object" && !Array.isArray(v))
-      return Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]]));
+      return Object.fromEntries(
+        Object.keys(v)
+          .sort()
+          .map((x) => [x, v[x]]),
+      );
     return v;
   });
 }
@@ -142,8 +162,15 @@ interface Graph {
 /** 幅優先でたどり着ける状態を全部たどり、各状態と各遷移で検査する。破れていたら例外を投げる。 */
 function explore(cfg: Config): Graph {
   const can = { ...cfg.players, ...cfg.late };
-  let s0 = initialGmState({ room: ROOM, gmPid: "gm", locale: "ja", rounds: cfg.rounds, limitSec: LIMIT_SEC });
-  for (const pid of Object.keys(cfg.players)) s0 = gmReduce(s0, { type: "playerJoined", pid, name: pid, at: 0 }).state;
+  let s0 = initialGmState({
+    room: ROOM,
+    gmPid: "gm",
+    locale: "ja",
+    rounds: cfg.rounds,
+    limitSec: LIMIT_SEC,
+  });
+  for (const pid of Object.keys(cfg.players))
+    s0 = gmReduce(s0, { type: "playerJoined", pid, name: pid, at: 0 }).state;
 
   const index = new Map<string, number>();
   const nodes: Node[] = [];
@@ -181,7 +208,9 @@ function explore(cfg: Config): Graph {
         const k = `${m.state.phase} r${m.state.round}`;
         hist.set(k, (hist.get(k) ?? 0) + 1);
       }
-      throw new Error(`[${cfg.name}] 状態が ${cfg.maxStates} を超えた：${JSON.stringify([...hist])}\n${keyOfNode(nodes[nodes.length - 1])}\n${keyOfNode(nodes[nodes.length - 2])}`);
+      throw new Error(
+        `[${cfg.name}] 状態が ${cfg.maxStates} を超えた：${JSON.stringify([...hist])}\n${keyOfNode(nodes[nodes.length - 1])}\n${keyOfNode(nodes[nodes.length - 2])}`,
+      );
     }
     for (const { label, action, dt } of actions(n, can, cfg.clock)) {
       if (!action) {
@@ -191,7 +220,8 @@ function explore(cfg: Config): Graph {
       }
       const step = gmReduce(s, action);
       if (s.dissolved) {
-        if (step.state !== s || step.emit.length > 0) fail(`${where}：解散の後に ${label} で変わった`, i);
+        if (step.state !== s || step.emit.length > 0)
+          fail(`${where}：解散の後に ${label} で変わった`, i);
         continue;
       }
       if (step.state === s && step.emit.length === 0) continue;
@@ -211,7 +241,10 @@ function explore(cfg: Config): Graph {
         : JSON.stringify(project(snapView(step.state, now, 0)));
       const got = JSON.stringify(project(v));
       if (got !== want)
-        fail(`${where} で ${label}：イベントで作った画面がスナップショットと違う\n イベント：${got}\n 期待　　：${want}`, i);
+        fail(
+          `${where} で ${label}：イベントで作った画面がスナップショットと違う\n イベント：${got}\n 期待　　：${want}`,
+          i,
+        );
       succ[i].push(visit({ state: step.state, now }));
     }
   }
@@ -235,13 +268,43 @@ function explore(cfg: Config): Graph {
 }
 
 const MUST: Record<Phase, string[]> = {
-  lobby: ["join", "rename", "leave", "away", "back", "start", "gmRenamed", "transferred", "dissolve"],
+  lobby: [
+    "join",
+    "rename",
+    "leave",
+    "away",
+    "back",
+    "start",
+    "gmRenamed",
+    "transferred",
+    "dissolve",
+  ],
   gmTurn: ["join", "leave", "away", "back", "gmPhoto", "backToLobby", "dissolve"],
   hinting: ["hintsReady", "hintsShort", "hintsFailed", "backToLobby", "dissolve"],
   hintError: ["retryHints", "backToLobby", "dissolve"],
   hintReady: ["beginHunt", "backToLobby", "dissolve"],
-  playerTurn: ["join", "leave", "away", "back", "shutter", "submit", "resubmit", "tick", "backToLobby", "dissolve"],
-  picking: ["leave", "valid", "invalid", "pick", "resultsReady", "confirmPicks", "backToLobby", "dissolve"],
+  playerTurn: [
+    "join",
+    "leave",
+    "away",
+    "back",
+    "shutter",
+    "submit",
+    "resubmit",
+    "tick",
+    "backToLobby",
+    "dissolve",
+  ],
+  picking: [
+    "leave",
+    "valid",
+    "invalid",
+    "pick",
+    "resultsReady",
+    "confirmPicks",
+    "backToLobby",
+    "dissolve",
+  ],
   reveal: ["leave", "nextRound", "backToLobby", "dissolve"],
   final: ["leave", "backToLobby", "dissolve"],
 };
@@ -252,7 +315,10 @@ const CONFIGS: Config[] = [
   {
     // ラウンドの切り替え（nextRound で次の gm_turn）と、ラウンドをまたぐ得点・連続ボーナス・最終結果
     name: "2 ラウンドの流れ",
-    players: { a: ["shutter", "submit", "valid", "invalid", "pick"], b: ["shutter", "submit", "pick"] },
+    players: {
+      a: ["shutter", "submit", "valid", "invalid", "pick"],
+      b: ["shutter", "submit", "pick"],
+    },
     late: {},
     rounds: 2,
     clock: "jump",
@@ -261,7 +327,10 @@ const CONFIGS: Config[] = [
   {
     // 撮り直しと出し直し（回数の上限、30 秒の提出待ち、前と同じ写真の出し直し）
     name: "出し直し",
-    players: { a: ["shutter", "submit", "resubmit", "submitLate", "pick"], b: ["shutter", "submit"] },
+    players: {
+      a: ["shutter", "submit", "resubmit", "submitLate", "pick"],
+      b: ["shutter", "submit"],
+    },
     late: {},
     rounds: 1,
     clock: "steps",
@@ -302,11 +371,15 @@ const CONFIGS: Config[] = [
 describe("gmReduce の総当たり（モデル検査）", () => {
   const graphs = new Map<string, Graph>();
 
-  it.each(CONFIGS)("$name：全状態で不変条件・表示の一致・行き止まりの無さが成り立つ", (cfg) => {
-    const g = explore(cfg);
-    graphs.set(cfg.name, g);
-    console.info(`[${cfg.name}] ${g.nodes.length} 状態、${g.transitions} 遷移`);
-  }, 600_000);
+  it.each(CONFIGS)(
+    "$name：全状態で不変条件・表示の一致・行き止まりの無さが成り立つ",
+    (cfg) => {
+      const g = explore(cfg);
+      graphs.set(cfg.name, g);
+      console.info(`[${cfg.name}] ${g.nodes.length} 状態、${g.transitions} 遷移`);
+    },
+    600_000,
+  );
 
   it("どの部屋かで、全フェーズ・全イベントを踏み、各フェーズで効くはずの操作が全部効いた", () => {
     expect(graphs.size, "先の検査が全部通っていること").toBe(CONFIGS.length);
@@ -316,13 +389,17 @@ describe("gmReduce の総当たり（モデル検査）", () => {
     for (const g of graphs.values()) {
       for (const p of g.phases) phases.add(p);
       for (const e of g.events) events.add(e);
-      for (const [p, xs] of g.effective) for (const x of xs) (effective.get(p) ?? effective.set(p, new Set()).get(p)!).add(x);
+      for (const [p, xs] of g.effective)
+        for (const x of xs) (effective.get(p) ?? effective.set(p, new Set()).get(p)!).add(x);
     }
     expect([...phases].sort()).toEqual([...PHASES].sort());
     expect([...events].sort()).toEqual([...EVENT_TYPES].sort());
     for (const phase of PHASES) {
       const got = effective.get(phase) ?? new Set();
-      expect(MUST[phase].filter((a) => !got.has(a)), `${phase} で一度も効かなかった操作`).toEqual([]);
+      expect(
+        MUST[phase].filter((a) => !got.has(a)),
+        `${phase} で一度も効かなかった操作`,
+      ).toEqual([]);
     }
   });
 });

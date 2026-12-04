@@ -15,7 +15,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7.0.1
       # pnpm の版は package.json の packageManager から読む
@@ -39,10 +39,36 @@ jobs:
         run: pnpm dst
         env:
           SH_DST_RUNS: "100"
+          # プロファイル（20 種類）は 1 回が数秒かかるので、シードは少なめに
+          SH_DST_PROFILE_RUNS: "8"
       # ビルドだけで起きる失敗（SH_E2E の止め、Paraglide のプラグインの取得、Void のビルド）も拾う。
       # SH_E2E があるとビルドを止めるので、外して実行する。
       - name: Build
         run: env -u SH_E2E pnpm build
+
+  # spec/ の TLA+ のモデル（GM の交代の手順）を TLC で検査する。今のコードの設定では全部の性質が成り立ち、
+  # 直す前の設定（spec/bugs）では破れることを確かめる。TLC は TLA+ の公式リリースの jar を、ハッシュを確かめて使う。
+  tla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TLA2TOOLS_URL: https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+      TLA2TOOLS_SHA256: ""
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download TLC
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/tla2tools.jar" "$TLA2TOOLS_URL"
+          actual=$(sha256sum "$RUNNER_TEMP/tla2tools.jar" | cut -d' ' -f1)
+          echo "tla2tools.jar sha256: $actual"
+          if [ "$actual" != "$TLA2TOOLS_SHA256" ]; then
+            echo "::error::tla2tools.jar のハッシュが違う（$actual）"
+            exit 1
+          fi
+      - name: TLC
+        run: TLA2TOOLS="$RUNNER_TEMP/tla2tools.jar" scripts/tlc.sh
 
   # 本物のブラウザ（Chromium）で void dev のアプリを動かし、手元の moq-relay を通して遊ぶ（tests/e2e）。
   # Cloudflare 専用の依存は SH_E2E=1 で手元の代わりに差し替わるので、秘密情報は使わない。

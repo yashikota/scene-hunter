@@ -118,3 +118,11 @@ export async function withSeed(seed: number, f: () => Promise<void>): Promise<vo
 export const SEEDS = process.env.SH_DST_SEED
   ? [Number(process.env.SH_DST_SEED)]
   : Array.from({ length: Number(process.env.SH_DST_RUNS ?? 20) }, (_, i) => i + 1);
+
+/**
+ * プロファイル（profiles.test.ts）のシード。1 回が重い（数秒）ので、回数は SH_DST_PROFILE_RUNS で別に決める（既定 5）。
+ * SH_DST_SEED があればそれだけ。
+ */
+export const PROFILE_SEEDS = process.env.SH_DST_SEED
+  ? SEEDS
+  : Array.from({ length: Number(process.env.SH_DST_PROFILE_RUNS ?? 5) }, (_, i) => i + 1);

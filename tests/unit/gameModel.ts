@@ -44,7 +44,9 @@ export function project(v: PlayerView) {
     ranking: v.ranking,
     final: v.final,
     players:
-      v.phase === "lobby" ? v.players.map((p) => ({ pid: p.pid, label: p.label, away: p.away })) : null,
+      v.phase === "lobby"
+        ? v.players.map((p) => ({ pid: p.pid, label: p.label, away: p.away }))
+        : null,
   };
 }
 
@@ -59,7 +61,8 @@ export const snapView = (s: GmState, now: number, lastEventSeq: number): PlayerV
 export function violation(s: GmState): string | null {
   const left = s.left ?? [];
   if (!PHASES.includes(s.phase)) return `知らないフェーズ ${s.phase}`;
-  if (s.phase === "lobby" ? s.round !== 0 : s.round < 1 || s.round > s.rounds) return `ラウンド ${s.round}`;
+  if (s.phase === "lobby" ? s.round !== 0 : s.round < 1 || s.round > s.rounds)
+    return `ラウンド ${s.round}`;
   if (new Set(s.picks).size !== s.picks.length) return "選択が重複";
   if (s.picks.length > 3) return "選択が 3 つより多い";
   for (const pid of s.picks) {
@@ -78,8 +81,8 @@ export function violation(s: GmState): string | null {
     if (s.phase === "lobby" && left.includes(pid)) return `出た ${pid} がロビーに居る`;
   }
   if (s.phase === "playerTurn" && s.turnStartedAt === null) return "ターンの開始時刻が無い";
-  if ((s.phase === "hintReady" || s.phase === "playerTurn") && s.hints.length !== 5) return "ヒントが 5 つでない";
+  if ((s.phase === "hintReady" || s.phase === "playerTurn") && s.hints.length !== 5)
+    return "ヒントが 5 つでない";
   if (s.hintsSent > s.hints.length) return "出したヒントの数がヒントより多い";
   return null;
 }
-

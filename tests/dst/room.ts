@@ -6,7 +6,13 @@ import type { KeyValueStorage } from "../../src/client/game/gmPersist";
 import type { Me } from "../../src/client/game/membership";
 import { PlayerEngine } from "../../src/client/game/playerEngine";
 import type { PlayerView } from "../../src/client/game/playerView";
-import { issueCert, issueTransfer, type Cert, type CertBody, type TransferCert } from "../../src/shared/cert";
+import {
+  issueCert,
+  issueTransfer,
+  type Cert,
+  type CertBody,
+  type TransferCert,
+} from "../../src/shared/cert";
 import { exportPublicKey, generateKeyPair } from "../../src/shared/crypto";
 import { EnvelopeVerifier } from "../../src/shared/envelope";
 import { ROOM } from "../unit/moqKeys";
@@ -121,7 +127,10 @@ export class Room {
   /** GM の autopilot が次に動く時刻（状態ごと）。 */
   #gmPlan = new Map<string, number>();
   /** プレイヤーごとの、前に見た画面（不変条件：戻らない）。 */
-  #lastSeen = new Map<string, { gameId: string | null; round: number; rank: number; dissolved: boolean }>();
+  #lastSeen = new Map<
+    string,
+    { gameId: string | null; round: number; rank: number; dissolved: boolean }
+  >();
   #pendingTransfer: { to: string; transfer: TransferCert; fromEpoch: number } | null = null;
   #transferring = false;
   #dissolved = false;
@@ -333,7 +342,10 @@ export class Room {
         if (phase !== "lobby") return false;
         const s = this.#pick(this.live);
         if (!s) return false;
-        const name = this.profile.sameNames && this.rng.chance(0.5) ? "はるか" : `${s.pid}-${this.rng.int(100)}`;
+        const name =
+          this.profile.sameNames && this.rng.chance(0.5)
+            ? "はるか"
+            : `${s.pid}-${this.rng.int(100)}`;
         const cert = await this.sim.drive(
           issueCert(this.#server.privateKey, {
             ...s.id.cert.body,
@@ -367,7 +379,11 @@ export class Room {
       }
       case "transfer": {
         if (phase !== "lobby" || this.#transferring) return false;
-        const to = this.#pick(this.live.filter((s) => this.gm.state.players[s.pid] && !this.gm.state.players[s.pid].away));
+        const to = this.#pick(
+          this.live.filter(
+            (s) => this.gm.state.players[s.pid] && !this.gm.state.players[s.pid].away,
+          ),
+        );
         if (!to) return false;
         const nowSec = Math.floor(Date.now() / 1000);
         const transfer = await this.sim.drive(
@@ -400,7 +416,11 @@ export class Room {
     const slot = this.slots.get(t.to)!;
     const oldGm = this.gmMe;
     const gmCert = await this.sim.drive(
-      issueCert(this.#server.privateKey, { ...slot.id.cert.body, role: "gm", iat: Math.floor(Date.now() / 1000) }),
+      issueCert(this.#server.privateKey, {
+        ...slot.id.cert.body,
+        role: "gm",
+        iat: Math.floor(Date.now() / 1000),
+      }),
       "交代先の GM の参加証",
     );
     slot.engine!.close();
@@ -446,7 +466,9 @@ export class Room {
     const gameId = s.gameId ?? "";
     switch (s.phase) {
       case "lobby": {
-        const active = Object.entries(s.players).filter(([pid, p]) => !p.away && !(s.left ?? []).includes(pid));
+        const active = Object.entries(s.players).filter(
+          ([pid, p]) => !p.away && !(s.left ?? []).includes(pid),
+        );
         if (this.#gamesStarted >= this.profile.games || active.length < 2) return;
         this.#gamesStarted++;
         this.note(`start g${this.#gamesStarted}`);
@@ -454,11 +476,19 @@ export class Room {
         return;
       }
       case "gmTurn":
-        this.gm.dispatch({ type: "gmPhotoUploaded", key: `rooms/${ROOM}/${gameId}/${s.round}/${this.gmMe.pid}-0000000000000000.jpg` });
+        this.gm.dispatch({
+          type: "gmPhotoUploaded",
+          key: `rooms/${ROOM}/${gameId}/${s.round}/${this.gmMe.pid}-0000000000000000.jpg`,
+        });
         return;
       case "hinting":
         if (this.rng.chance(this.profile.hintFail ?? 0)) this.gm.dispatch({ type: "hintsFailed" });
-        else this.gm.dispatch({ type: "hintsReady", hints: ["a", "b", "c", "d", "e"], at: Date.now() });
+        else
+          this.gm.dispatch({
+            type: "hintsReady",
+            hints: ["a", "b", "c", "d", "e"],
+            at: Date.now(),
+          });
         return;
       case "hintError":
         this.gm.dispatch({ type: "retryHints" });
@@ -470,13 +500,22 @@ export class Room {
         if (s.results === null) {
           const pids = Object.keys(s.submissions);
           for (const pid of pids)
-            this.gm.dispatch({ type: "photoChecked", pid, valid: !this.rng.chance(this.profile.invalidPhoto ?? 0) });
-          this.gm.dispatch({ type: "resultsReady", gmPhotoUrl: "u", photos: pids.map((pid) => ({ pid, url: pid })) });
+            this.gm.dispatch({
+              type: "photoChecked",
+              pid,
+              valid: !this.rng.chance(this.profile.invalidPhoto ?? 0),
+            });
+          this.gm.dispatch({
+            type: "resultsReady",
+            gmPhotoUrl: "u",
+            photos: pids.map((pid) => ({ pid, url: pid })),
+          });
           return;
         }
         const valid = Object.keys(s.submissions).filter((pid) => s.photoValid[pid] !== false);
         const n = Math.min(valid.length, this.rng.int(4));
-        for (let i = 0; i < n; i++) this.gm.dispatch({ type: "togglePick", pid: valid[this.rng.int(valid.length)] });
+        for (let i = 0; i < n; i++)
+          this.gm.dispatch({ type: "togglePick", pid: valid[this.rng.int(valid.length)] });
         this.gm.dispatch({ type: "confirmPicks" });
         return;
       }
@@ -504,11 +543,13 @@ export class Room {
         skip: this.rng.chance(this.profile.skipSubmit ?? 0),
         done: 0,
       };
-      if (this.rng.chance(this.profile.resubmit ?? 0)) plan.resubmitAt = plan.at + 1000 + this.rng.int(10_000);
+      if (this.rng.chance(this.profile.resubmit ?? 0))
+        plan.resubmitAt = plan.at + 1000 + this.rng.int(10_000);
       slot.plan.set(key, plan);
     }
     if (plan.skip) return;
-    const photo = (n: number) => `rooms/${ROOM}/${v.gameId}/${v.round}/${slot.pid}-${String(n).padStart(16, "0")}.jpg`;
+    const photo = (n: number) =>
+      `rooms/${ROOM}/${v.gameId}/${v.round}/${slot.pid}-${String(n).padStart(16, "0")}.jpg`;
     if (plan.done === 0 && Date.now() >= plan.at) {
       plan.done = 1;
       p.send({ type: "shutter", round: v.round, hash: `h1-${slot.pid}` });
@@ -530,7 +571,8 @@ export class Room {
     else expect(s.round, where).toBeGreaterThanOrEqual(1);
     expect(s.picks.length, where).toBeLessThanOrEqual(3);
     for (const pid of s.picks) expect(Object.keys(s.submissions), where).toContain(pid);
-    for (const pid of Object.keys(s.submissions)) expect(Object.keys(s.players), where).toContain(pid);
+    for (const pid of Object.keys(s.submissions))
+      expect(Object.keys(s.players), where).toContain(pid);
     for (const [pid, p] of Object.entries(s.players)) {
       expect(Number.isInteger(p.total), `${where} ${pid} の合計`).toBe(true);
       expect(p.total, `${where} ${pid} の合計`).toBeGreaterThanOrEqual(0);
@@ -542,23 +584,46 @@ export class Room {
     const v = slot.engine?.view;
     if (!v) return;
     const where = `${slot.pid} の画面（${v.phase} r${v.round}）`;
-    for (const p of v.players) expect(this.known.has(p.pid), `${where} 知らない pid ${p.pid}`).toBe(true);
+    for (const p of v.players)
+      expect(this.known.has(p.pid), `${where} 知らない pid ${p.pid}`).toBe(true);
     const prev = this.#lastSeen.get(slot.pid);
     const rank = PHASE_RANK[v.phase] ?? -1;
     if (prev?.dissolved) expect(v.phase, `${where} 解散の後に戻った`).toBe("dissolved");
-    if (rank >= 0 && prev && prev.gameId === v.gameId && v.gameId !== null && prev.rank >= 1 && rank >= 1) {
+    if (prev && prev.gameId === v.gameId && v.gameId !== null && prev.rank >= 1 && rank >= 1) {
       // 同じゲームの中では、ラウンドと段階は戻らない
       const before = prev.round * 10 + prev.rank;
       const now = v.round * 10 + rank;
-      expect(now, `${where} が戻った（前は r${prev.round} の段階 ${prev.rank}）`).toBeGreaterThanOrEqual(before);
+      expect(
+        now,
+        `${where} が戻った（前は r${prev.round} の段階 ${prev.rank}）`,
+      ).toBeGreaterThanOrEqual(before);
     }
     if (rank >= 0 || v.phase === "dissolved")
-      this.#lastSeen.set(slot.pid, { gameId: v.gameId, round: v.round, rank, dissolved: v.phase === "dissolved" });
+      this.#lastSeen.set(slot.pid, {
+        gameId: v.gameId,
+        round: v.round,
+        rank,
+        dissolved: v.phase === "dissolved",
+      });
   }
 
   #checkAll(): void {
     this.#checkGm(this.gm.state);
     for (const s of this.slots.values()) if (!s.left) this.#checkPlayer(s);
+    this.#cover("gm", this.gm.state.dissolved ? "dissolved" : this.gm.state.phase);
+    for (const s of this.slots.values())
+      if (!s.left && s.engine) this.#cover(s.pid, s.engine.view.phase);
+  }
+
+  /** どの段階からどの段階へ移ったかを、全プロファイル・全シードで数える（踏み残しを profiles.test が確かめる）。 */
+  static readonly coverage = new Map<string, number>();
+  #lastPhase = new Map<string, string>();
+  #cover(who: string, phase: string): void {
+    const prev = this.#lastPhase.get(who);
+    if (prev === phase) return;
+    this.#lastPhase.set(who, phase);
+    const key = `${who === "gm" ? "GM" : "プレイヤー"} ${prev ?? "（始め）"} → ${phase}`;
+    Room.coverage.set(key, (Room.coverage.get(key) ?? 0) + 1);
   }
 
   // ---- 進める ----
@@ -578,8 +643,17 @@ export class Room {
 
   /** 決めたゲームの数を遊び終える（最後のゲームの最終結果まで）か、時間切れまで遊ぶ。 */
   async playAll(limitMs = 1_500_000): Promise<void> {
-    await this.play(limitMs, () => this.#gamesStarted >= this.profile.games && this.gm.state.phase === "final" && !this.#transferring);
-    expect(this.gm.state.phase, `最後のゲームを終えられなかった（${this.#gamesStarted}/${this.profile.games} ゲーム目）`).toBe("final");
+    await this.play(
+      limitMs,
+      () =>
+        this.#gamesStarted >= this.profile.games &&
+        this.gm.state.phase === "final" &&
+        !this.#transferring,
+    );
+    expect(
+      this.gm.state.phase,
+      `最後のゲームを終えられなかった（${this.#gamesStarted}/${this.profile.games} ゲーム目）`,
+    ).toBe("final");
     if (this.profile.dissolveAtEnd) {
       this.note("dissolve");
       this.#dissolved = true;
@@ -594,7 +668,13 @@ export class Room {
       round: v.round,
       gameId: v.gameId,
       gmPid: v.gmPid,
-      players: v.players.map((p) => ({ pid: p.pid, label: p.label, total: p.total, left: p.left, away: p.away })),
+      players: v.players.map((p) => ({
+        pid: p.pid,
+        label: p.label,
+        total: p.total,
+        left: p.left,
+        away: p.away,
+      })),
       submitted: [...v.submitted].sort(),
       final: v.final,
     };
@@ -607,11 +687,16 @@ export class Room {
       const want = JSON.stringify(Room.project(this.gm.view()));
       return this.live.every((s) => JSON.stringify(Room.project(s.engine!.view)) === want);
     };
-    const want = this.#dissolved ? () => this.live.every((s) => s.engine!.view.phase === "dissolved") : same;
+    const want = this.#dissolved
+      ? () => this.live.every((s) => s.engine!.view.phase === "dissolved")
+      : same;
     await this.play(limitMs, want);
     if (!want()) {
       const gmView = Room.project(this.gm.view());
-      for (const s of this.live) expect(Room.project(s.engine!.view), `${s.pid} の画面が GM と揃わない`).toEqual(this.#dissolved ? { ...gmView, phase: "dissolved" } : gmView);
+      for (const s of this.live)
+        expect(Room.project(s.engine!.view), `${s.pid} の画面が GM と揃わない`).toEqual(
+          this.#dissolved ? { ...gmView, phase: "dissolved" } : gmView,
+        );
     }
   }
 
