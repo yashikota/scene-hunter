@@ -41,7 +41,7 @@ const settle = () => act(() => vi.advanceTimersByTimeAsync(50));
 const bar = () => screen.getByRole("progressbar", { name: m.hint_timeline_label() });
 /** カメラが起動するのを待って撮り、確認の画面にする。 */
 async function shoot() {
-  const button = screen.getByRole("button", { name: m.shutter_button() }) as HTMLButtonElement;
+  const button = screen.getByRole<HTMLButtonElement>("button", { name: m.shutter_button() });
   await waitFor(() => expect(button.disabled).toBe(false));
   fireEvent.click(button);
   return screen.findByRole("button", { name: m.submit_photo() });
@@ -179,7 +179,7 @@ describe("PlayerTurn", () => {
   it("シャッターや提出を連打しても、撮影も提出も 1 回だけ", async () => {
     const onShutter = vi.fn(() => new Promise<void>(() => {}));
     render(playerTurn({ onShutter }));
-    const button = screen.getByRole("button", { name: m.shutter_button() }) as HTMLButtonElement;
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: m.shutter_button() });
     await waitFor(() => expect(button.disabled).toBe(false));
     fireEvent.click(button);
     fireEvent.click(button);
@@ -371,7 +371,7 @@ describe("GmTurn", () => {
   it("撮影した写真を確かめてから出す", async () => {
     const onPhoto = vi.fn().mockResolvedValue(undefined);
     render(<GmTurn round={2} rounds={3} onPhoto={onPhoto} />);
-    const shoot = screen.getByRole("button", { name: m.shoot_here() }) as HTMLButtonElement;
+    const shoot = screen.getByRole<HTMLButtonElement>("button", { name: m.shoot_here() });
     await waitFor(() => expect(shoot.disabled).toBe(false));
     fireEvent.click(shoot);
     const use = await screen.findByRole("button", { name: m.use_topic_photo() });
@@ -386,7 +386,7 @@ describe("GmTurn", () => {
   it("撮り直すとカメラを起動し直す", async () => {
     const onPhoto = vi.fn().mockResolvedValue(undefined);
     render(<GmTurn round={2} rounds={3} onPhoto={onPhoto} />);
-    const shoot = screen.getByRole("button", { name: m.shoot_here() }) as HTMLButtonElement;
+    const shoot = screen.getByRole<HTMLButtonElement>("button", { name: m.shoot_here() });
     await waitFor(() => expect(shoot.disabled).toBe(false));
     fireEvent.click(shoot);
     fireEvent.click(await screen.findByRole("button", { name: m.retake() }));
@@ -400,7 +400,7 @@ describe("GmTurn", () => {
     const onPhoto = vi.fn().mockResolvedValue(undefined);
     encode.loadImageFile.mockResolvedValue({ width: 100, height: 80, close: vi.fn() });
     render(<GmTurn round={2} rounds={3} onPhoto={onPhoto} />);
-    const input = screen.getByTestId("gm-photo-file") as HTMLInputElement;
+    const input = screen.getByTestId<HTMLInputElement>("gm-photo-file");
     const click = vi.spyOn(input, "click").mockImplementation(() => {});
     const file = new File(["x"], "a.png", { type: "image/png" });
     fireEvent.change(input, { target: { files: [file] } });
@@ -415,7 +415,7 @@ describe("GmTurn", () => {
 
   it("成功したら送信中のままにしない", async () => {
     render(<GmTurn round={2} rounds={3} onPhoto={async () => {}} />);
-    const shoot = screen.getByRole("button", { name: m.shoot_here() }) as HTMLButtonElement;
+    const shoot = screen.getByRole<HTMLButtonElement>("button", { name: m.shoot_here() });
     await waitFor(() => expect(shoot.disabled).toBe(false));
     fireEvent.click(shoot);
     fireEvent.click(await screen.findByRole("button", { name: m.use_topic_photo() }));
@@ -426,7 +426,7 @@ describe("GmTurn", () => {
   it("送れなかったらエラーを出し、同じ写真で決め直せる", async () => {
     const onPhoto = vi.fn().mockRejectedValueOnce(new Error("x")).mockResolvedValue(undefined);
     render(<GmTurn round={2} rounds={3} onPhoto={onPhoto} />);
-    const shoot = screen.getByRole("button", { name: m.shoot_here() }) as HTMLButtonElement;
+    const shoot = screen.getByRole<HTMLButtonElement>("button", { name: m.shoot_here() });
     await waitFor(() => expect(shoot.disabled).toBe(false));
     fireEvent.click(shoot);
     fireEvent.click(await screen.findByRole("button", { name: m.use_topic_photo() }));

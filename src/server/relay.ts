@@ -51,10 +51,12 @@ export function createRelayApi(opts: {
   return {
     async create(name) {
       const res = await call("POST", base, { name });
-      const json = (await res.json()) as CfEnvelope<{
-        uid: string;
-        issuers: { cloudflare_tokens: CfToken[] }[];
-      }>;
+      const json = await res.json<
+        CfEnvelope<{
+          uid: string;
+          issuers: { cloudflare_tokens: CfToken[] }[];
+        }>
+      >();
       const tokens = json.result.issuers?.[0]?.cloudflare_tokens ?? [];
       const publisher = tokens.find((t) => t.operations.includes("publish"));
       if (!publisher) throw new Error("Cloudflare MoQ API: publish token not found");
@@ -66,9 +68,7 @@ export function createRelayApi(opts: {
     },
     async list() {
       const res = await call("GET", `${base}?per_page=1000`);
-      const json = (await res.json()) as CfEnvelope<
-        { uid: string; name: string; created: string }[]
-      >;
+      const json = await res.json<CfEnvelope<{ uid: string; name: string; created: string }[]>>();
       return json.result;
     },
   };

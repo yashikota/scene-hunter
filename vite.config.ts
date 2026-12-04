@@ -89,6 +89,7 @@ export default defineConfig({
       "react/set-state-in-effect": "off",
       "react/exhaustive-effect-dependencies": "off",
       "react/memo-dependencies": "off",
+      "react/immutability": "off",
       // 開いたダイアログやシートの最初のボタンにフォーカスを移すのに使う
       "jsx-a11y/no-autofocus": "off",
       // Promise の結果をコールバックに渡す橋渡し（onClose など）は意図した書き方

@@ -83,7 +83,7 @@ describe("ResultsPick", () => {
   it("無効な写真は押せない", () => {
     const { ui, onToggle } = pick({ photos: [photo("a", "そうた"), photo("b", "はるか", false)] });
     render(ui);
-    const bad = screen.getByRole("button", { name: /はるか/ }) as HTMLButtonElement;
+    const bad = screen.getByRole<HTMLButtonElement>("button", { name: /はるか/ });
     expect(bad.disabled).toBe(true);
     fireEvent.click(bad);
     expect(onToggle).not.toHaveBeenCalled();

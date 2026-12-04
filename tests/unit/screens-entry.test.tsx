@@ -146,7 +146,7 @@ describe("Top", () => {
       render(<Top onCreate={() => {}} onEntered={onEntered} deps={{ create: vi.fn(), find }} />);
       fireEvent.change(screen.getByLabelText(m.code_label()), { target: { value: "482913" } });
       fireEvent.click(screen.getByRole("button", { name: m.join_button() }));
-      const button = screen.getByRole("button", { name: m.join_button() }) as HTMLButtonElement;
+      const button = screen.getByRole<HTMLButtonElement>("button", { name: m.join_button() });
       expect(button.getAttribute("aria-busy")).toBe("true");
       expect(button.disabled).toBe(true);
       expect(screen.queryByText(m.preparing_title())).toBeNull();
@@ -286,7 +286,7 @@ describe("NameStep", () => {
     localStorage.setItem("sh:name", "はるか");
     const onSubmit = vi.fn(async () => {});
     render(<NameStep code="482913" onSubmit={onSubmit} onBack={() => {}} />);
-    const input = screen.getByLabelText(m.name_label()) as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>(m.name_label());
     expect(input.value).toBe("はるか");
     expect(document.activeElement).toBe(input);
     expect(screen.getByText("482913")).toBeTruthy();
@@ -563,7 +563,7 @@ describe("LobbyGm のリンクのコピー", () => {
     stubClipboard({ writeText });
     render(lobbyGm());
     fireEvent.click(screen.getByRole("button", { name: m.copy_link() }));
-    const input = (await screen.findByRole("textbox")) as HTMLInputElement;
+    const input = await screen.findByRole<HTMLInputElement>("textbox");
     expect(input.readOnly).toBe(true);
     expect(input.value).toBe(`${location.origin}/r/482913`);
   });
@@ -613,7 +613,7 @@ describe("ロビーで名前を変える", () => {
   );
   const edit = () => {
     fireEvent.click(screen.getByRole("button", { name: m.rename_button() }));
-    return screen.getByPlaceholderText(m.name_label()) as HTMLInputElement;
+    return screen.getByPlaceholderText<HTMLInputElement>(m.name_label());
   };
 
   it("自分の札の鉛筆で、自分で付けた名前を入れた欄に変わり、決めると渡して元に戻る", async () => {
