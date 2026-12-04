@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type SubmitEvent } from "react";
 import { loadLastName, saveLastName } from "../game/membership";
 import { m } from "../paraglide/messages";
 import { Button } from "../ui/Button";
@@ -28,7 +28,7 @@ export function NameStep({ code, onSubmit, onBack }: NameStepProps) {
   const [error, setError] = useState<string | null>(null);
   const running = useRef(false);
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (running.current) return;
     const n = cleanName(name);
@@ -52,7 +52,7 @@ export function NameStep({ code, onSubmit, onBack }: NameStepProps) {
 
   return (
     <Screen variant="top" title={code ? m.join_button() : undefined}>
-      <form onSubmit={submit} noValidate className="sh-stack">
+      <form onSubmit={(e) => void submit(e)} noValidate className="sh-stack">
         {code ? (
           <RoomCode code={code} />
         ) : (

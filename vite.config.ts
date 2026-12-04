@@ -79,6 +79,24 @@ export default defineConfig({
       // 小さなヘルパーを使う場所の近くに置く書き方を許す
       "unicorn/consistent-function-scoping": "off",
       "vitest/require-mock-type-parameters": "off",
+      // ---- pedantic / perf から、バグや無駄につながるものを選んでエラーにする ----
+      // default のある switch は網羅したとみなす。union を足して case を書き忘れたら、default の無い switch で気づく
+      "typescript/switch-exhaustiveness-check": [
+        "error",
+        { considerDefaultExhaustiveForUnions: true },
+      ],
+      "typescript/no-misused-promises": "error",
+      "typescript/no-deprecated": "error",
+      "typescript/prefer-includes": "error",
+      // 受け取った失敗（unknown）をそのまま渡すのは許す
+      "typescript/prefer-promise-reject-errors": ["error", { allowThrowingUnknown: true }],
+      "unicorn/prefer-string-replace-all": "error",
+      // mockResolvedValue(undefined) や useState(undefined) のような、引数の undefined は書いてよい
+      "unicorn/no-useless-undefined": ["error", { checkArguments: false }],
+      "unicorn/no-useless-promise-resolve-reject": "error",
+      "unicorn/no-negation-in-equality-check": "error",
+      "unicorn/prefer-type-error": "error",
+      "unicorn/prefer-query-selector": "error",
       // useEffect の後始末を返す・返さないの書き分けは React の決まりどおり（関数の戻り値の抜けは tsc の noImplicitReturns で見る）
       "typescript/consistent-return": "off",
       // then の中で副作用だけを起こす書き方を許す（floating promise は typescript/no-floating-promises で見る）
@@ -97,6 +115,18 @@ export default defineConfig({
       "import/no-unassigned-import": ["error", { allow: ["**/*.css"] }],
     },
     overrides: [
+      {
+        // アプリ本体（画面、サーバー、共有のコード）は any を広げない、await しない async を作らない
+        files: ["src/**", "routes/**", "crons/**"],
+        rules: {
+          "typescript/no-unsafe-assignment": "error",
+          "typescript/no-unsafe-member-access": "error",
+          "typescript/no-unsafe-call": "error",
+          "typescript/no-unsafe-return": "error",
+          "typescript/no-unsafe-argument": "error",
+          "typescript/require-await": "error",
+        },
+      },
       {
         files: ["tests/**"],
         rules: {

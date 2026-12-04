@@ -325,7 +325,7 @@ export class GmEngine {
   /** プレイヤーのメッセージによる away の切り替え。away にするのは前の切り替えから PRESENCE_FLIP_MIN_MS 後から。 */
   #flip(pid: string, active: boolean, at: number): void {
     const p = Object.hasOwn(this.state.players, pid) ? this.state.players[pid] : undefined;
-    if (!p || !p.away === active) return;
+    if (!p || Boolean(p.away) !== active) return;
     if (!active && at - (this.#lastFlip.get(pid) ?? -Infinity) < PRESENCE_FLIP_MIN_MS) return;
     this.#lastFlip.set(pid, at);
     this.dispatch({ type: "presence", pid, active });

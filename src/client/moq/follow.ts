@@ -125,7 +125,7 @@ export function followGm(
       if (stopped || w.stopped || epoch < current) return;
       let env: Envelope<{ pid: string; epoch?: unknown }>;
       try {
-        env = JSON.parse(decoder.decode(bytes));
+        env = JSON.parse(decoder.decode(bytes)) as typeof env;
       } catch {
         return;
       }

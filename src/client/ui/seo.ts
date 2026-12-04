@@ -53,7 +53,11 @@ export function lpHead(l: Locale): LpHead {
 }
 
 const esc = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  s
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 
 /** 書き出す HTML の <head> に足すタグ（scripts/prerender-lp.mjs が使う）。 */
 export function lpHeadTags(h: LpHead): string {
@@ -66,7 +70,7 @@ export function lpHeadTags(h: LpHead): string {
     `<meta property="og:description" content="${esc(h.description)}" />`,
     `<meta property="og:locale" content="${h.lang.replace("-", "_")}" />`,
     // JSON の中の </script> で script 要素が閉じないよう、< を逃がす
-    `<script type="application/ld+json">${JSON.stringify(h.jsonLd).replace(/</g, "\\u003c")}</script>`,
+    `<script type="application/ld+json">${JSON.stringify(h.jsonLd).replaceAll("<", "\\u003c")}</script>`,
   ].join("\n    ");
 }
 

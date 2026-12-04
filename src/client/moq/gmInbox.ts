@@ -64,7 +64,7 @@ export class GmInbox {
       queue = queue.then(async () => {
         let env: Envelope<{ pid: string }>;
         try {
-          env = JSON.parse(decoder.decode(bytes));
+          env = JSON.parse(decoder.decode(bytes)) as typeof env;
         } catch {
           return;
         }

@@ -269,7 +269,7 @@ describe("ResultsReveal", () => {
       }),
     );
     expect(screen.getByText(total)).toBeTruthy();
-    expect(screen.getByText(new RegExp(`${gain.replace(/[+.]/g, "\\$&")}$`))).toBeTruthy();
+    expect(screen.getByText(new RegExp(`${gain.replaceAll(/[+.]/g, "\\$&")}$`))).toBeTruthy();
     // 倍率は 2 桁固定、de は小数点がカンマ
     expect(document.body.textContent).toContain(locale === "de" ? "×0,90" : "×0.90");
   });

@@ -6,11 +6,11 @@ const NOW = 1_800_000_000;
 const payload: RoomTokenPayload = { room: "r1", role: "gm", pid: "p1", exp: NOW + 3600 };
 
 function base64urlEncode(s: string): string {
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return btoa(s).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
 
 function base64urlDecode(s: string): string {
-  const b64 = s.replace(/-/g, "+").replace(/_/g, "/");
+  const b64 = s.replaceAll("-", "+").replaceAll("_", "/");
   return atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
 }
 

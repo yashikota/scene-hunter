@@ -435,7 +435,7 @@ const MAX_AGE = 60_000 as Moq.Time.Milli;
 export function createMoqNetConnector(): MoqConnector {
   const appleWebKit =
     typeof navigator !== "undefined" &&
-    /AppleWebKit/.test(navigator.userAgent) &&
+    navigator.userAgent.includes("AppleWebKit") &&
     !/Chrome\/|Chromium\/|Edg\//.test(navigator.userAgent);
   return {
     // WebKit のフロー制御が枯渇する前に交換し、購読・配信は MoqSession が復元する。
@@ -487,9 +487,13 @@ export function createMoqNetConnector(): MoqConnector {
           await Promise.race([
             transport.ready,
             new Promise<never>((_, reject) =>
-              controller.signal.addEventListener("abort", () => reject(controller.signal.reason), {
-                once: true,
-              }),
+              controller.signal.addEventListener(
+                "abort",
+                () => reject(controller.signal.reason as unknown),
+                {
+                  once: true,
+                },
+              ),
             ),
           ]);
         }
