@@ -14,7 +14,7 @@ import {
   SEQ_BLOCK,
   TRANSFER_GRACE_MS,
 } from "../../src/client/game/playerEngine";
-import { newGameId } from "../../src/client/game/useRoom";
+import { newGameId } from "../../src/client/game/ids";
 import { issueCert, issueTransfer, type Cert } from "../../src/shared/cert";
 import { FakeRelay, flush } from "./fakeMoq";
 import { PLAYER_TRACK_MAX_AGE_MS } from "../../src/client/moq/gmInbox";
@@ -761,7 +761,10 @@ describe("部屋を出る、通信が切れる（偽の Relay）", () => {
       malloryId.kp.privateKey,
       malloryId.cert as Cert,
     );
-    await vi.waitFor(() => expect(Object.keys(gm.state.players)).toEqual(["alice", "mallory"]));
+    // 2 つの Track の join は署名の確かめが非同期に進むので、どちらが先に入るかは決まらない
+    await vi.waitFor(() =>
+      expect(Object.keys(gm.state.players).sort()).toEqual(["alice", "mallory"]),
+    );
 
     // alice の参加証に mallory の鍵で署名した leave
     await write(
@@ -787,8 +790,15 @@ describe("部屋を出る、通信が切れる（偽の Relay）", () => {
     // 偽のフレームが処理し終わったことを、後に続く本物の away（届くと away になる）で確かめる
     await write(aliceTrack, { pid: "alice", seq: 3, type: "away" }, alice.key, alice.cert);
     await vi.waitFor(() => expect(gm.state.players.alice?.away).toBe(true));
-    await new Promise((r) => setTimeout(r, 50)); // mallory の Track の分
-    expect(Object.keys(gm.state.players)).toEqual(["alice", "mallory"]);
+    // mallory の Track の偽のフレームも、後に続く mallory 本人の away で処理し終わったことを確かめる
+    await write(
+      malloryTrack,
+      { pid: "mallory", seq: 1, type: "away" },
+      malloryId.kp.privateKey,
+      malloryId.cert as Cert,
+    );
+    await vi.waitFor(() => expect(gm.state.players.mallory?.away).toBe(true));
+    expect(Object.keys(gm.state.players).sort()).toEqual(["alice", "mallory"]);
     expect(gm.state.left).toEqual([]);
 
     await write(aliceTrack, { pid: "alice", seq: 4, type: "leave" }, alice.key, alice.cert);
