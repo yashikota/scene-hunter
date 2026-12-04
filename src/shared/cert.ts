@@ -35,8 +35,11 @@ const CLOCK_SKEW_SEC = 60;
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-const isCertBody = (b: any): b is CertBody =>
-  !!b &&
+type Fields = Partial<Record<string, unknown>>;
+const isObj = (v: unknown): v is Fields => typeof v === "object" && v !== null;
+
+const isCertBody = (b: unknown): b is CertBody =>
+  isObj(b) &&
   isStr(b.room) &&
   isStr(b.pid) &&
   isStr(b.name) &&
@@ -45,8 +48,8 @@ const isCertBody = (b: any): b is CertBody =>
   isNum(b.iat) &&
   isNum(b.exp);
 
-const isTransferBody = (b: any): b is TransferBody =>
-  !!b && isStr(b.room) && isStr(b.from) && isStr(b.to) && isNum(b.iat) && isNum(b.exp);
+const isTransferBody = (b: unknown): b is TransferBody =>
+  isObj(b) && isStr(b.room) && isStr(b.from) && isStr(b.to) && isNum(b.iat) && isNum(b.exp);
 
 // 同じサーバー鍵で署名するので、用途（typ）を署名対象に含めて取り違えを防ぐ。
 export async function issueCert(serverPriv: CryptoKey, body: CertBody): Promise<Cert> {

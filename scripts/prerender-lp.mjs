@@ -66,15 +66,15 @@ ${urls.join("\n")}
 
 function escapeHtml(s) {
   return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 }
 
 /** Motion の initial（opacity:0 と transform）を style から外す。 */
 function stillStyles(html) {
-  return html.replace(/ style="([^"]*)"/g, (_, css) => {
+  return html.replaceAll(/ style="([^"]*)"/g, (_, css) => {
     const kept = css
       .split(";")
       .filter((d) => d && !/^\s*(opacity|transform)\s*:/.test(d))

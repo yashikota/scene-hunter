@@ -92,6 +92,18 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
       - name: zizmor
         run: pipx run zizmor==1.33.1 --offline --format=github .github/workflows
+      # actions.lock（gh actions-lock が作る、uses の commit を固定する lockfile）がワークフローと食い違っていたら落とす。
+      # uses を足したり上げたりしたら、手元で gh actions-lock を回してコミットする
+      - name: actions.lock is up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-actions-lock --pin v0.5.1
+          gh actions-lock
+          if ! git diff --exit-code -- .github/workflows/actions.lock; then
+            echo "::error::actions.lock がワークフローと違います。gh actions-lock を実行して差分をコミットしてください。"
+            exit 1
+          fi
 
   # 変わったのが画像やドキュメントだけなら、e2e を飛ばす（飛ばしたジョブは成功扱いなので必須チェックも通る）
   changes:

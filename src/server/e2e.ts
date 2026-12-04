@@ -41,9 +41,9 @@ export function createE2eRelay(base = E2E_RELAY_URL): {
   const root = base.endsWith("/") ? base : `${base}/`;
   return {
     relay: {
-      create: async () => ({ uid: `e2e-${randomHex(8)}`, token: `e2e-${randomHex(16)}` }),
-      delete: async () => {},
-      list: async () => [],
+      create: () => Promise.resolve({ uid: `e2e-${randomHex(8)}`, token: `e2e-${randomHex(16)}` }),
+      delete: () => Promise.resolve(),
+      list: () => Promise.resolve([]),
     },
     moqUrl: (token) => `${root}${token}`,
   };
@@ -171,7 +171,7 @@ const WINDOW_MS = 60_000;
 export function createMemoryLimiter(limit: number, now: () => number = Date.now): Limiter {
   const windows = new Map<string, { start: number; count: number }>();
   return {
-    limit: async ({ key }) => {
+    limit: ({ key }) => {
       const t = now();
       let w = windows.get(key);
       if (!w || t - w.start >= WINDOW_MS) {
@@ -179,7 +179,7 @@ export function createMemoryLimiter(limit: number, now: () => number = Date.now)
         windows.set(key, w);
       }
       w.count++;
-      return { success: w.count <= limit };
+      return Promise.resolve({ success: w.count <= limit });
     },
   };
 }

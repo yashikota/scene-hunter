@@ -381,7 +381,7 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
 
     case "presence": {
       const p = own(s.players, action.pid);
-      if (!p || hasLeft(s, action.pid) || !p.away === action.active) return none;
+      if (!p || hasLeft(s, action.pid) || Boolean(p.away) !== action.active) return none;
       const players = { ...s.players, [action.pid]: { ...p, away: !action.active } };
       const next: GmState = { ...s, players };
       if (s.phase === "lobby") return { state: next, emit: [lobbyEvent(next)] };
