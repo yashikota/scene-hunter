@@ -1,7 +1,6 @@
 import * as v from "valibot";
 import { defineHandler } from "void";
 import { ai } from "void/ai";
-import { env } from "void/env";
 import { allow } from "../../../../src/server/limits";
 import {
   bearer,
@@ -13,7 +12,7 @@ import {
 } from "../../../../src/server/deps";
 import { e2eHints } from "../../../../src/server/e2e";
 import { generateHints, HintGenerationError } from "../../../../src/server/hints";
-import { createQwen } from "../../../../src/server/qwen";
+import { parseJson } from "../../../../src/shared/guards";
 import { LOCALES } from "../../../../src/shared/locales";
 import { loadHintInput } from "../../../../src/server/services/hintInput";
 
@@ -41,8 +40,20 @@ export const POST = defineHandler.withValidator({
     );
     // e2e テストでは AI を呼ばない（写真の確かめまでは本番と同じ道を通す）。
     if (e2eMode(c)) return e2eHints(locales);
+    const qwen = ai.provider("qwen", {
+      apiKeyEnv: "QWEN_API_KEY",
+      apiKeyHeader: "Authorization",
+      apiKeyPrefix: "Bearer ",
+    });
     return await generateHints(
-      { ai, qwen: createQwen({ apiKey: env.QWEN_API_KEY, baseUrl: env.QWEN_BASE_URL }) },
+      {
+        ai,
+        qwen: async (b) => {
+          const res = await qwen.fetch("/chat/completions", { body: b });
+          if (!res.ok) throw new Error(`qwen api ${res.status}`);
+          return parseJson(await res.text());
+        },
+      },
       image,
       locales,
     );

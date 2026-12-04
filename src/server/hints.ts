@@ -1,5 +1,5 @@
 /**
- * AI のヒント生成。Workers AI の Qwen 3.8 27B を使い、無料枠を超えたら Qwen の公式 API（src/server/qwen.ts）に切り替える。
+ * AI のヒント生成。Workers AI の Qwen 3.8 27B を使い、無料枠を超えたら Qwen の公式 API（void の ai.provider('qwen')）に切り替える。
  *
  * 出典（2026-12-04 に確かめた）:
  * - Workers AI: https://developers.cloudflare.com/workers-ai/models/qwen3.8-27b/

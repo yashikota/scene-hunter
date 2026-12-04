@@ -13,9 +13,6 @@ export default defineEnv({
   R2_SECRET_ACCESS_KEY: string(),
   R2_BUCKET: string(),
   QWEN_API_KEY: string().optional(),
-  // Qwen の入口（ワークスペースの https://{WorkspaceId}.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1）。
-  // 無ければ src/server/qwen.ts の旧い入口を使う。
-  QWEN_BASE_URL: string().optional(),
   // e2e テスト（pnpm e2e）の void dev だけで '1' にする。本番では設定しない（src/server/e2e.ts）。
   SH_E2E: string().optional(),
   SH_E2E_RELAY_URL: string().optional(),
