@@ -63,7 +63,11 @@ export class FakeConnection implements MoqConnection {
   closed = false;
   readonly #onClose: Array<(error?: unknown) => void> = [];
 
-  constructor(private readonly relay: FakeRelay) {}
+  private readonly relay: FakeRelay;
+
+  constructor(relay: FakeRelay) {
+    this.relay = relay;
+  }
 
   publish(path: string, track: string): MoqTrackWriter {
     this.publishes.push({ path, track });

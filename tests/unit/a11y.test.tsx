@@ -75,7 +75,7 @@ describe("EditableName", () => {
     });
     expect(input.getAttribute("aria-invalid")).toBe("true");
     const describedBy = input.getAttribute("aria-describedby")!;
-    expect(document.getElementById(describedBy)?.textContent).toBe(m.error_name());
+    expect(document.querySelector(`#${describedBy}`)?.textContent).toBe(m.error_name());
 
     fireEvent.click(screen.getByRole("button", { name: m.cancel() }));
     expect(document.activeElement).toBe(screen.getByRole("button", { name: m.rename_button() }));

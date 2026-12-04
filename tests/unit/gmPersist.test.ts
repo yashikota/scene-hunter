@@ -112,7 +112,9 @@ describe("becomeAdminUntilDone", () => {
   it("401 以外の失敗は投げる", async () => {
     await expect(
       becomeAdminUntilDone(me, {
-        becomeAdmin: async () => Promise.reject(err(404)),
+        becomeAdmin: async () => {
+          throw err(404);
+        },
         sleep: async () => {},
       }),
     ).rejects.toThrow("http 404");
@@ -121,7 +123,9 @@ describe("becomeAdminUntilDone", () => {
   it("止められたら null", async () => {
     let stop = false;
     const r = await becomeAdminUntilDone(me, {
-      becomeAdmin: async () => Promise.reject(err(401)),
+      becomeAdmin: async () => {
+        throw err(401);
+      },
       sleep: async () => void (stop = true),
       stopped: () => stop,
     });
