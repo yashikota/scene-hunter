@@ -39,7 +39,7 @@ function sortKeys(v: unknown): unknown {
     return Object.fromEntries(
       Object.keys(o)
         .filter((k) => o[k] !== undefined)
-        .sort()
+        .toSorted()
         .map((k) => [k, sortKeys(o[k])]),
     );
   }
@@ -47,7 +47,7 @@ function sortKeys(v: unknown): unknown {
 }
 
 export function generateKeyPair(): Promise<CryptoKeyPair> {
-  return subtle().generateKey(ED25519, true, ["sign", "verify"]) as Promise<CryptoKeyPair>;
+  return subtle().generateKey(ED25519, true, ["sign", "verify"]);
 }
 
 export async function exportPublicKey(key: CryptoKey): Promise<string> {

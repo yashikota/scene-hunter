@@ -70,7 +70,7 @@ export function e2eHints(locales: readonly Locale[]): { hints: string[]; texts?:
 
 const PUT_EXPIRES_SEC = 300;
 const GET_EXPIRES_SEC = 3600;
-export const E2E_BLOB_PATH = "/api/e2e/blob";
+const E2E_BLOB_PATH = "/api/e2e/blob";
 
 const encoder = new TextEncoder();
 

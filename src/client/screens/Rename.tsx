@@ -83,6 +83,8 @@ function NameEditor({
   };
 
   return (
+    // Esc で入力をやめる。入力欄にフォーカスがある間のキー入力をフォームでまとめて受ける
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <form
       className="sh-name-edit"
       onSubmit={submit}

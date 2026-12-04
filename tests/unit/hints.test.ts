@@ -15,9 +15,9 @@ const five = ["a", "b", "c", "d", "e"];
 const ok = { response: { hints: five } };
 const img = new Uint8Array([1, 2, 3]);
 
-function fakes(aiResults: (unknown | Error)[], qwenResults: (unknown | Error)[] = []) {
+function fakes(aiResults: unknown[], qwenResults: unknown[] = []) {
   const calls = { ai: 0, qwen: 0 };
-  const next = (list: (unknown | Error)[], k: "ai" | "qwen") => async () => {
+  const next = (list: unknown[], k: "ai" | "qwen") => async () => {
     const r = list[calls[k]++];
     if (r instanceof Error) throw r;
     return r;
@@ -204,7 +204,7 @@ describe("複数の言語のヒント", () => {
 
   it("言語が空なら呼び出さない", async () => {
     const { d, calls } = fakes([multi]);
-    await expect(generateHints(d, img, [])).rejects.toThrow();
+    await expect(generateHints(d, img, [])).rejects.toThrow("locales must not be empty");
     expect(calls.ai).toBe(0);
   });
 });

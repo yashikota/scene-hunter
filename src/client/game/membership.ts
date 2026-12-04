@@ -30,7 +30,7 @@ export interface Me {
    * - claim：交代先に選ばれた。交代証で GM の参加証を取り直す（fromEpoch は前の GM の epoch）。
    * - rejoin：GM を渡した。新しい鍵でプレイヤーとして入り直す（gmPid は交代先）。
    */
-  pending?: PendingStep;
+  pending?: PendingStep | undefined;
   /** 交代先として GM になったとき、越える前の GM の epoch。 */
   gmEpochFloor?: number;
   /**
@@ -38,7 +38,7 @@ export interface Me {
    * （再読み込みしても、この pid の GM の参加証だけに従う）。GM を渡して入り直したときは交代先。
    * 古い保存には無いことがあり、そのときは最初に届いた GM の参加証のフレームに従う。
    */
-  gmPid?: string;
+  gmPid?: string | undefined;
 }
 
 export type PendingStep =
@@ -265,7 +265,7 @@ export async function rejoinUntilDone(
 }
 
 /** 管理者として入り直すとき、サーバーがまだ交代先の claim を受けていない（401）間に待つ間隔。 */
-export const BECOME_ADMIN_RETRY_MS = 3000;
+const BECOME_ADMIN_RETRY_MS = 3000;
 
 /**
  * GM を渡した後、管理者として残る（retainAdmin）ときに、管理者の参加証を取り直す。

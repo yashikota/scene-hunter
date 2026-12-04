@@ -45,9 +45,9 @@ export function createRoom(input: {
   name: string;
   pubkey: string;
   locale: Locale;
-  rounds?: number;
+  rounds?: number | undefined;
 }): Promise<Joined> {
-  return fetch("/api/rooms", { method: "POST", body: input, retry: 0 }) as Promise<Joined>;
+  return fetch("/api/rooms", { method: "POST", body: input, retry: 0 });
 }
 
 /**
@@ -57,17 +57,17 @@ export function createRoom(input: {
 export async function joinRoom(
   code: string,
   input: { name: string; pubkey: string },
-  opts: { onWaiting?: () => void; sleep?: (ms: number) => Promise<void> } = {},
+  opts: { onWaiting?: (() => void) | undefined; sleep?: (ms: number) => Promise<void> } = {},
 ): Promise<Joined> {
   const sleep = opts.sleep ?? sleepMs;
   for (let waited = 0; ; waited += JOIN_RETRY_MS) {
     try {
-      return (await fetch("/api/rooms/:code/join", {
+      return await fetch("/api/rooms/:code/join", {
         method: "POST",
         params: { code },
         body: input,
         retry: 0,
-      })) as Joined;
+      });
     } catch (e) {
       if (statusOf(e) !== 404 || waited >= JOIN_TIMEOUT_MS) throw e;
       opts.onWaiting?.();
@@ -99,6 +99,9 @@ export async function checkRoom(
   }
 }
 
+/**
+ * @public useRoom が api モジュールごと RoomApi として渡す（knip はこの書き方を追えない）
+ */
 export function requestUpload(
   code: string,
   token: string,
@@ -137,13 +140,13 @@ export async function requestHints(
   locales?: readonly Locale[],
 ): Promise<HintsResult> {
   try {
-    const res = (await fetch("/api/rooms/:code/hints", {
+    const res = await fetch("/api/rooms/:code/hints", {
       method: "POST",
       params: { code },
       headers: auth(token),
       body: locales && locales.length > 0 ? { key, locales: [...locales] } : { key },
       retry: 0,
-    })) as { hints: string[]; texts?: HintTexts[] };
+    });
     return { ok: true, hints: res.hints, ...(res.texts ? { texts: res.texts } : {}) };
   } catch (e) {
     const status = statusOf(e);
@@ -168,7 +171,7 @@ export function transfer(
     headers: auth(token),
     body: { to: toPid, ...(retainAdmin ? { retainAdmin: true } : {}) },
     retry: 0,
-  }) as Promise<TransferCert>;
+  });
 }
 
 export function claim(
@@ -182,10 +185,13 @@ export function claim(
     headers: auth(token),
     body: input,
     retry: 0,
-  }) as Promise<{ roomToken: string; cert: Cert }>;
+  });
 }
 
-/** 自分の名前を変え、その名前の参加証を受け取る。 */
+/**
+ * 自分の名前を変え、その名前の参加証を受け取る。
+ * @public useRoom が api モジュールごと RoomApi として渡す（knip はこの書き方を追えない）
+ */
 export function rename(
   code: string,
   token: string,
@@ -197,7 +203,7 @@ export function rename(
     headers: auth(token),
     body: input,
     retry: 0,
-  }) as Promise<{ roomToken: string; cert: Cert }>;
+  });
 }
 
 export async function closeRoom(code: string, token: string): Promise<void> {
@@ -220,9 +226,12 @@ export function becomeAdmin(
     headers: auth(token),
     body: input,
     retry: 0,
-  }) as Promise<{ roomToken: string; cert: Cert }>;
+  });
 }
 
+/**
+ * @public useRoom が api モジュールごと RoomApi として渡す（knip はこの書き方を追えない）
+ */
 export function switchHostRole(
   code: string,
   token: string,
@@ -234,5 +243,5 @@ export function switchHostRole(
     headers: auth(token),
     body: input,
     retry: 0,
-  }) as Promise<{ roomToken: string; cert: Cert }>;
+  });
 }

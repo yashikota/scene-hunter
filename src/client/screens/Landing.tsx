@@ -144,10 +144,10 @@ function LandingPage({ locale }: { locale: Locale }) {
                 <RulesArt step={i} />
                 <h3 className="lp-step-title">
                   <span className="sh-rule-num">{i + 1}</span>
-                  <Phrase>{titles[i]}</Phrase>
+                  <Phrase>{titles[i] ?? ""}</Phrase>
                 </h3>
                 <p className="lp-step-text">
-                  <Phrase>{rules[i]}</Phrase>
+                  <Phrase>{rules[i] ?? ""}</Phrase>
                 </p>
               </mo.li>
             ))}

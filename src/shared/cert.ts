@@ -19,7 +19,7 @@ export interface Cert {
 export interface TransferBody {
   room: string;
   from: string;
-  retainAdmin?: boolean;
+  retainAdmin?: boolean | undefined;
   to: string;
   iat: number;
   exp: number;

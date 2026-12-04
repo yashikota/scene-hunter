@@ -5,7 +5,7 @@ import { applyLocaleFonts } from "./fonts";
 
 /** 画面の言語を切り替える（文言、フォント、<html lang>）。ページは読み込み直さない。 */
 export function switchLocale(locale: Locale): void {
-  setLocale(locale, { reload: false });
+  void setLocale(locale, { reload: false });
   applyLocaleFonts(locale);
   document.documentElement.lang = locale;
 }
@@ -13,7 +13,7 @@ export function switchLocale(locale: Locale): void {
 const LOCALE_KEY = "sh:locale";
 
 /** 前に選んだ言語。選んでいなければ、または読めなければ null。 */
-export function loadSavedLocale(): Locale | null {
+function loadSavedLocale(): Locale | null {
   try {
     const l = localStorage.getItem(LOCALE_KEY);
     return isLocale(l) ? l : null;

@@ -11,7 +11,7 @@ export interface HintReadyGmProps {
   /** できた 5 つのヒント（まだプレイヤーには出していない）。 */
   hints: readonly string[];
   /** GM が撮った（選んだ）お題の写真。再読み込みなどで手元に無いときは undefined。 */
-  photoUrl?: string;
+  photoUrl?: string | undefined;
   onBegin(): void;
 }
 

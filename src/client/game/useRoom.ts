@@ -44,8 +44,6 @@ import {
 // - GM：picking に入ったら、写真を集めてハッシュを確かめ（photoChecked）、results を送る（resultsReady）
 // カメラと JPEG への変換（Task 16）は画面側で足す。
 
-export type { RoomActions } from "./roomActions";
-
 export interface Room {
   role: "gm" | "player" | "admin";
   /** label は画面に出す名前（同じ名前の人がいれば「(2)」が付く）、name は自分で付けた名前。 */
@@ -55,7 +53,7 @@ export interface Room {
   view: PlayerView;
   /** この端末の画面の言語。部屋の人ごとに違ってよい。ヒントもこの言語で出す（あれば）。 */
   locale: Locale;
-  gm?: { state: GmState; dispatch(a: GmAction): void };
+  gm?: { state: GmState; dispatch(a: GmAction): void } | undefined;
   /**
    * GM の交代の途中なら、その段階（この間は部屋の画面の代わりに待ちの画面を出す）。
    * claiming：交代先として GM の参加証を取り直している。rejoining：GM を渡し、プレイヤーとして入り直している。
@@ -75,7 +73,6 @@ const nowMs = () => Date.now();
 const PHOTO_TIMEOUT_MS = 10_000;
 
 /** start に渡す GameId（tests はここから読む）。 */
-export { newGameId } from "./ids";
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -186,6 +183,8 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
       if (made?.kind === "player") made.player.close(linger.current);
       linger.current = 0;
     };
+    // me は pid と privateKey だけを見て張り直す（名前の変更などで接続を作り直さない）
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [code, hosting, me.pid, me.privateKey, rejoining, connector, updateMe, exit]);
 
   // 交代先に選ばれたら、交代証で GM の参加証を取り直す（再読み込みしても保存した交代証で続ける）。
@@ -241,6 +240,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
   const view = useMemo(
     () => (gm ? gm.view() : (playerView ?? initialView())),
     // gm.view() は gm.state から作るので、gmState が変わったら作り直す
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
     [gm, gmState, playerView, me.role],
   );
 

@@ -88,9 +88,9 @@ const context = await browser.newContext({
   hasTouch: true,
   permissions: ["camera"],
 });
-await context.route("**/__sample/*", (route) => {
+await context.route("**/__sample/*", async (route) => {
   const name = new URL(route.request().url()).pathname.split("/").pop();
-  route.fulfill({ contentType: "image/jpeg", body: readFileSync(join(SAMPLES, name)) });
+  await route.fulfill({ contentType: "image/jpeg", body: readFileSync(join(SAMPLES, name)) });
 });
 const page = await context.newPage();
 page.on("pageerror", (e) => console.error("pageerror:", e.message));
