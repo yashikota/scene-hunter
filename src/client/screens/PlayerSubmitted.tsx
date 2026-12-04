@@ -51,7 +51,7 @@ export function PlayerSubmitted({
     <Screen>
       <TopBar
         left={m.round_label({ round, rounds })}
-        right={<TurnClock remaining={remaining} size={22} />}
+        right={<TurnClock remaining={remaining} size={24} />}
       />
       <div role="status" style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <mo.span

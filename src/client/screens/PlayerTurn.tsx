@@ -157,7 +157,7 @@ export function PlayerTurn(props: PlayerTurnProps) {
       <Screen title={m.round_label({ round, rounds })}>
         <TopBar
           left={m.round_label({ round, rounds })}
-          right={<TurnClock remaining={remaining} size={22} />}
+          right={<TurnClock remaining={remaining} size={24} />}
         />
         <CameraFrame>{sent.url && <img src={sent.url} alt={m.your_photo()} />}</CameraFrame>
         {sent.status === "failed" ? (
