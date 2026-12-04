@@ -9,13 +9,11 @@ import {
   errorResponse,
   limiter,
   roomDeps,
-  tooMany,
 } from "../../../../src/server/deps";
 import { e2eHints } from "../../../../src/server/e2e";
 import { generateHints, HintGenerationError } from "../../../../src/server/hints";
-import { LOCALES, uniqueLocales } from "../../../../src/shared/locales";
-import { MAX_PHOTO_BYTES, parsePhotoKey } from "../../../../src/server/presign";
-import { authorize, NotFoundError } from "../../../../src/server/services/rooms";
+import { LOCALES } from "../../../../src/shared/locales";
+import { loadHintInput } from "../../../../src/server/services/hintInput";
 
 export const POST = defineHandler.withValidator({
   body: v.object({
@@ -27,19 +25,18 @@ export const POST = defineHandler.withValidator({
   const code = c.req.param("code") ?? "";
   try {
     const d = await roomDeps(c);
-    const { rec } = await authorize(d, bearer(c), "gm", code);
-    // AI は高いので、部屋ごとに加えて IP ごとにも数える（部屋を次々に作ってヒントを呼ぶのを抑える）。
     const rl = limiter(c, "RL_HINTS");
-    if (!(await allow(rl, code)) || !(await allow(rl, `ip:${clientIp(c)}`))) return tooMany(c);
-    const parsed = parsePhotoKey(body.key);
-    if (!parsed || parsed.code !== code || parsed.pid !== rec.gmPid) {
-      return c.json({ error: "bad_request", message: "invalid photo key" }, 400);
-    }
-    const obj = await (c.env as { STORAGE: R2Bucket }).STORAGE.get(body.key);
-    if (!obj) throw new NotFoundError("photo not found");
-    if (obj.size > MAX_PHOTO_BYTES) return c.json({ error: "payload_too_large" }, 413);
-    const image = new Uint8Array(await obj.arrayBuffer());
-    const locales = uniqueLocales(body.locales?.length ? body.locales : [rec.locale]);
+    const { image, locales } = await loadHintInput(
+      {
+        ...d,
+        photos: (c.env as { STORAGE: R2Bucket }).STORAGE,
+        allow: (key) => allow(rl, key),
+      },
+      bearer(c),
+      code,
+      clientIp(c),
+      body,
+    );
     // e2e テストでは AI を呼ばない（写真の確かめまでは本番と同じ道を通す）。
     if (e2eMode(c)) return e2eHints(locales);
     const qwen = ai.provider("qwen", {

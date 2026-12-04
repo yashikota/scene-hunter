@@ -5,13 +5,15 @@ import { EnvelopeVerifier } from "../../shared/envelope";
 import * as api from "../api";
 import { createMoqNetConnector, type MoqConnector } from "../moq/session";
 import { uploadPhoto } from "../photo/upload";
-import type { Locale } from "../../shared/locales";
 import { useBrowserLocale } from "../ui/locale";
+import type { Locale } from "../../shared/locales";
 import { useWakeLock } from "../ui/useWakeLock";
 import type { GmAction, GmState } from "./gmMachine";
 import { forgetGm, GmEngine } from "./gmEngine";
 import { hintsToResume, requestHintsAction } from "./hintRequest";
+import { newGameId } from "./ids";
 import {
+  becomeAdminUntilDone,
   claimUntilDone,
   clearMe,
   loadMe,
@@ -23,6 +25,14 @@ import {
 import { checkRoundPhotos } from "./photoCheck";
 import { PlayerEngine } from "./playerEngine";
 import { initialView, type PlayerView } from "./playerView";
+import {
+  createRoomActions,
+  isHosting,
+  myLabel,
+  photoCheckKey,
+  roomStatus,
+  type RoomActions,
+} from "./roomActions";
 
 // 部屋の画面が使う 1 つの入り口。役割（GM / プレイヤー）に応じて GmEngine か PlayerEngine を回し、
 // 画面には同じ形の表示モデル（PlayerView）と操作（actions）を渡す。
@@ -33,31 +43,6 @@ import { initialView, type PlayerView } from "./playerView";
 // - プレイヤー：SHA-256 → shutter を送る → アップロード → submit を送る（出し直しも同じ流れ）
 // - GM：picking に入ったら、写真を集めてハッシュを確かめ（photoChecked）、results を送る（resultsReady）
 // カメラと JPEG への変換（Task 16）は画面側で足す。
-
-interface RoomActions {
-  switchRole(role: "gm" | "admin"): Promise<void>;
-  start(): void;
-  /** 撮った写真（encodeJpeg 済み）を出す。GM はお題、プレイヤーは提出。失敗は reject する。 */
-  shutter(blob: Blob): Promise<void>;
-  /** GM：ヒントの生成に失敗した後にやり直す。 */
-  retryHints(): Promise<void>;
-  /** GM：ヒントができた後、好きなときにプレイヤーのターン（3 分の制限時間）を始める。 */
-  beginHunt(): void;
-  pickToggle(pid: string): void;
-  confirmPicks(): void;
-  nextRound(): void;
-  backToLobby(): void;
-  /** GM：ロビーで GM を渡す。渡した後は新しい pid のプレイヤーとして入り直す。 */
-  transfer(pid: string, retainAdmin?: boolean): Promise<void>;
-  /** GM：解散のイベントを流してから部屋を閉じ、トップに戻る。 */
-  dissolve(): Promise<void>;
-  /** プレイヤー：部屋を出てトップに戻る（GM は解散）。 */
-  leave(): Promise<void>;
-  /** ロビーで自分の名前を変える。参加証を取り直し、GM（自分が GM なら全員）に知らせる。 */
-  rename(name: string): Promise<void>;
-  /** ロビーで自分の画面の言語を変える（ゲーム中は変えられない）。GM にも知らせる。 */
-  setLocale(locale: Locale): void;
-}
 
 export interface Room {
   role: "gm" | "player" | "admin";
@@ -82,23 +67,14 @@ export interface Room {
   actions: RoomActions;
 }
 
-/** 解散のイベントが Relay に届くのを待ってから部屋を閉じる。 */
-const DISSOLVE_LINGER_MS = 5000;
-/** GM を渡した後、交代のイベントが届くまで古い GM の接続を残す。 */
-const TRANSFER_LINGER_MS = 5000;
-/** 部屋を出た後、leave が Relay に届くまでプレイヤーの接続を残す。 */
-const LEAVE_LINGER_MS = 3000;
-
 const serverPub = (): string => import.meta.env.VITE_SERVER_PUBLIC_KEY ?? "";
 const nowMs = () => Date.now();
 /** 写真の取得が応答なしで止まったときにあきらめるまでの時間。 */
 const PHOTO_TIMEOUT_MS = 10_000;
 
-/** start に渡す GameId：16 文字の小文字の 16 進数。 */
-export function newGameId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(8));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
+/** start に渡す GameId（tests はここから読む）。 */
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 type Engine = { kind: "gm"; gm: GmEngine } | { kind: "player"; player: PlayerEngine };
 
@@ -139,7 +115,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
     void navigate({ to: "/" });
   }, [code, navigate]);
 
-  const hosting = me.role === "gm" || (me.role === "admin" && me.gmPid === me.pid);
+  const hosting = isHosting(me);
   const pending = me.pending;
   // 入り直しの最中は MoQ を使わない（GM の接続は交代のときに閉じた）。
   const rejoining = pending?.kind === "rejoin";
@@ -236,25 +212,12 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
     if (pending?.kind !== "rejoin") return;
     let stopped = false;
     const timer = setTimeout(() => {
-      (async () => {
-        if (!pending.retainAdmin)
-          return rejoinUntilDone(loadMe(code) ?? meRef.current, { stopped: () => stopped });
-        // stopped は後始末（下の return）で true になる
-        // oxlint-disable-next-line eslint/no-unmodified-loop-condition
-        while (!stopped) {
-          const cur = loadMe(code) ?? meRef.current;
-          try {
-            const credentials = await api.becomeAdmin(code, cur.roomToken, {
-              name: cur.name,
-              pubkey: cur.pubkey,
-            });
-            return { ...cur, ...credentials, role: "admin" as const, pending: undefined };
-          } catch (e) {
-            if ((e as { status?: number }).status !== 401) throw e;
-            await new Promise((r) => setTimeout(r, 3000));
-          }
-        }
-        return null;
+      (() => {
+        const cur = loadMe(code) ?? meRef.current;
+        const opts = { stopped: () => stopped };
+        return pending.retainAdmin
+          ? becomeAdminUntilDone(cur, { ...opts, latest: () => loadMe(code) ?? meRef.current })
+          : rejoinUntilDone(cur, opts);
       })()
         .then((next) => {
           if (stopped) return;
@@ -285,10 +248,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
   useWakeLock(gmState !== undefined && gmState.phase !== "lobby" && !gmState.dissolved);
 
   // GM：picking に入ったら（results がまだ無ければ）写真を確かめて results を送る。
-  const checkKey =
-    gmState?.phase === "picking" && gmState.results === null
-      ? `${gmState.gameId}:${gmState.round}`
-      : null;
+  const checkKey = photoCheckKey(gmState);
   useEffect(() => {
     if (!gm || checkKey === null) return;
     let stopped = false;
@@ -303,7 +263,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
       sha256Hex,
       dispatch: (a) => gm.dispatch(a),
       stopped: () => stopped,
-      sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+      sleep,
     }).catch((e: unknown) => console.error("写真を確かめられなかった", e));
     return () => {
       stopped = true;
@@ -323,173 +283,40 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
     ).then((a) => gm.dispatch(a));
   }, [gm, code]);
 
-  const actions = useMemo<RoomActions>(() => {
-    const dispatch = (a: GmAction) => {
-      if (gm) return gm.dispatch(a);
-      if (
-        me.role === "admin" &&
-        player &&
-        ["start", "nextRound", "backToLobby", "dissolve"].includes(a.type)
-      ) {
-        const v = player.view;
-        if (v.phase === "connecting" || v.phase === "dissolved" || v.phase === "disconnected")
-          return;
-        player.send({
-          type: "admin_control",
-          epoch: player.epoch,
-          command: a.type as "start" | "nextRound" | "backToLobby" | "dissolve",
-          phase: v.phase,
-          round: v.round,
-          gameId: v.gameId,
-          ...(a.type === "start" ? { locale: uiLocaleRef.current } : {}),
-        });
-      }
-    };
-    const uploader = (token: string) => ({
-      requestUpload: (input: { gameId: string; round: number; size: number }) =>
-        api.requestUpload(code, token, input),
-    });
-    const askHints = async (key: string) =>
-      dispatch(
-        await requestHintsAction(
-          () => api.requestHints(code, me.roomToken, key, gm?.state.gameLocales),
-          nowMs,
-        ),
-      );
-    const dissolve = async () => {
-      if (me.role === "admin" && !gm) {
-        dispatch({ type: "dissolve" });
-        await player?.flush();
-        await new Promise((r) => setTimeout(r, DISSOLVE_LINGER_MS));
-        await api.closeRoom(code, me.roomToken);
-        return exit();
-      }
-      if (!gm) return;
-      gm.dispatch({ type: "dissolve" });
-      await gm.flush();
-      linger.current = DISSOLVE_LINGER_MS;
-      try {
-        await api.closeRoom(code, me.roomToken);
-      } catch (e) {
-        // 部屋の後始末は cron と有効期限でも行われるので、トップには戻す。
-        console.error("部屋を閉じられなかった", e);
-      }
-      forgetGm(code);
-      exit();
-    };
-    return {
-      switchRole: async (role) => {
-        if (view.phase !== "lobby" || role === me.role) return;
-        if (!gm && me.role === "admin" && role === "gm" && player) {
-          player.send({
-            type: "admin_control",
-            epoch: player.epoch,
-            command: "becomeGm",
-            phase: "lobby",
-            round: view.round,
-            gameId: view.gameId,
-          });
-          await player.flush();
-          return;
-        }
-        if (!gm) return;
-        const cur = loadMe(code) ?? meRef.current;
-        const credentials = await api.switchHostRole(code, cur.roomToken, {
-          name: cur.name,
-          pubkey: cur.pubkey,
-          role,
-        });
-        gm.changeRole({ ...credentials, role, name: cur.name });
-        await gm.flush();
-        updateMe((m) => ({ ...m, ...credentials, role, gmPid: m.pid }));
-      },
-      start: () => dispatch({ type: "start", gameId: newGameId() }),
-      shutter: async (blob) => {
-        if (gm) {
-          const s = gm.state;
-          if (s.phase !== "gmTurn" || !s.gameId) return;
-          const key = await uploadPhoto(uploader(me.roomToken), blob, {
-            gameId: s.gameId,
-            round: s.round,
-          });
-          gm.dispatch({ type: "gmPhotoUploaded", key });
-          await askHints(key);
-        } else if (player) {
-          const { round, gameId } = player.view;
-          if (!gameId) return;
-          if (!shuttered.current.has(blob)) {
-            const hash = await sha256Hex(new Uint8Array(await blob.arrayBuffer()));
-            player.send({ type: "shutter", round, hash });
-            shuttered.current.add(blob);
-          }
-          const key = await uploadPhoto(uploader(me.roomToken), blob, { gameId, round });
-          player.send({ type: "submit", round, key });
-        }
-      },
-      retryHints: async () => {
-        const key = gm?.state.gmPhotoKey;
-        if (!gm || gm.state.phase !== "hintError" || !key) return;
-        gm.dispatch({ type: "retryHints" });
-        await askHints(key);
-      },
-      beginHunt: () => dispatch({ type: "beginHunt", at: nowMs() }),
-      pickToggle: (pid) => dispatch({ type: "togglePick", pid }),
-      confirmPicks: () => dispatch({ type: "confirmPicks" }),
-      nextRound: () => dispatch({ type: "nextRound" }),
-      backToLobby: () => dispatch({ type: "backToLobby" }),
-      transfer: async (pid, retainAdmin = false) => {
-        if (!gm || gm.state.phase !== "lobby") return;
-        const cert = await api.transfer(code, me.roomToken, pid, retainAdmin);
-        gm.dispatch({ type: "transferred", transfer: cert });
-        await gm.flush();
-        // 交代のイベントを流したら GM としては何もしない（接続は交代のイベントが届くよう少し残して閉じる）。
-        // 先に閉じるので、この後に状態や epoch が書き戻されることも無い。
-        gm.close(TRANSFER_LINGER_MS);
-        forgetGm(code);
-        // GM の参加証のままではプレイヤーになれないので、新しい鍵で入り直す（再読み込みしても続ける）。
-        updateMe((cur) => ({ ...cur, pending: { kind: "rejoin", gmPid: pid, retainAdmin } }));
-      },
-      dissolve,
-      rename: async (name) => {
-        const cur = loadMe(code) ?? meRef.current;
-        const { roomToken, cert } = await api.rename(code, cur.roomToken, {
-          name,
-          pubkey: cur.pubkey,
-        });
-        const next = { name: cert.body.name, roomToken, cert };
-        updateMe((m) => ({ ...m, ...next }));
-        saveLastName(next.name);
-        gm?.rename(next);
-        player?.rename(next);
-      },
-      setLocale: (locale) => {
-        // ヒントの言語一覧はゲームを始めたときに決めるので、ゲーム中は変えない。
-        if (view.phase !== "lobby" && view.phase !== "connecting") return;
-        uiLocaleRef.current = locale;
-        setUiLocale(locale);
-        player?.relocale();
-      },
-      leave: async () => {
-        if (gm) return dissolve();
-        if (player) {
-          // GM に出たことを知らせ、届くまで少し接続を残す（閉じるのは画面を離れたとき）。
-          player.leave();
-          linger.current = LEAVE_LINGER_MS;
-        }
-        exit();
-      },
-    };
-  }, [gm, player, code, me.roomToken, me.role, exit, updateMe, view, setUiLocale]);
+  const actions = useMemo<RoomActions>(
+    () =>
+      createRoomActions({
+        code,
+        me,
+        latestMe: () => loadMe(code) ?? meRef.current,
+        gm,
+        player,
+        view,
+        uiLocale: () => uiLocaleRef.current,
+        api,
+        uploadPhoto,
+        sha256Hex,
+        shuttered: shuttered.current,
+        newGameId,
+        now: nowMs,
+        sleep,
+        updateMe,
+        exit,
+        setLinger: (ms) => {
+          linger.current = ms;
+        },
+        setUiLocale: (locale) => {
+          uiLocaleRef.current = locale;
+          setUiLocale(locale);
+        },
+        forgetGm,
+        saveLastName,
+      }),
+    [gm, player, code, me, exit, updateMe, view, setUiLocale],
+  );
 
-  const label =
-    me.role === "gm" ? me.name : (view.players.find((p) => p.pid === me.pid)?.label ?? me.name);
-  const status = claimFailed
-    ? "claimFailed"
-    : pending?.kind === "claim"
-      ? "claiming"
-      : pending?.kind === "rejoin"
-        ? "rejoining"
-        : null;
+  const label = myLabel(me, view.players);
+  const status = roomStatus(pending, claimFailed);
   requestGmRef.current = (pid) => {
     void actions
       .transfer(pid, false)

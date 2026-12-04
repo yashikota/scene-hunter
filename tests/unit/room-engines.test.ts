@@ -14,7 +14,7 @@ import {
   SEQ_BLOCK,
   TRANSFER_GRACE_MS,
 } from "../../src/client/game/playerEngine";
-import { newGameId } from "../../src/client/game/useRoom";
+import { newGameId } from "../../src/client/game/ids";
 import { issueCert, issueTransfer, type Cert } from "../../src/shared/cert";
 import { FakeRelay, flush } from "./fakeMoq";
 import { PLAYER_TRACK_MAX_AGE_MS } from "../../src/client/moq/gmInbox";
@@ -792,7 +792,14 @@ describe("部屋を出る、通信が切れる（偽の Relay）", () => {
     // 偽のフレームが処理し終わったことを、後に続く本物の away（届くと away になる）で確かめる
     await write(aliceTrack, { pid: "alice", seq: 3, type: "away" }, alice.key, alice.cert);
     await vi.waitFor(() => expect(gm.state.players.alice?.away).toBe(true));
-    await new Promise((r) => setTimeout(r, 50)); // mallory の Track の分
+    // mallory の Track の偽のフレームも、後に続く mallory 本人の away で処理し終わったことを確かめる
+    await write(
+      malloryTrack,
+      { pid: "mallory", seq: 1, type: "away" },
+      malloryId.kp.privateKey,
+      malloryId.cert,
+    );
+    await vi.waitFor(() => expect(gm.state.players.mallory?.away).toBe(true));
     expect(Object.keys(gm.state.players).toSorted()).toEqual(["alice", "mallory"]);
     expect(gm.state.left).toEqual([]);
 

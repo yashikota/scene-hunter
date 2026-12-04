@@ -99,6 +99,9 @@ export async function checkRoom(
   }
 }
 
+/**
+ * @public useRoom が api モジュールごと RoomApi として渡す（knip はこの書き方を追えない）
+ */
 export function requestUpload(
   code: string,
   token: string,
@@ -185,7 +188,10 @@ export function claim(
   });
 }
 
-/** 自分の名前を変え、その名前の参加証を受け取る。 */
+/**
+ * 自分の名前を変え、その名前の参加証を受け取る。
+ * @public useRoom が api モジュールごと RoomApi として渡す（knip はこの書き方を追えない）
+ */
 export function rename(
   code: string,
   token: string,
@@ -223,6 +229,9 @@ export function becomeAdmin(
   });
 }
 
+/**
+ * @public useRoom が api モジュールごと RoomApi として渡す（knip はこの書き方を追えない）
+ */
 export function switchHostRole(
   code: string,
   token: string,

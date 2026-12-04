@@ -128,7 +128,7 @@ export default defineConfig({
       include: ["src/**/*.{ts,tsx}", "routes/**/*.ts", "crons/**/*.ts"],
       exclude: ["src/client/paraglide/**", "src/client/routeTree.gen.ts", "src/client/dev/**"],
       reporter: ["text-summary", "text", "json-summary"],
-      thresholds: { statements: 77, branches: 70, functions: 74, lines: 79 },
+      thresholds: { statements: 80, branches: 74, functions: 76, lines: 82 },
     },
     // 画面のテスト（happy-dom）で Google Fonts の CSS を取りに行かない
     environmentOptions: {
