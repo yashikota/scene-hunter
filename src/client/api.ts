@@ -128,7 +128,7 @@ export async function listPhotos(
     retry: 0,
   })) as { photos?: unknown } | null;
   // 本番では GET の 404 が SPA の HTML（200）に差し替わる。形が違う応答は失敗として扱い、呼び出し側にやり直させる
-  if (!Array.isArray(res?.photos)) throw new Error("unexpected response from photo list");
+  if (!Array.isArray(res?.photos)) throw new TypeError("unexpected response from photo list");
   return res.photos as RoundPhoto[];
 }
 

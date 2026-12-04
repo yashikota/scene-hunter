@@ -29,12 +29,17 @@ export class GmInbox {
   readonly #pools: Pool[] = [];
   readonly #stops = new Map<string, { pool: Pool; stop: () => void }>();
 
-  constructor(
-    private readonly url: string,
-    private readonly connector: MoqConnector,
-    private readonly verifier: EnvelopeVerifier,
-    private readonly perSession = 20,
-  ) {}
+  private readonly url: string;
+  private readonly connector: MoqConnector;
+  private readonly verifier: EnvelopeVerifier;
+  private readonly perSession: number;
+
+  constructor(url: string, connector: MoqConnector, verifier: EnvelopeVerifier, perSession = 20) {
+    this.url = url;
+    this.connector = connector;
+    this.verifier = verifier;
+    this.perSession = perSession;
+  }
 
   add(pid: string, onMessage: (e: PlayerEvent) => void): void {
     if (this.#stops.has(pid)) return;
@@ -59,7 +64,7 @@ export class GmInbox {
       queue = queue.then(async () => {
         let env: Envelope<{ pid: string }>;
         try {
-          env = JSON.parse(decoder.decode(bytes));
+          env = JSON.parse(decoder.decode(bytes)) as typeof env;
         } catch {
           return;
         }

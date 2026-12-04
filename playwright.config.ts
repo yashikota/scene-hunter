@@ -46,6 +46,8 @@ export default defineConfig({
   timeout: 180_000,
   expect: { timeout: 15_000 },
   retries: ci ? 1 : 0,
+  // CI では 2 回目に通った（不安定な）テストも失敗にする。retries は記録を残すために使う
+  failOnFlakyTests: ci,
   forbidOnly: ci,
   reporter: ci ? [["list"], ["html", { open: "never" }]] : "list",
   use: {

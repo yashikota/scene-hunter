@@ -140,7 +140,7 @@ function ctx(url: string, env: Record<string, unknown> = {}): Ctx & { sent: unkn
     sent,
     req: {
       url,
-      header: () => undefined,
+      header: () => {},
       arrayBuffer: async () => new ArrayBuffer(3),
     },
     env,

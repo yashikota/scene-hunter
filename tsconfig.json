@@ -15,6 +15,8 @@
     "noUnusedParameters": true,
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,
+    "erasableSyntaxOnly": true,
+    "noUncheckedSideEffectImports": true,
     "allowJs": true,
     "noEmit": true,
     "skipLibCheck": true,

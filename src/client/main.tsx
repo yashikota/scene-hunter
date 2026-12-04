@@ -14,7 +14,7 @@ declare module "@tanstack/react-router" {
   }
 }
 
-const root = createRoot(document.getElementById("root")!);
+const root = createRoot(document.querySelector("#root")!);
 if (import.meta.env.DEV && location.pathname === "/__screens") {
   // 開発用の画面の一覧。本番のビルドではこの分岐ごと消える。
   void import("./dev/ScreenGallery").then(({ ScreenGallery }) =>

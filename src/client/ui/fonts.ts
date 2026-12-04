@@ -50,7 +50,7 @@ const LINK_ID = "locale-fonts";
 
 export function applyLocaleFonts(locale: Locale): void {
   const f = LOCALE_FONTS[locale];
-  let link = document.getElementById(LINK_ID) as HTMLLinkElement | null;
+  let link = document.querySelector<HTMLLinkElement>(`#${LINK_ID}`);
   if (!link) {
     link = document.createElement("link");
     link.id = LINK_ID;

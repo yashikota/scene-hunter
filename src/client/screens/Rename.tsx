@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
 import { m } from "../paraglide/messages";
 import { cleanName } from "../../shared/entry";
 import { Icon, ICON } from "../ui/Icon";
@@ -64,7 +64,7 @@ function NameEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (busy) return;
     const n = cleanName(name);
@@ -87,7 +87,7 @@ function NameEditor({
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <form
       className="sh-name-edit"
-      onSubmit={submit}
+      onSubmit={(e) => void submit(e)}
       noValidate
       onKeyDown={(e) => e.key === "Escape" && !busy && onDone()}
     >
