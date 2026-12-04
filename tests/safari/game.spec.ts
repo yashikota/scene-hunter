@@ -9,6 +9,43 @@ import { SafariSession } from "./webdriver";
 
 const ROUNDS = 3;
 
+/**
+ * アプリの video の扱いを記録する（失敗したときに原因を読むため）。srcObject の差し替え・play・pause・load を
+ * 呼び出し元のスタックつきで残し、ページが読み直されたかは __mediaTraceAt（入れた時刻）が残っているかで分かる。
+ */
+const MEDIA_TRACE = `
+  if (window.__mediaTrace) return;
+  const trace = (window.__mediaTrace = []);
+  window.__mediaTraceAt = Date.now();
+  const t0 = performance.now();
+  const where = () => (new Error().stack || '').split('\\n').slice(2, 5).map((l) => l.trim()).join(' < ');
+  const note = (m) => trace.push(Math.round(performance.now() - t0) + 'ms ' + m);
+  const proto = HTMLMediaElement.prototype;
+  const desc = Object.getOwnPropertyDescriptor(proto, 'srcObject');
+  Object.defineProperty(proto, 'srcObject', {
+    configurable: true,
+    get() { return desc.get.call(this); },
+    set(v) { note('srcObject = ' + (v ? 'stream ' + v.id.slice(0, 8) : 'null') + ' @ ' + where()); desc.set.call(this, v); },
+  });
+  const play = proto.play;
+  proto.play = function () {
+    note('play() @ ' + where());
+    const p = play.call(this);
+    p.then(() => note('play ok ' + this.videoWidth + 'x' + this.videoHeight), (e) => note('play ' + e.name + ': ' + e.message));
+    return p;
+  };
+  for (const name of ['pause', 'load']) {
+    const f = proto[name];
+    proto[name] = function () { note(name + '() @ ' + where()); return f.apply(this, arguments); };
+  }
+  const toBlob = HTMLCanvasElement.prototype.toBlob;
+  HTMLCanvasElement.prototype.toBlob = function (cb, ...rest) {
+    const size = this.width + 'x' + this.height;
+    return toBlob.call(this, (b) => { note('toBlob ' + size + ' ' + rest[0] + ' -> ' + (b ? b.size : 'null')); cb(b); }, ...rest);
+  };
+  document.addEventListener('visibilitychange', () => note('visibility ' + document.visibilityState));
+`;
+
 let safari: SafariSession | undefined;
 
 test.beforeEach(async () => {
@@ -27,9 +64,14 @@ test.afterEach(async () => {
           body: await safari.screenshot(),
           contentType: "image/png",
         });
-        const text = `${await safari.url()}\n\n${await safari.bodyText()}`;
+        const trace = await safari
+          .exec<string>(
+            "return JSON.stringify({ installedAt: window.__mediaTraceAt || null, trace: window.__mediaTrace || null })",
+          )
+          .catch(() => "?");
+        const text = `${await safari.url()}\nmedia: ${trace}\n\n${await safari.bodyText()}`;
         // CI の成果物を開かなくても分かるよう、ログにも出す
-        console.log(`[safari] window ${i}: ${text.slice(0, 2000)}`);
+        console.log(`[safari] window ${i}: ${text.slice(0, 6000)}`);
         await info.attach(`window-${i}.txt`, { body: text, contentType: "text/plain" });
       } catch {}
     }
@@ -193,6 +235,7 @@ test("本物の Safari の 3 つのタブで部屋を作って入り、3 ラウ�
     "localStorage.setItem('sh:locale', 'ja'); localStorage.setItem('sh:e2e:fake-camera', '1')",
   );
   await s.goto(baseURL!);
+  await s.exec(MEDIA_TRACE);
   const gm = await s.currentWindow();
   await s.clickButton("部屋を作る");
   await s.fill('input[placeholder*="名前"]', "サファリGM");
@@ -211,6 +254,7 @@ test("本物の Safari の 3 つのタブで部屋を作って入り、3 ラウ�
   for (const name of ["サファリA", "サファリB"]) {
     players.push(await s.newTab());
     await s.goto(`${baseURL}/r/${code}`);
+    await s.exec(MEDIA_TRACE);
     await s.fill('input[placeholder*="名前"]', name);
     await s.clickButton("部屋に入る");
     await s.waitText("GM の開始を待っています");
@@ -269,4 +313,122 @@ test("本物の Safari の 3 つのタブで部屋を作って入り、3 ラウ�
     await s.waitText("最終結果");
     await s.waitText("1 位");
   }
+});
+
+/**
+ * アプリから切り離した最小の再現：video に映像を流し、フレームを canvas に写して JPEG にする。
+ * source は camera（Safari の getUserMedia。自動操作中は Safari の用意する映像）か canvas（captureStream）。
+ * race は StrictMode の二重実行を真似て、取りやめた起動の後始末をあとの起動の途中に挟む。
+ */
+const MEDIA_PROBE = `
+  const [source, race] = arguments;
+  const done = arguments[arguments.length - 1];
+  const log = [];
+  const t0 = performance.now();
+  const note = (m) => log.push(Math.round(performance.now() - t0) + 'ms ' + m);
+  const canvasStream = () => {
+    const c = document.createElement('canvas'); c.width = 640; c.height = 480;
+    const ctx = c.getContext('2d');
+    const draw = () => { ctx.fillStyle = '#00a040'; ctx.fillRect(0, 0, 640, 480); ctx.fillStyle = '#fff'; ctx.fillText(String(Date.now()), 20, 30); };
+    draw(); setInterval(draw, 100);
+    return c.captureStream(10);
+  };
+  const open = async () => source === 'camera'
+    ? navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+    : canvasStream();
+  const toBlob = (c, type) => new Promise((r) => c.toBlob((b) => r(b ? b.size : null), type, 0.8));
+  (async () => {
+    const video = document.createElement('video');
+    video.muted = true; video.playsInline = true; video.autoplay = false;
+    document.body.append(video);
+    for (const e of ['loadstart', 'emptied', 'abort', 'loadedmetadata', 'loadeddata', 'canplay', 'playing', 'pause', 'suspend', 'stalled', 'waiting', 'error'])
+      video.addEventListener(e, () => note('event ' + e + ' rs=' + video.readyState + ' ' + video.videoWidth + 'x' + video.videoHeight));
+    let first;
+    if (race) {
+      // 取りやめた起動：先に取ったストリームを video に入れてから止める（修正前の startCamera の動き）
+      first = await open();
+      note('first tracks ' + first.getVideoTracks().map((t) => t.label + ' ' + t.readyState).join());
+    }
+    const stream = await open();
+    const track = stream.getVideoTracks()[0];
+    note('track ' + (track && (track.label + ' ' + track.readyState + ' ' + JSON.stringify(track.getSettings()))));
+    video.srcObject = stream;
+    const playing = video.play().then(() => 'ok', (e) => e.name + ': ' + e.message);
+    if (race) {
+      video.srcObject = first;
+      const p2 = video.play().then(() => 'ok', (e) => e.name + ': ' + e.message);
+      for (const t of first.getTracks()) t.stop();
+      if (video.srcObject === first) video.srcObject = null;
+      note('race first play ' + (await p2));
+      video.srcObject = stream;
+      note('replay ' + (await video.play().then(() => 'ok', (e) => e.name + ': ' + e.message)));
+    }
+    note('play ' + (await playing));
+    const deadline = Date.now() + 5000;
+    while (!(video.readyState >= 2 && video.videoWidth > 0) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
+    note('frame ' + video.readyState + ' ' + video.videoWidth + 'x' + video.videoHeight);
+    const c = document.createElement('canvas');
+    c.width = video.videoWidth; c.height = video.videoHeight;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(video, 0, 0, c.width, c.height);
+    let pixel;
+    try { pixel = Array.from(ctx.getImageData(c.width >> 1, c.height >> 1, 1, 1).data).join(','); }
+    catch (e) { pixel = e.name; }
+    note('pixel ' + pixel);
+    note('toBlob jpeg ' + (await toBlob(c, 'image/jpeg')));
+    note('toBlob png ' + (await toBlob(c, 'image/png')));
+    try { note('toDataURL jpeg ' + c.toDataURL('image/jpeg', 0.8).length); } catch (e) { note('toDataURL ' + e.name); }
+    // 写し先が別の canvas でも同じか（アプリは captureFrame の canvas を encodeJpeg でもう一度描き直す）
+    const c2 = document.createElement('canvas'); c2.width = c.width; c2.height = c.height;
+    c2.getContext('2d').drawImage(c, 0, 0);
+    note('toBlob jpeg (redrawn) ' + (await toBlob(c2, 'image/jpeg')));
+    for (const t of stream.getTracks()) t.stop();
+    video.remove();
+  })().then(() => done(log), (e) => { note('threw ' + e.name + ': ' + e.message); done(log); });
+`;
+
+// 記録だけ（失敗にはしない）：ゲームの撮影で使う経路が、この Safari と CI の上でどう振る舞うかを残す。
+test("記録：Safari で映像を video に流して JPEG にできるか", async ({ baseURL }) => {
+  test.setTimeout(180_000);
+  const s = safari!;
+  const results: Record<string, string[]> = {};
+  for (const [source, race] of [
+    ["canvas", false],
+    ["canvas", true],
+    ["camera", false],
+    ["camera", true],
+  ] as const) {
+    await s.goto(baseURL!);
+    const name = `${source}${race ? " + race" : ""}`;
+    results[name] = await s
+      .execAsync<string[]>(MEDIA_PROBE, source, race)
+      .catch((e) => [String(e)]);
+    console.log(`[safari] media ${name}: ${JSON.stringify(results[name])}`);
+  }
+  // 裏のタブ：映像を流し始めてすぐ別のタブを前に出し、3 秒後に戻る
+  await s.goto(baseURL!);
+  const front = await s.currentWindow();
+  await s.exec(
+    `window.__bg = null; (async () => { const run = new Function(${JSON.stringify(
+      MEDIA_PROBE.replace(
+        "const done = arguments[arguments.length - 1];",
+        "const done = (v) => { window.__bg = v; };",
+      ),
+    )}); run('canvas', false); })();`,
+  );
+  const other = await s.newTab();
+  await s.goto(baseURL!);
+  await new Promise((r) => setTimeout(r, 3000));
+  await s.switchTo(front);
+  results["canvas in background tab"] = await s
+    .waitFor("background probe", () => s.exec<string[] | null>("return window.__bg"))
+    .catch((e) => [String(e)]);
+  console.log(
+    `[safari] media canvas in background tab: ${JSON.stringify(results["canvas in background tab"])}`,
+  );
+  void other;
+  await test.info().attach("media.json", {
+    body: JSON.stringify(results, null, 2),
+    contentType: "application/json",
+  });
 });
