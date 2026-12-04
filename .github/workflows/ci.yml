@@ -98,7 +98,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh extension install github/gh-actions-lock --pin v0.1.6
+          gh extension install github/gh-actions-lock --pin v0.5.1
           gh actions-lock
           if ! git diff --exit-code -- .github/workflows/actions.lock; then
             echo "::error::actions.lock がワークフローと違います。gh actions-lock を実行して差分をコミットしてください。"
