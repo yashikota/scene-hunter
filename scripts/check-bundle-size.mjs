@@ -1,6 +1,7 @@
 // ビルドした画面（dist/client）の JS と CSS の大きさ（gzip 後）を測り、予算を超えたら失敗にする。
 // CI の Build の後に動かす（pnpm build の後で node scripts/check-bundle-size.mjs）。
 // 予算は測った値に 1 割ほどの余裕を足して置く。意図して大きくしたときは、ここの数字を上げる。
+// 2026-12-04 の実測：JS 合計 461.0 KB、最大の JS 143.0 KB（r.$code）、CSS 5.8 KB
 import { readdirSync, readFileSync, statSync, appendFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -9,11 +10,11 @@ const ROOT = "dist/client";
 const KB = 1024;
 const BUDGET = {
   /** 画面の JS の合計 */
-  totalJs: 400 * KB,
-  /** いちばん大きい JS 1 本（最初に読む本体のはず） */
-  largestJs: 250 * KB,
+  totalJs: 510 * KB,
+  /** いちばん大きい JS 1 本 */
+  largestJs: 160 * KB,
   /** CSS の合計 */
-  totalCss: 40 * KB,
+  totalCss: 7 * KB,
 };
 
 function walk(dir) {
