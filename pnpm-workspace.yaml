@@ -2,5 +2,10 @@ allowBuilds:
   esbuild: true
   sharp: true
   workerd: true
-patchedDependencies:
-  void@1.1.11: patches/void@1.1.11.patch
+minimumReleaseAgeExclude:
+  - "@void/deploy-cloudflare@1.13.1"
+  - "@void/deploy-core@1.13.1"
+  - "@void/edge@1.13.1"
+  - "@void/isr@1.13.1"
+  - "@void/platform@1.13.1"
+  - void@1.13.1
