@@ -1,9 +1,10 @@
+import { isRecord } from "../../shared/guards";
 import { fitWithin } from "./encode";
 
 export type CameraError = "denied" | "unavailable";
 
 function toCameraError(e: unknown): CameraError {
-  const name = e instanceof Error ? e.name : (e as { name?: string } | null)?.name;
+  const name = isRecord(e) ? e["name"] : undefined;
   return name === "NotAllowedError" || name === "SecurityError" ? "denied" : "unavailable";
 }
 

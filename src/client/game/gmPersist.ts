@@ -1,4 +1,6 @@
-import type { GmState } from "./gmMachine";
+import * as v from "valibot";
+import { parseJson } from "../../shared/guards";
+import { GmStateSchema, type GmState } from "./gmMachine";
 
 // GM がページを再読み込みしても同じラウンドを続けられるよう、状態と gm/{epoch} の続き番号を保存する。
 // 保存先は差し替えられる（既定は localStorage）。保存できなくても（容量超過、ストレージ無効など）ゲームは止めない。
@@ -21,7 +23,7 @@ const linkKey = (room: string) => `sh:gmlink:${room}`;
 function read(storage: KeyValueStorage | null, key: string): unknown {
   try {
     const raw = storage?.getItem(key) ?? null;
-    return raw === null ? null : (JSON.parse(raw) as unknown);
+    return raw === null ? null : parseJson(raw);
   } catch {
     return null;
   }
@@ -49,33 +51,22 @@ export function saveGm(room: string, s: GmState, storage = defaultStorage()): vo
 
 /** 無い、または壊れていれば null。 */
 export function loadGm(room: string, storage = defaultStorage()): GmState | null {
-  const s = read(storage, keyOf(room));
-  if (typeof s !== "object" || s === null) return null;
-  const o = s as Partial<GmState>;
-  if (typeof o.phase !== "string" || typeof o.players !== "object" || o.players === null)
-    return null;
-  return s as GmState;
+  const parsed = v.safeParse(GmStateSchema, read(storage, keyOf(room)));
+  return parsed.success ? parsed.output : null;
 }
 
 /** gm/{epoch} の epoch と、イベントとスナップショットそれぞれの最後の seq。GM の状態と一緒に保存する。 */
-export interface Link {
-  epoch: number;
-  eventSeq: number;
-  snapshotSeq: number;
-}
+const LinkSchema = v.object({
+  epoch: v.pipe(v.number(), v.integer()),
+  eventSeq: v.pipe(v.number(), v.integer()),
+  snapshotSeq: v.pipe(v.number(), v.integer()),
+});
+export type Link = v.InferOutput<typeof LinkSchema>;
 
 /** 無い、または壊れていれば最初から。 */
 export function loadLink(room: string, storage = defaultStorage()): Link {
-  const o = read(storage, linkKey(room)) as Partial<Link> | null;
-  if (
-    o &&
-    Number.isInteger(o.epoch) &&
-    Number.isInteger(o.eventSeq) &&
-    Number.isInteger(o.snapshotSeq)
-  ) {
-    return o as Link;
-  }
-  return { epoch: 0, eventSeq: -1, snapshotSeq: -1 };
+  const parsed = v.safeParse(LinkSchema, read(storage, linkKey(room)));
+  return parsed.success ? parsed.output : { epoch: 0, eventSeq: -1, snapshotSeq: -1 };
 }
 
 export function saveLink(room: string, link: Link, storage = defaultStorage()): void {

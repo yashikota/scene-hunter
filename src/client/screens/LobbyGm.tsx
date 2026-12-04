@@ -18,6 +18,7 @@ import type { Locale } from "../../shared/locales";
 import { EditableName } from "./Rename";
 import { RoleSwitch } from "./RoleSwitch";
 import { RulesButton } from "./Rules";
+import type { HostRole } from "../../shared/cert";
 
 export interface LobbyMember {
   pid: string;
@@ -51,7 +52,7 @@ export function PlayerTiles({
   self,
 }: {
   gmName: string;
-  hostRole?: "gm" | "admin" | undefined;
+  hostRole?: HostRole | undefined;
   players: readonly LobbyMember[];
   /** プレイヤーとして見ているときの自分の pid。 */
   meId?: string;
@@ -116,8 +117,8 @@ export function LobbyLanguage({ locale, onLocale }: LobbyLanguageProps) {
 }
 
 export interface LobbyGmProps {
-  role?: "gm" | "admin";
-  onSwitchRole?(role: "gm" | "admin"): Promise<void>;
+  role?: HostRole;
+  onSwitchRole?(role: HostRole): Promise<void>;
   code: string;
   gmName: string;
   players: readonly LobbyMember[];

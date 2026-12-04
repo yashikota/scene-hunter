@@ -429,7 +429,7 @@ export function keepSubscribed(
   };
 }
 
-const MAX_AGE = 60_000 as Moq.Time.Milli;
+const MAX_AGE = Moq.Time.Milli(60_000);
 
 /** @moq/net を使う本番の connector。WebSocket へのフォールバックはしない。 */
 export function createMoqNetConnector(): MoqConnector {
@@ -489,7 +489,7 @@ export function createMoqNetConnector(): MoqConnector {
             new Promise<never>((_, reject) =>
               controller.signal.addEventListener(
                 "abort",
-                () => reject(controller.signal.reason as unknown),
+                () => reject(abortReason(controller.signal)),
                 {
                   once: true,
                 },
@@ -575,7 +575,7 @@ class MoqNetConnection implements MoqConnection {
         }
         sub = active.track(track).subscribe({
           priority: 0,
-          ...(opts.maxAgeMs ? { maxAge: opts.maxAgeMs as Moq.Time.Milli } : {}),
+          ...(opts.maxAgeMs ? { maxAge: Moq.Time.Milli(opts.maxAgeMs) } : {}),
         });
         if (cancelled) return sub.close();
         for (;;) {
@@ -633,4 +633,10 @@ class MoqNetConnection implements MoqConnection {
     this.local.close();
     this.remote.close();
   }
+}
+
+/** 取り消しの理由。AbortSignal.reason は any なので unknown として受け取り直す。 */
+function abortReason(signal: AbortSignal): unknown {
+  const reason: unknown = signal.reason;
+  return reason;
 }

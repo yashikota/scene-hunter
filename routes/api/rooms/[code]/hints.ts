@@ -29,7 +29,7 @@ export const POST = defineHandler.withValidator({
     const { image, locales } = await loadHintInput(
       {
         ...d,
-        photos: (c.env as { STORAGE: R2Bucket }).STORAGE,
+        photos: c.env.STORAGE,
         allow: (key) => allow(rl, key),
       },
       bearer(c),

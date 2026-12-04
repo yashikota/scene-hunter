@@ -1,3 +1,5 @@
+import { isOneOf } from "./guards";
+
 export const LOCALES = [
   "ja",
   "en",
@@ -28,7 +30,7 @@ export const LOCALE_NAMES: Record<Locale, string> = {
 };
 
 export function isLocale(x: unknown): x is Locale {
-  return typeof x === "string" && (LOCALES as readonly string[]).includes(x);
+  return isOneOf(LOCALES, x);
 }
 
 const HANS_REGIONS = new Set(["CN", "SG"]);

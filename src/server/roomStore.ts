@@ -1,4 +1,5 @@
 import type { Locale } from "../shared/locales";
+import type { HostRole } from "../shared/cert";
 
 export interface RoomRecord {
   code: string;
@@ -12,7 +13,7 @@ export interface RoomRecord {
   gmPid: string;
   adminPid?: string | undefined;
   /** GM 未指定の管理者がロビーを配信するときは admin。 */
-  hostRole?: "gm" | "admin" | undefined;
+  hostRole?: HostRole | undefined;
   /** 現在の GM になった時刻（UNIX 秒）。これより前に発行された交代証は使えない。 */
   gmSince: number;
 }

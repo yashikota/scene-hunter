@@ -64,7 +64,7 @@ export function PlayerTurn(props: PlayerTurnProps) {
   const capturingRef = useRef(false);
   /** 作った写真の URL。前の提出の写真を出し続けるため、画面を離れるときにまとめて片付ける。 */
   const urls = useRef<string[]>([]);
-  const blocked = cam.state === "denied" || cam.state === "unavailable";
+  const blockedBy = cam.state === "denied" || cam.state === "unavailable" ? cam.state : null;
   const remaining = remainingSec(turnStartedLocalAt, limitSec, now);
   const resubmitsLeft = Math.max(0, MAX_RESUBMITS - (props.resubmits ?? 0));
 
@@ -185,7 +185,7 @@ export function PlayerTurn(props: PlayerTurnProps) {
 
   return (
     <>
-      <div hidden={blocked}>
+      <div hidden={blockedBy !== null}>
         <Screen title={m.round_label({ round, rounds })}>
           <TopBar left={m.round_label({ round, rounds })} right={<RoomBadge code={code} />} />
           <div style={{ textAlign: "center" }}>
@@ -233,9 +233,7 @@ export function PlayerTurn(props: PlayerTurnProps) {
           {retaking && <Button onClick={cancelResubmit}>{m.cancel_retake()}</Button>}
         </Screen>
       </div>
-      {blocked && (
-        <CameraBlocked reason={cam.state as "denied" | "unavailable"} onRetry={cam.retry} />
-      )}
+      {blockedBy !== null && <CameraBlocked reason={blockedBy} onRetry={cam.retry} />}
     </>
   );
 }

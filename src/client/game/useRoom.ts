@@ -33,6 +33,7 @@ import {
   roomStatus,
   type RoomActions,
 } from "./roomActions";
+import type { Role } from "../../shared/cert";
 
 // 部屋の画面が使う 1 つの入り口。役割（GM / プレイヤー）に応じて GmEngine か PlayerEngine を回し、
 // 画面には同じ形の表示モデル（PlayerView）と操作（actions）を渡す。
@@ -45,7 +46,7 @@ import {
 // カメラと JPEG への変換（Task 16）は画面側で足す。
 
 export interface Room {
-  role: "gm" | "player" | "admin";
+  role: Role;
   /** label は画面に出す名前（同じ名前の人がいれば「(2)」が付く）、name は自分で付けた名前。 */
   me: { pid: string; label: string; name: string };
   /** GM の名前（参加証の名前）。まだ分からなければ空文字。 */

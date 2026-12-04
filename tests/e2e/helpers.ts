@@ -1,4 +1,5 @@
 import { devices, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import type { HostRole } from "../../src/shared/cert";
 
 // e2e テストの共通の操作。1 人 = 1 つのブラウザコンテキスト（鍵と sessionStorage を分ける）。
 
@@ -38,7 +39,7 @@ export function roomCode(page: Page): string {
 }
 
 /** トップから部屋を作り、GM のロビーまで進む。部屋の番号を返す。 */
-export async function createRoom(gm: Person, role: "gm" | "admin" = "gm"): Promise<string> {
+export async function createRoom(gm: Person, role: HostRole = "gm"): Promise<string> {
   const { page } = gm;
   await page.goto("/");
   await page.getByRole("button", { name: "部屋を作る" }).click();

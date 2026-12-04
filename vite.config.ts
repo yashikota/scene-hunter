@@ -72,8 +72,15 @@ export default defineConfig({
       "react/react-in-jsx-scope": "off",
       // props の関数は interface のメソッド記法で書いており、this を使わないので外して呼んでよい
       "typescript/unbound-method": "off",
-      // as による型の絞り込みは、外から来る値（JSON、Cloudflare の env）を扱うので使う
-      "typescript/no-unsafe-type-assertion": "off",
+      // any と as（型の言い張り）は使わない。外から来る値（JSON、env）は unknown で受けて、確かめてから使う。
+      // as const だけは型を狭めるだけなので許す
+      "typescript/no-explicit-any": "error",
+      "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
+      "typescript/no-unsafe-assignment": "error",
+      "typescript/no-unsafe-member-access": "error",
+      "typescript/no-unsafe-call": "error",
+      "typescript/no-unsafe-return": "error",
+      "typescript/no-unsafe-argument": "error",
       // 役割（status、alert など）を明示する書き方を残す
       "jsx-a11y/prefer-tag-over-role": "off",
       // 小さなヘルパーを使う場所の近くに置く書き方を許す
@@ -116,14 +123,9 @@ export default defineConfig({
     },
     overrides: [
       {
-        // アプリ本体（画面、サーバー、共有のコード）は any を広げない、await しない async を作らない
+        // アプリ本体（画面、サーバー、共有のコード）は await しない async を作らない
         files: ["src/**", "routes/**", "crons/**"],
         rules: {
-          "typescript/no-unsafe-assignment": "error",
-          "typescript/no-unsafe-member-access": "error",
-          "typescript/no-unsafe-call": "error",
-          "typescript/no-unsafe-return": "error",
-          "typescript/no-unsafe-argument": "error",
           "typescript/require-await": "error",
         },
       },

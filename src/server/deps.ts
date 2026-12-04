@@ -33,7 +33,7 @@ export function e2eMode(c: Context): boolean {
 
 export async function roomDeps(c: Context): Promise<RoomDeps> {
   // void/kv は JSON を自動で変換するクライアントなので、roomStore には素の binding を渡す。
-  const bindings = c.env as { KV: KVNamespace; STORAGE: R2Bucket };
+  const bindings = c.env;
   const e2e = e2eMode(c) ? createE2eRelay(env.SH_E2E_RELAY_URL ?? E2E_RELAY_URL) : null;
   return {
     relay:
@@ -54,7 +54,7 @@ export async function roomDeps(c: Context): Promise<RoomDeps> {
 }
 
 export function photoDeps(c: Context): PhotoDeps {
-  const bindings = c.env as { KV: KVNamespace; STORAGE: R2Bucket };
+  const bindings = c.env;
   return {
     presigner: e2eMode(c)
       ? createE2ePresigner({
@@ -90,9 +90,7 @@ export function limiter(c: Context, name: LimiterName): Limiter {
     if (!l) e2eLimiters.set(name, (l = createMemoryLimiter(E2E_LIMITS[name])));
     return l;
   }
-  const l = (c.env as Partial<Record<string, Limiter>>)[name];
-  if (!l) throw new Error(`rate limiter binding ${name} is missing`);
-  return l;
+  return c.env[name];
 }
 
 export function clientIp(c: Context): string {

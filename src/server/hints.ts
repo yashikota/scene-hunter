@@ -23,6 +23,7 @@
  * - TODO(未確認): ai.provider('qwen') が AI Gateway 経由でこの base URL に届くか。
  *   届かない場合は QWEN_BASE_URL を直接 fetch する形に変える（呼び出し側は変わらない）。
  */
+import { isRecord, parseJson } from "../shared/guards";
 import { LOCALE_NAMES } from "../shared/locales";
 import type { HintTexts, Locale } from "../shared/locales";
 
@@ -71,7 +72,8 @@ export function multiHintSchema(locales: readonly Locale[]) {
 
 /** 言語が 2 つ以上のときのプロンプト。先頭の言語で書かせ、残りの言語へ意味を変えずに訳させる。 */
 export function buildMultiHintPrompt(locales: readonly Locale[]): string {
-  const [base, ...rest] = locales as [Locale, ...Locale[]];
+  const [base, ...rest] = locales;
+  if (base === undefined) throw new Error("locales must not be empty");
   const keys = locales.map((l) => `"${l}" (${languageName(l)})`).join(", ");
   const example = `{${locales.map((l) => `"${l}": "..."`).join(", ")}}`;
   return [
@@ -102,10 +104,7 @@ export function buildHintPrompt(locale: Locale): string {
 }
 
 export function isQuotaError(e: unknown): boolean {
-  if (typeof e === "object" && e !== null) {
-    const o = e as { status?: unknown; statusCode?: unknown };
-    if (o.status === 429 || o.statusCode === 429) return true;
-  }
+  if (isRecord(e) && (e["status"] === 429 || e["statusCode"] === 429)) return true;
   const msg = e instanceof Error ? e.message : typeof e === "string" ? e : "";
   return /neurons|\b4006\b|daily free allocation/i.test(msg);
 }
@@ -141,13 +140,17 @@ function messages(image: Uint8Array, locales: readonly Locale[]) {
 
 /** Workers AI の応答（{ response } か chat completion）と Qwen の応答から、hints の中身を取り出す。 */
 function rawHints(result: unknown): unknown {
-  const r = result as {
-    response?: unknown;
-    choices?: { message?: { content?: unknown } }[];
-  } | null;
-  let v: unknown = r?.response ?? r?.choices?.[0]?.message?.content;
-  if (typeof v === "string") v = JSON.parse(v);
-  return (v as { hints?: unknown } | null)?.hints;
+  if (!isRecord(result)) return undefined;
+  let body = result["response"] ?? chatContent(result["choices"]);
+  if (typeof body === "string") body = parseJson(body);
+  return isRecord(body) ? body["hints"] : undefined;
+}
+
+/** chat completion の choices[0].message.content。 */
+function chatContent(choices: unknown): unknown {
+  const first: unknown = Array.isArray(choices) ? choices[0] : undefined;
+  const message = isRecord(first) ? first["message"] : undefined;
+  return isRecord(message) ? message["content"] : undefined;
 }
 
 const nonEmpty = (h: unknown): h is string => typeof h === "string" && h.trim() !== "";
@@ -157,7 +160,7 @@ function extractMultiHints(result: unknown, locales: readonly Locale[]): HintTex
   const hints = rawHints(result);
   if (!Array.isArray(hints) || hints.length !== 5) throw new Error("hints must be 5 items");
   return hints.map((h: unknown) => {
-    const o = (typeof h === "object" && h !== null ? h : {}) as Record<string, unknown>;
+    const o = isRecord(h) ? h : {};
     const texts: HintTexts = {};
     for (const l of locales) {
       const t = Object.hasOwn(o, l) ? o[l] : undefined;

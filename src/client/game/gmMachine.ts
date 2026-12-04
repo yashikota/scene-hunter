@@ -1,7 +1,17 @@
 import type { TransferCert } from "../../shared/cert";
-import { uniqueLocales, type HintTexts, type Locale } from "../../shared/locales";
-import type { GmEventBody, GmSnapshot, LobbyPlayer, Phase, Total } from "../../shared/protocol";
-import { MAX_RESUBMITS, scoreRound, type RoundScore } from "../../shared/scoring";
+import * as v from "valibot";
+import { LOCALES, uniqueLocales, type HintTexts, type Locale } from "../../shared/locales";
+import {
+  PhaseSchema,
+  RoundScoreSchema,
+  TotalSchema,
+  type GmEventBody,
+  type GmSnapshot,
+  type LobbyPlayer,
+  type Phase,
+  type Total,
+} from "../../shared/protocol";
+import { MAX_RESUBMITS, scoreRound } from "../../shared/scoring";
 
 /**
  * ゲームを始めるのに要る、GM のほかのプレイヤーの数（GM を入れて 3 人から）。通信が切れたらしい人は数えない。
@@ -30,66 +40,79 @@ const PHASE_ORDER: readonly Phase[] = [
   "final",
 ];
 
-interface GmPlayer {
-  name: string;
-  /** 同じ名前の人と区別するための表示名（例：「はるか (2)」）。 */
-  label: string;
-  joinedAt: { round: number; phase: Phase };
-  total: number;
-  streak: number;
-  /** 画面の言語（join で届く。古い端末からは届かない）。ゲーム開始時にヒントの言語一覧へ入れる。 */
-  locale?: Locale;
-  /** しばらくメッセージが届いていない（GmEngine が決める）。全員提出の判定と未提出の一覧から外す。得点は残す。 */
-  away?: boolean;
-}
+const stamp = v.object({ at: v.number(), hash: v.string() });
+const counts = v.record(v.string(), v.number());
 
-export interface GmState {
-  room: string;
-  gmPid: string;
-  locale: Locale;
-  rounds: number;
-  limitSec: number;
-  phase: Phase;
+const GmPlayerSchema = v.object({
+  name: v.string(),
+  /** 同じ名前の人と区別するための表示名（例：「はるか (2)」）。 */
+  label: v.string(),
+  joinedAt: v.object({ round: v.number(), phase: PhaseSchema }),
+  total: v.number(),
+  streak: v.number(),
+  /** 画面の言語（join で届く。古い端末からは届かない）。ゲーム開始時にヒントの言語一覧へ入れる。 */
+  locale: v.optional(v.picklist(LOCALES)),
+  /** しばらくメッセージが届いていない（GmEngine が決める）。全員提出の判定と未提出の一覧から外す。得点は残す。 */
+  away: v.optional(v.boolean()),
+});
+
+/** GM の状態。再読み込みの後に保存から戻すとき（gmPersist）に、この形で確かめる。 */
+export const GmStateSchema = v.object({
+  room: v.string(),
+  gmPid: v.string(),
+  locale: v.picklist(LOCALES),
+  rounds: v.number(),
+  limitSec: v.number(),
+  phase: PhaseSchema,
   /** ロビーでは 0、ゲーム中は 1〜rounds。 */
-  round: number;
-  gameId: string | null;
-  players: Record<string, GmPlayer>;
+  round: v.number(),
+  gameId: v.nullable(v.string()),
+  players: v.record(v.string(), GmPlayerSchema),
   /**
    * 部屋を出た pid。以後この pid のメッセージはすべて無視する（保存が古ければ無い）。
    * ロビーで出た人は players からも消す。ゲームの途中で出た人は、それまでの得点で順位に残すため players に残す。
    */
-  left?: string[] | undefined;
-  gmPhotoKey: string | null;
+  left: v.optional(v.array(v.string())),
+  gmPhotoKey: v.nullable(v.string()),
   /** player_turn を送った時刻（GM の時計）。撮影秒数 t の起点。 */
-  turnStartedAt: number | null;
+  turnStartedAt: v.nullable(v.number()),
   /** gameLocales の先頭の言語のヒント。 */
-  hints: string[];
+  hints: v.array(v.string()),
   /** hints と同じ並びの、言語ごとのヒント（1 言語だけのゲームや保存が古ければ無い）。 */
-  hintTexts?: HintTexts[] | undefined;
+  hintTexts: v.optional(v.array(v.record(v.picklist(LOCALES), v.string()))),
   /**
    * ゲームを始めたときの参加者の画面の言語の一覧（先頭は GM の言語）。ヒントはこの全言語で作る。
    * ゲームの途中では変えない。ロビーと保存が古ければ無い。
    */
-  gameLocales?: Locale[] | undefined;
-  hintsSent: number;
-  shutters: Record<string, { at: number; hash: string }>;
-  submissions: Record<string, { key: string; at: number }>;
+  gameLocales: v.optional(v.array(v.picklist(LOCALES))),
+  hintsSent: v.number(),
+  shutters: v.record(v.string(), stamp),
+  submissions: v.record(v.string(), v.object({ key: v.string(), at: v.number() })),
   /**
    * 提出した後に撮り直した写真の shutter（まだ submit が届いていないもの）。submit が届いたら shutters に移し、
    * 前の提出と入れ替える。届くまでは前の提出がそのまま有効（保存が古ければ無い）。
    */
-  retakes?: Record<string, { at: number; hash: string }>;
+  retakes: v.optional(v.record(v.string(), stamp)),
   /** 出し直した回数（保存が古ければ無い）。得点から減点する。 */
-  resubmits?: Record<string, number>;
-  photoValid: Record<string, boolean>;
-  picks: string[];
-  results: { gmPhotoUrl: string; photos: { pid: string; url: string; valid: boolean }[] } | null;
-  lastRanking: { round: number; scores: RoundScore[]; totals: Total[] } | null;
+  resubmits: v.optional(counts),
+  photoValid: v.record(v.string(), v.boolean()),
+  picks: v.array(v.string()),
+  results: v.nullable(
+    v.object({
+      gmPhotoUrl: v.string(),
+      photos: v.array(v.object({ pid: v.string(), url: v.string(), valid: v.boolean() })),
+    }),
+  ),
+  lastRanking: v.nullable(
+    v.object({ round: v.number(), scores: v.array(RoundScoreSchema), totals: v.array(TotalSchema) }),
+  ),
   /** 解散したら true。以後のアクションはすべて無視する。 */
-  dissolved: boolean;
+  dissolved: v.boolean(),
   /** 送信側が使う通し番号。gmReduce は触らない。 */
-  seq: number;
-}
+  seq: v.number(),
+});
+export type GmState = v.InferOutput<typeof GmStateSchema>;
+type GmPlayer = v.InferOutput<typeof GmPlayerSchema>;
 
 export type GmAction =
   /** 参加の知らせ。ロビーで、もう居る人から別の名前で届いたら、名前を変えたとみなす。 */

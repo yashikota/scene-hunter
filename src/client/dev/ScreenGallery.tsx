@@ -44,7 +44,8 @@ const params = new URLSearchParams(location.search);
  * 写真を /__sample/*.jpg（撮影のときに風景の画像を返す）にし、名前をその言語のふつうの名前にする。
  */
 const SAMPLE = params.has("sample");
-const SAMPLE_LOCALE: Locale = isLocale(params.get("lang")) ? (params.get("lang") as Locale) : "ja";
+const SAMPLE_LANG = params.get("lang");
+const SAMPLE_LOCALE: Locale = isLocale(SAMPLE_LANG) ? SAMPLE_LANG : "ja";
 /** GM のお題の写真。 */
 const gmPhoto = () => (SAMPLE ? "/__sample/topic.jpg" : svgPhoto(200));
 /** プレイヤー i の写真（自分の写真は i = 1）。 */

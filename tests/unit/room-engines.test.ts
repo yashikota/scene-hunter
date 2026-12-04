@@ -15,7 +15,7 @@ import {
   TRANSFER_GRACE_MS,
 } from "../../src/client/game/playerEngine";
 import { newGameId } from "../../src/client/game/ids";
-import { issueCert, issueTransfer, type Cert } from "../../src/shared/cert";
+import { issueCert, issueTransfer, type Cert, type Role } from "../../src/shared/cert";
 import { FakeRelay, flush } from "./fakeMoq";
 import { PLAYER_TRACK_MAX_AGE_MS } from "../../src/client/moq/gmInbox";
 import { makeIdentities, ROOM } from "./moqKeys";
@@ -24,7 +24,7 @@ import { seal } from "../../src/shared/envelope";
 
 type Identity = Awaited<ReturnType<Awaited<ReturnType<typeof makeIdentities>>["mk"]>>;
 
-const meOf = (id: Identity, role: "gm" | "player" | "admin", seq = 0): Me => ({
+const meOf = (id: Identity, role: Role, seq = 0): Me => ({
   code: ROOM,
   pid: id.cert.body.pid,
   name: id.cert.body.name,

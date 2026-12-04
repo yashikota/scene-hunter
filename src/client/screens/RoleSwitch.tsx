@@ -1,20 +1,21 @@
 import { useId, useState } from "react";
 import { m } from "../paraglide/messages";
 import { Button } from "../ui/Button";
+import type { HostRole } from "../../shared/cert";
 
 export function RoleSwitch({
   role,
   onSwitch,
   disabled = false,
 }: {
-  role: "gm" | "admin";
-  onSwitch(role: "gm" | "admin"): Promise<void>;
+  role: HostRole;
+  onSwitch(role: HostRole): Promise<void>;
   disabled?: boolean;
 }) {
   const descriptionId = useId();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const choose = async (next: "gm" | "admin") => {
+  const choose = async (next: HostRole) => {
     if (next === role || busy || disabled) return;
     setBusy(true);
     setFailed(false);

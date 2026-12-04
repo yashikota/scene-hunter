@@ -1,5 +1,7 @@
+import * as v from "valibot";
 import { fetch } from "void/client";
-import type { Cert, TransferCert } from "../shared/cert";
+import type { Cert, TransferCert, HostRole } from "../shared/cert";
+import { httpStatusOf, isRecord } from "../shared/guards";
 import type { HintTexts, Locale } from "../shared/locales";
 
 export interface Joined {
@@ -15,11 +17,9 @@ export interface Joined {
   gmPid: string;
 }
 
-export interface RoundPhoto {
-  pid: string;
-  key: string;
-  url: string;
-}
+const RoundPhotoSchema = v.object({ pid: v.string(), key: v.string(), url: v.string() });
+export type RoundPhoto = v.InferOutput<typeof RoundPhotoSchema>;
+const PhotoListSchema = v.object({ photos: v.array(RoundPhotoSchema) });
 
 export type HintsResult =
   /** hints は locales の先頭の言語。texts は言語が 2 つ以上のときだけの、ヒントごとの言語別の文。 */
@@ -36,12 +36,10 @@ const CHECK_RETRIES = 2;
 const CHECK_RETRY_MS = 3000;
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
-const statusOf = (e: unknown): number | undefined =>
-  e instanceof Error ? (e as { status?: number }).status : undefined;
 const sleepMs = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export function createRoom(input: {
-  role?: "gm" | "admin";
+  role?: HostRole;
   name: string;
   pubkey: string;
   locale: Locale;
@@ -69,7 +67,7 @@ export async function joinRoom(
         retry: 0,
       });
     } catch (e) {
-      if (statusOf(e) !== 404 || waited >= JOIN_TIMEOUT_MS) throw e;
+      if (httpStatusOf(e) !== 404 || waited >= JOIN_TIMEOUT_MS) throw e;
       opts.onWaiting?.();
       await sleep(JOIN_RETRY_MS);
     }
@@ -89,9 +87,9 @@ export async function checkRoom(
 ): Promise<void> {
   const sleep = opts.sleep ?? sleepMs;
   for (let retry = 0; ; retry++) {
-    const res = (await fetch("/api/rooms/:code", { params: { code }, retry: 0 })) as unknown;
-    const exists =
-      typeof res === "object" && res !== null ? (res as { exists?: unknown }).exists : undefined;
+    // 本番では GET の 404 が SPA の HTML に差し替わるので、返った型を信じずに形を確かめる。
+    const res: unknown = await fetch("/api/rooms/:code", { params: { code }, retry: 0 });
+    const exists = isRecord(res) ? res["exists"] : undefined;
     if (exists === true) return;
     if (exists !== false) throw new Error("unexpected response from room check");
     if (retry >= CHECK_RETRIES) throw notFound();
@@ -121,15 +119,16 @@ export async function listPhotos(
   token: string,
   query: { gameId: string; round: number },
 ): Promise<RoundPhoto[]> {
-  const res = (await fetch("/api/rooms/:code/photos", {
+  const res: unknown = await fetch("/api/rooms/:code/photos", {
     params: { code },
     headers: auth(token),
     query: { gameId: query.gameId, round: String(query.round) },
     retry: 0,
-  })) as { photos?: unknown } | null;
+  });
   // 本番では GET の 404 が SPA の HTML（200）に差し替わる。形が違う応答は失敗として扱い、呼び出し側にやり直させる
-  if (!Array.isArray(res?.photos)) throw new TypeError("unexpected response from photo list");
-  return res.photos as RoundPhoto[];
+  const parsed = v.safeParse(PhotoListSchema, res);
+  if (!parsed.success) throw new TypeError("unexpected response from photo list");
+  return parsed.output.photos;
 }
 
 /** locales はヒントを作る言語の一覧（先頭がもとの言語）。無ければサーバーが部屋の言語で作る。 */
@@ -149,7 +148,7 @@ export async function requestHints(
     });
     return { ok: true, hints: res.hints, ...(res.texts ? { texts: res.texts } : {}) };
   } catch (e) {
-    const status = statusOf(e);
+    const status = httpStatusOf(e);
     // 通信そのものの失敗（状態なし）も、やり直せる失敗として扱う。
     if (status === undefined) return { ok: false, reason: "failed" };
     if (status === 413) return { ok: false, reason: "too_large" };
@@ -235,7 +234,7 @@ export function becomeAdmin(
 export function switchHostRole(
   code: string,
   token: string,
-  input: { name: string; pubkey: string; role: "gm" | "admin" },
+  input: { name: string; pubkey: string; role: HostRole },
 ): Promise<{ roomToken: string; cert: Cert }> {
   return fetch("/api/rooms/:code/role", {
     method: "POST",

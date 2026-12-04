@@ -1,5 +1,6 @@
 import * as v from "valibot";
-import type { Envelope, EnvelopeVerifier } from "../../shared/envelope";
+import type { EnvelopeVerifier, OpenedBody } from "../../shared/envelope";
+import { parseJson } from "../../shared/guards";
 import {
   GmEventSchema,
   GmSnapshotSchema,
@@ -123,13 +124,7 @@ export function followGm(
   const receive = (w: Watch, epoch: number, bytes: Uint8Array) => {
     queue = queue.then(async () => {
       if (stopped || w.stopped || epoch < current) return;
-      let env: Envelope<{ pid: string; epoch?: unknown }>;
-      try {
-        env = JSON.parse(decoder.decode(bytes)) as typeof env;
-      } catch {
-        return;
-      }
-      const opened = await verifier.open(env);
+      const opened = await verifier.open(parseJson(decoder.decode(bytes)));
       if (stopped || w.stopped || epoch < current) return;
       if (!opened || !isGm(opened.body.pid) || opened.body.epoch !== epoch) {
         if (epoch > current) w.reject?.();
@@ -167,10 +162,10 @@ export function followGm(
     next = watchEpoch(epoch + 1, true);
   };
 
-  const deliver = (body: { pid: string; type?: unknown }) => {
+  const deliver = (body: OpenedBody) => {
     let last = lastSeq.get(body.pid);
     if (!last) lastSeq.set(body.pid, (last = { event: -1, snapshot: -1 }));
-    if (body.type === "snapshot") {
+    if (body["type"] === "snapshot") {
       const r = v.safeParse(GmSnapshotSchema, body);
       if (!r.success || r.output.seq <= last.snapshot) return;
       last.snapshot = r.output.seq;
