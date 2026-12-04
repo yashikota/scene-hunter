@@ -142,6 +142,7 @@ src/client/moq/    MoQ の接続、broadcast の購読
 src/client/screens 画面
 messages/          11 言語の文言（Paraglide）
 tests/unit/        unit テスト（vite-plus test、happy-dom）
+tests/dst/         決定的シミュレーションテスト（メモリの Relay で GM とプレイヤーを回す。docs/dst.md）
 tests/e2e/         手元の moq-relay を使う e2e テストと、axe によるアクセシビリティの点検
 tests/prod/        本番に向けた e2e テスト
 ```
@@ -152,6 +153,7 @@ tests/prod/        本番に向けた e2e テスト
 pnpm install
 pnpm dev          # 手元で起動
 pnpm test         # unit テスト
+pnpm dst          # 決定的シミュレーションテスト（SH_DST_RUNS=回数、SH_DST_SEED=再現するシード）
 pnpm e2e          # e2e テスト（moq-relay を落として起動する）
 pnpm lint && pnpm fmt:check
 ```

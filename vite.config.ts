@@ -56,7 +56,19 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ["tests/unit/**/*.test.{ts,tsx}"],
+    // SH_TEST=dst のときは決定的シミュレーションテスト（tests/dst。pnpm dst）だけを回す
+    include:
+      process.env.SH_TEST === "dst"
+        ? ["tests/dst/**/*.test.ts"]
+        : ["tests/unit/**/*.test.{ts,tsx}"],
+    // DST のメモリの Relay は @moq/net の publisher で中継するので、@moq/net どうしの組み合わせでだけ、
+    // 購読のストリームが SUBSCRIBE_END なしに閉じたと @moq/net の中で投げられる（本番の Relay は Rust 製で起きない）。
+    // ゲームの進み方には関わらないので、これだけは見逃す。ほかの未処理の例外はテストの失敗にする。
+    onUnhandledError: (e) =>
+      !(
+        process.env.SH_TEST === "dst" &&
+        /subscribe stream ended without SUBSCRIBE_END/.test(String(e?.message))
+      ),
     setupFiles: ["tests/unit/setup.ts"],
     // 画面のテスト（happy-dom）で Google Fonts の CSS を取りに行かない
     environmentOptions: {

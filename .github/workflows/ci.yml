@@ -33,6 +33,12 @@ jobs:
         run: pnpm typecheck
       - name: Unit tests
         run: pnpm test
+      # 決定的シミュレーションテスト（tests/dst）。メッセージの届く順番・暗号の終わる順番・回線の切断をシードで変えて、
+      # 本物の GmEngine / PlayerEngine と @moq/net をメモリの Relay の上で回す。落ちたら出るシードで再現できる。
+      - name: DST
+        run: pnpm dst
+        env:
+          SH_DST_RUNS: "100"
       # ビルドだけで起きる失敗（SH_E2E の止め、Paraglide のプラグインの取得、Void のビルド）も拾う。
       # SH_E2E があるとビルドを止めるので、外して実行する。
       - name: Build
