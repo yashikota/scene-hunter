@@ -1247,4 +1247,75 @@ describe("GM 未指定の管理者ロビー", () => {
       player.close();
     }
   });
+  it("交代の知らせを受け損ねても、後から発行された GM の参加証を持つ人が現れたらその人に従う（古いものには従わない）", async () => {
+    const keys = await makeIdentities();
+    const relay = new FakeRelay();
+    const gmId = await keys.mk("gm", "gm", 10);
+    const bobId = await keys.mk("bob", "player");
+    const engine = (id: Identity) =>
+      new GmEngine(meOf(id, "gm"), {
+        connector: relay.connector,
+        verifier: keys.verifier(),
+        privateKey: id.kp.privateKey,
+        now: () => Date.now(),
+      });
+    const gm = engine(gmId);
+    gm.start();
+    const pinned: string[] = [];
+    const bob = new PlayerEngine(meOf(bobId, "player"), {
+      connector: relay.connector,
+      verifier: keys.verifier(),
+      privateKey: bobId.kp.privateKey,
+      serverPub: keys.serverPub,
+      now: () => Date.now(),
+      saveSeq: () => {},
+      saveGmPid: (pid) => pinned.push(pid),
+      onTransferToMe: () => {},
+    });
+    bob.start();
+    await vi.waitFor(() => expect(bob.view.phase).toBe("lobby"));
+    expect(bob.gmPid).toBe("gm");
+    gm.close();
+
+    // 前の GM より前に発行された GM の参加証（古い GM の残り）には従わない
+    const stale = engine(await keys.mk("mallory", "gm", 5));
+    stale.start(gm.epoch);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(bob.gmPid).toBe("gm");
+    stale.close();
+
+    // 交代の知らせは来ないまま、後から GM になった carol が新しい epoch で始める
+    const carol = engine(await keys.mk("carol", "gm", 20));
+    carol.start(stale.epoch);
+    await vi.waitFor(() => expect(bob.gmPid).toBe("carol"));
+    expect(pinned).toEqual(["carol"]);
+    carol.close();
+    bob.close();
+  });
+  it("交代の知らせを流した後は、参加の知らせが来てもロビーの知らせを流し直さない（交代の知らせが古いグループに埋もれないように）", async () => {
+    const keys = await makeIdentities();
+    const relay = new FakeRelay();
+    const gmId = await keys.mk("gm", "gm");
+    const gm = new GmEngine(meOf(gmId, "gm"), {
+      connector: relay.connector,
+      verifier: keys.verifier(),
+      privateKey: gmId.kp.privateKey,
+      now: () => Date.now(),
+    });
+    gm.start();
+    gm.dispatch({ type: "playerJoined", pid: "a", name: "a", at: 0 });
+    const nowSec = Math.floor(Date.now() / 1000);
+    const transfer = await issueTransfer(keys.server.privateKey, {
+      room: ROOM,
+      from: "gm",
+      to: "a",
+      iat: nowSec,
+      exp: nowSec + 600,
+    });
+    gm.dispatch({ type: "transferred", transfer });
+    const before = gm.state;
+    gm.dispatch({ type: "playerJoined", pid: "b", name: "b", at: 0 });
+    expect(gm.state).toBe(before);
+    gm.close();
+  });
 });

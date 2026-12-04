@@ -3,7 +3,7 @@ import { seal } from "../../shared/envelope";
 import type { GmEventBody, GmSnapshot, PlayerEvent } from "../../shared/protocol";
 import { uniqueLocales, type Locale } from "../../shared/locales";
 import { GmInbox } from "../moq/gmInbox";
-import { EVENTS_TRACK, gmPath, STATE_TRACK, PLAYER_PREFIX } from "../moq/paths";
+import { EVENTS_TRACK, GM_PREFIX, gmPath, PLAYER_PREFIX, STATE_TRACK } from "../moq/paths";
 import { MoqSession, type FrameWriter, type MoqConnector } from "../moq/session";
 import {
   gmReduce,
@@ -110,6 +110,11 @@ export class GmEngine {
   #unlisten?: () => void;
   #stopped = false;
   #closed = false;
+  #handOverTimers: ReturnType<typeof setTimeout>[] = [];
+  /** GM を渡した後、交代先の gm/{epoch} の announce を待つ受け取り口。 */
+  #onGmAnnounce?: ((path: string, active: boolean) => void) | undefined;
+  /** 最後に流した交代や解散の知らせ。閉じるまでにつなぎ直したら流し直す。 */
+  #lastWord?: GmEventBody;
   /** gm/{epoch} のセッションが切れていないか。 */
   readonly #linkWatch: LinkWatch;
   #sessionOpenedAt = 0;
@@ -177,7 +182,8 @@ export class GmEngine {
   #open(minEpoch: number, delayMs: number): void {
     this.epoch = Math.max(this.#link.epoch, minEpoch) + 1;
     this.#link.epoch = this.epoch;
-    saveLink(this.#me.code, this.#link, this.#deps.storage);
+    // 止めた後（交代や解散で保存を消した後）は書き戻さない
+    if (!this.#stopped) saveLink(this.#me.code, this.#link, this.#deps.storage);
 
     const session = new MoqSession(this.#me.moqUrl, this.#deps.connector);
     this.#session = session;
@@ -193,6 +199,7 @@ export class GmEngine {
       if (active) this.#listen(pid);
       else this.#inbox?.remove(pid);
     });
+    if (this.#onGmAnnounce) session.announced(this.#onGmAnnounce);
     session.onStatus((st) => {
       this.#linkWatch.set("gm", st);
       if (st === "down") this.#reopen(session);
@@ -201,11 +208,14 @@ export class GmEngine {
     if (delayMs > 0) this.#reconnectTimer = setTimeout(begin, delayMs);
     else begin();
     this.#writeSnapshot();
+    // 交代や解散の知らせを流した後につなぎ直したら、新しい gm/{epoch} にも流し直す（切れていた人に届くように）
+    if (this.#stopped && this.#lastWord) this.#writeEvent(this.#lastWord);
   }
 
   /** gm/{epoch} の接続が切れた。epoch を上げた新しいセッションでつなぎ直す（状態はそのまま続ける）。 */
   #reopen(dropped: MoqSession): void {
-    if (this.#stopped || this.#session !== dropped) return;
+    // 止めた後も、閉じるまで（交代や解散の知らせを残している間）はつなぎ直す
+    if (this.#closed || this.#session !== dropped) return;
     dropped.close();
     const lived = this.#deps.now() - this.#sessionOpenedAt;
     this.#reconnectDelay =
@@ -235,6 +245,9 @@ export class GmEngine {
 
   dispatch(action: GmAction): void {
     if (this.#stopped || (this.#me.role === "admin" && action.type === "start")) return;
+    // 交代の知らせを流した後は何も流さない（後から流したロビーの知らせが events の新しいグループを始めると、
+    // 後から購読した人には最新のグループしか届かず、交代の知らせを読めない）。
+    if (this.#lastWord) return;
     if (action.type === "start") {
       // GM の言語を先頭に（Admin が始めたときは、その言語を次に）。
       const mine = this.#deps.uiLocale?.() ?? this.#me.locale;
@@ -243,7 +256,10 @@ export class GmEngine {
     const step = gmReduce(this.state, action);
     if (step.state === this.state && step.emit.length === 0) return;
     this.state = step.state;
-    for (const e of step.emit) this.#writeEvent(e);
+    for (const e of step.emit) {
+      if (e.type === "transfer" || e.type === "dissolved") this.#lastWord = e;
+      this.#writeEvent(e);
+    }
     saveGm(this.#me.code, this.state, this.#deps.storage);
     this.#writeSnapshot();
     this.#notify();
@@ -289,19 +305,61 @@ export class GmEngine {
   close(lingerMs = 0): void {
     // 2 回目以降は何もしない（先に決めた待ち時間を短くしない）
     if (this.#stopped) return;
+    this.#stop();
+    if (lingerMs > 0) setTimeout(() => void this.#queue.then(() => this.#shut()), lingerMs);
+    else this.#shut();
+  }
+
+  /**
+   * GM を渡した後に閉じる。交代のイベントを交代先が受け取るまで publish を続けたいので、
+   * 交代先の新しい gm/{epoch} の announce が見えてから（早くても minMs 後に）閉じる。
+   * 交代先が一時的に切れていたり再読み込みしていても、戻ってきたときに交代のイベントを受け取れる
+   * （見えないまま maxMs 経ったら諦めて閉じる）。
+   */
+  handOver(minMs: number, maxMs: number): void {
+    if (this.#stopped) return;
+    this.#stop();
+    let seen = false;
+    let lingered = false;
+    const done = () => {
+      if (seen && lingered) void this.#queue.then(() => this.#shut());
+    };
+    this.#onGmAnnounce = (path, active) => {
+      if (!active || !path.startsWith(GM_PREFIX)) return;
+      const n = Number(path.slice(GM_PREFIX.length));
+      // 自分がつなぎ直して上げた epoch より大きいものだけ（交代先は前の epoch を越えて始める）
+      if (!Number.isInteger(n) || n <= this.epoch) return;
+      seen = true;
+      done();
+    };
+    this.#session?.announced(this.#onGmAnnounce);
+    this.#handOverTimers.push(
+      setTimeout(() => {
+        lingered = true;
+        done();
+      }, minMs),
+      setTimeout(() => void this.#queue.then(() => this.#shut()), maxMs),
+    );
+  }
+
+  /** 状態を進めるのをやめる（接続はまだ閉じない）。 */
+  #stop(): void {
     this.#stopped = true;
     for (const t of this.#timers.splice(0)) clearInterval(t);
-    clearTimeout(this.#reconnectTimer);
+    // つなぎ直しの途中でも止めない（交代や解散の知らせは、つながってから書く）。閉じるときに止める。
     this.#linkWatch.close();
     this.#unlisten?.();
     this.#listeners.clear();
-    const shut = () => {
-      this.#closed = true;
-      this.#inbox?.close();
-      this.#session?.close();
-    };
-    if (lingerMs > 0) setTimeout(() => void this.#queue.then(shut), lingerMs);
-    else shut();
+  }
+
+  #shut(): void {
+    if (this.#closed) return;
+    this.#closed = true;
+    for (const t of this.#handOverTimers.splice(0)) clearTimeout(t);
+    clearTimeout(this.#reconnectTimer);
+    this.#onGmAnnounce = undefined;
+    this.#inbox?.close();
+    this.#session?.close();
   }
 
   #listen(pid: string): void {
@@ -427,7 +485,7 @@ export class GmEngine {
     if (this.#groupFrames === 0) this.#groupStartedAt = now;
     this.#groupFrames++;
     const seq = ++this.#link.eventSeq;
-    saveLink(this.#me.code, this.#link, this.#deps.storage);
+    if (!this.#stopped) saveLink(this.#me.code, this.#link, this.#deps.storage);
     // epoch は書く時点のもの（接続が切れて epoch を上げた後に書くフレームも、新しい gm/{epoch} に合わせる）。
     this.#enqueue(
       () => ({
@@ -443,7 +501,10 @@ export class GmEngine {
 
   #writeSnapshot(): void {
     // スナップショットには解散の印が無いので、解散の後に書くと受け手がロビーに戻ってしまう。
-    if (this.#stopped || this.state.dissolved) return;
+    if (this.state.dissolved) return;
+    // 止めた後は書かない。ただし GM を渡した後につなぎ直したときは書く（受け手は state Track の最初の
+    // フレームで新しい gm/{epoch} に乗り換えるので、無いと流し直した交代の知らせを誰も読まない）。
+    if (this.#stopped && this.#lastWord?.type !== "transfer") return;
     const seq = ++this.#link.snapshotSeq;
     saveLink(this.#me.code, this.#link, this.#deps.storage);
     const body: Omit<GmSnapshot, "epoch"> = {

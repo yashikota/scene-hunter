@@ -10,8 +10,9 @@ function toCameraError(e: unknown): CameraError {
 
 /**
  * 背面カメラを優先して起動し、video に映す。失敗は例外にせず error で返す。
- * signal が中断されていたら（StrictMode の二重実行やアンマウントで取りやめた起動）、取れたトラックを止めて
- * video には触らない。触ると、あとから始めた起動の video.play() が AbortError で中断されうる。
+ * signal が中断されていたら（StrictMode の二重実行、アンマウント、retry で取りやめた起動）、取れたトラックを止めて
+ * video には触らない。触ると、あとから始めた起動の映像を外したり、その video.play() を AbortError で中断させたりする
+ * （tests/dst/camera.test.ts で拾える。Safari で見えていた症状）。
  */
 export async function startCamera(
   video: Pick<HTMLVideoElement, "srcObject" | "play">,

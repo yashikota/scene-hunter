@@ -460,9 +460,15 @@ export function needsWebKitWorkaround(userAgent: string, hasWebTransport: boolea
   return appleWebKit && hasWebTransport && !Moq.Connection.isWebTransportSupported();
 }
 
-/** @moq/net を使う本番の connector。WebSocket へのフォールバックはしない。 */
-export function createMoqNetConnector(): MoqConnector {
+/**
+ * @moq/net を使う本番の connector。WebSocket へのフォールバックはしない。
+ * transport を渡すと、WebTransport の代わりにそれでつなぐ（DST はメモリの中の transport と Relay を渡す。tests/dst）。
+ */
+export function createMoqNetConnector(
+  opts: { transport?: (url: string) => WebTransport } = {},
+): MoqConnector {
   const appleWebKit =
+    !opts.transport &&
     typeof navigator !== "undefined" &&
     needsWebKitWorkaround(navigator.userAgent, typeof WebTransport !== "undefined");
   return {
@@ -484,7 +490,12 @@ export function createMoqNetConnector(): MoqConnector {
       );
       let transport: WebTransport | undefined;
       try {
-        transport = appleWebKit ? await openWebKitTransport(url, controller.signal) : undefined;
+        // テスト（DST）では opts.transport でメモリの WebTransport を渡す。
+        transport = opts.transport
+          ? opts.transport(url)
+          : appleWebKit
+            ? await openWebKitTransport(url, controller.signal)
+            : undefined;
         // QUIC の失敗では ready と closed の両方が reject するので、closed の方は未処理にしない。
         void transport?.closed.catch(() => {});
         // 作成済み transport の API は ready を待たない。QUIC 接続の成立前に

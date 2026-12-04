@@ -151,6 +151,34 @@ export default defineConfig({
           "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expectPoints"] }],
         },
       },
+      {
+        // DST・モデル検査・PBT の土台（docs/verification.md）。不変条件は状態に応じて、ハーネスの関数の中で確かめるので、
+        // 条件つきの expect とテストの外の expect を許す。expect(値, 失敗の説明) の 2 引数も使う。
+        files: [
+          "tests/dst/**",
+          "tests/unit/gameModel.ts",
+          "tests/unit/gmMachine.model.test.ts",
+          "tests/unit/game.pbt.test.ts",
+        ],
+        rules: {
+          "vitest/no-conditional-expect": "off",
+          "vitest/no-standalone-expect": "off",
+          "vitest/valid-expect": ["error", { maxArgs: 2 }],
+          "vitest/expect-expect": [
+            "error",
+            {
+              assertFunctionNames: [
+                "expect",
+                "fc.assert",
+                "explore",
+                "runCamera",
+                "room.playAll",
+                "playOneGame",
+              ],
+            },
+          ],
+        },
+      },
     ],
   },
   fmt: {
@@ -164,7 +192,19 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ["tests/unit/**/*.test.{ts,tsx}"],
+    // SH_TEST=dst のときは決定的シミュレーションテスト（tests/dst。pnpm dst）だけを回す
+    include:
+      process.env.SH_TEST === "dst"
+        ? ["tests/dst/**/*.test.ts"]
+        : ["tests/unit/**/*.test.{ts,tsx}"],
+    // DST のメモリの Relay は @moq/net の publisher で中継するので、@moq/net どうしの組み合わせでだけ、
+    // 購読のストリームが SUBSCRIBE_END なしに閉じたと @moq/net の中で投げられる（本番の Relay は Rust 製で起きない）。
+    // ゲームの進み方には関わらないので、これだけは見逃す。ほかの未処理の例外はテストの失敗にする。
+    onUnhandledError: (e) =>
+      !(
+        process.env.SH_TEST === "dst" &&
+        e.message.includes("subscribe stream ended without SUBSCRIBE_END")
+      ),
     setupFiles: ["tests/unit/setup.ts"],
     // カバレッジは pnpm test:coverage（CI）で測り、下回ったら落とす。閾値は測った値の少し下に置き、上がったら上げる
     coverage: {
