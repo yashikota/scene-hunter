@@ -108,7 +108,6 @@ export default defineConfig({
       "typescript/consistent-return": "off",
       // then の中で副作用だけを起こす書き方を許す（floating promise は typescript/no-floating-promises で見る）
       "promise/always-return": "off",
-      // CSS は副作用の import で読み込む
       // React Compiler 向けの規則。このアプリは Compiler を使わず、依存の抜けは react-hooks/exhaustive-deps で見る
       "react/refs": "off",
       "react/set-state-in-effect": "off",
@@ -119,7 +118,13 @@ export default defineConfig({
       "jsx-a11y/no-autofocus": "off",
       // Promise の結果をコールバックに渡す橋渡し（onClose など）は意図した書き方
       "promise/no-callback-in-promise": "off",
+      // CSS は副作用の import で読み込む
       "import/no-unassigned-import": ["error", { allow: ["**/*.css"] }],
+      // やり残しの目印（terms の語）を書いてコメントに逃げない。やるなら今やり、やらないなら理由を書く
+      "eslint/no-warning-comments": [
+        "error",
+        { terms: ["todo", "fixme", "xxx", "hack"], location: "anywhere" },
+      ],
     },
     overrides: [
       {
@@ -130,7 +135,7 @@ export default defineConfig({
         },
       },
       {
-        // 画面の文言は paraglide の m.xxx() から出す（記号や数字も、言語で変わりうるので訳の側に置く）
+        // 画面の文言は paraglide の m.<キー>() から出す（記号や数字も、言語で変わりうるので訳の側に置く）
         files: ["src/client/**/*.tsx"],
         rules: {
           "react/jsx-no-literals": ["error", { noStrings: true, ignoreProps: true }],

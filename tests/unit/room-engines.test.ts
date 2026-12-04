@@ -946,6 +946,30 @@ describe("away の判定（偽の時計）", () => {
     done();
   });
 
+  it("隠れたタブでタイマーだけが間引かれていた（間にメッセージを処理した）ときは、黙った人を away にする", async () => {
+    const { send, step, away, done } = await presenceSetup();
+    await step(1);
+    // タイマーは 1 分止まるが、その間に届いた ping は処理する
+    vi.setSystemTime(Date.now() + 2000);
+    await send("ping");
+    await new Promise((r) => setTimeout(r, 50));
+    vi.setSystemTime(Date.now() + 58_000);
+    await step(1);
+    expect(away()).toBe(true);
+    done();
+  });
+
+  it("止まっていたタブが動き出した直後に溜まったメッセージが届いても、止まっていたとみなして数え直す", async () => {
+    const { send, step, away, done } = await presenceSetup();
+    await step(1);
+    vi.setSystemTime(Date.now() + 30_000);
+    await send("ping");
+    await new Promise((r) => setTimeout(r, 50));
+    await step(1);
+    expect(away()).toBe(false);
+    done();
+  });
+
   it("タブが見えるようになったら数え直す", async () => {
     const { step, away, done } = await presenceSetup();
     await step(15);

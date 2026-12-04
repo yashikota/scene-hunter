@@ -35,6 +35,9 @@ jobs:
       # 型情報つきの lint。警告も、使われていない無効化コメントもエラーにする
       - name: Lint
         run: pnpm lint
+      # lint や型の検査をコメントで黙らせない
+      - name: No suppression comments
+        run: .github/scripts/no-suppressions.sh
       - name: Typecheck
         run: pnpm typecheck
       # 使われていないファイル、export、依存

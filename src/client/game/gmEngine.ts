@@ -33,8 +33,9 @@ const PRESENCE_TIMEOUT_MS = 20_000;
 /** away の判定を見直す間隔。 */
 const PRESENCE_CHECK_MS = 1000;
 /**
- * 前の判定からこれより長く空いたら、GM のタブが止まっていた（画面のロックなど）とみなす。
- * その間はプレイヤーのメッセージも処理できていないので、全員の最後の時刻を今にし直す。
+ * 前の判定からこれより長く空き、その間にプレイヤーのメッセージも処理していなかったら、GM のタブが止まっていた
+ * （画面のロックなど）とみなし、全員の最後の時刻を今にし直す。間にメッセージを処理していれば、タブは動いていて
+ * タイマーだけが間引かれていた（隠れたタブ）ので、そのまま判定する。
  */
 const PRESENCE_SUSPEND_GAP_MS = 5000;
 /**
@@ -104,6 +105,8 @@ export class GmEngine {
   /** プレイヤーごとの、最後に away を切り替えた時刻。 */
   readonly #lastFlip = new Map<string, number>();
   #lastCheckAt?: number;
+  /** 前の判定の後に、初めてプレイヤーのメッセージを処理した時刻。タブが止まっていたかの見分けに使う。 */
+  #firstInboundAt: number | undefined;
   #unlisten?: () => void;
   #stopped = false;
   #closed = false;
@@ -307,16 +310,20 @@ export class GmEngine {
 
   /**
    * しばらくメッセージの届かない人を away にする。
-   * 既知の制限：GM のタブが長く隠れていると、Chrome はタイマーを 1 分おき程度に間引く。そのときは毎回
-   * 判定の間隔が PRESENCE_SUSPEND_GAP_MS を超えて数え直すので、黙って途切れた人を away にできない
-   * （away を送った人と leave は扱える）。遊んでいる間の GM はタブを表に出している前提で、直さない。
+   * GM のタブが隠れていると、ブラウザはタイマーを 1 分おき程度に間引くが、届いたメッセージはその間も処理する。
+   * そのため判定の間隔が空いても、間にメッセージを処理していればタブは動いていたとみなし、黙って途切れた人を away にする。
    */
   #checkPresence(): void {
     const now = this.#deps.now();
     const gap = this.#lastCheckAt === undefined ? 0 : now - this.#lastCheckAt;
+    const first = this.#firstInboundAt;
     this.#lastCheckAt = now;
+    this.#firstInboundAt = undefined;
+    // 止まっていたタブが動き出すと、溜まっていたメッセージが判定の直前にまとめて届く。それは動いていた印にしない。
+    const ranDuringGap = first !== undefined && now - first > PRESENCE_SUSPEND_GAP_MS;
+    const suspended = gap > PRESENCE_SUSPEND_GAP_MS && !ranDuringGap;
     // GM のタブが止まっていた、または GM の接続が切れている。届いていないのは GM の側の事情なので、誰も away にしない。
-    if (gap > PRESENCE_SUSPEND_GAP_MS || this.#linkWatch.down) return this.#reseed();
+    if (suspended || this.#linkWatch.down) return this.#reseed();
     for (const [pid, p] of Object.entries(this.state.players)) {
       if (p.away || hasLeft(this.state, pid)) continue;
       const seen = this.#lastSeen.get(pid);
@@ -330,6 +337,7 @@ export class GmEngine {
   #reseed(): void {
     const now = this.#deps.now();
     this.#lastCheckAt = now;
+    this.#firstInboundAt = undefined;
     for (const pid of Object.keys(this.state.players)) this.#lastSeen.set(pid, now);
   }
 
@@ -369,6 +377,7 @@ export class GmEngine {
     // 部屋を出た人のメッセージは、もう何も受け付けない。
     if (hasLeft(this.state, e.pid)) return;
     const at = this.#deps.now();
+    this.#firstInboundAt ??= at;
     this.#lastSeen.set(e.pid, at);
     if (e.type === "leave") {
       this.#lastSeen.delete(e.pid);

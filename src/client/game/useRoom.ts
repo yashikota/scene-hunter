@@ -43,7 +43,7 @@ import type { Role } from "../../shared/cert";
 //   → GM が「探しに行く」を押す（beginHunt）とプレイヤーのターンが始まる
 // - プレイヤー：SHA-256 → shutter を送る → アップロード → submit を送る（出し直しも同じ流れ）
 // - GM：picking に入ったら、写真を集めてハッシュを確かめ（photoChecked）、results を送る（resultsReady）
-// カメラと JPEG への変換（Task 16）は画面側で足す。
+// カメラと JPEG への変換は画面（GmTurn と PlayerTurn）が受け持つ。
 
 export interface Room {
   role: Role;
@@ -72,8 +72,6 @@ const serverPub = (): string => import.meta.env.VITE_SERVER_PUBLIC_KEY ?? "";
 const nowMs = () => Date.now();
 /** 写真の取得が応答なしで止まったときにあきらめるまでの時間。 */
 const PHOTO_TIMEOUT_MS = 10_000;
-
-/** start に渡す GameId（tests はここから読む）。 */
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 

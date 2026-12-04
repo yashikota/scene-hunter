@@ -432,6 +432,20 @@ export function keepSubscribed(
 const MAX_AGE = Moq.Time.Milli(60_000);
 
 /**
+ * WebKit 向けに自分で作る WebTransport が提示するサブプロトコル。@moq/net 0.4.3 の通常接続
+ * （connection/connect.js の connectWebTransport）と同じ並び。@moq/net はこの一覧を公開していないので写す。
+ * 省略すると draft-14 の互換ハンドシェイクになり、Cloudflare Relay が拒否する。
+ */
+const MOQ_SUBPROTOCOLS = [
+  "moq-lite-06",
+  "moq-lite-05",
+  "moq-lite-04",
+  "moq-lite-03",
+  "moql",
+  ...[22, 21, 20, 19, 18, 17, 16, 15].map((v) => `moqt-${v}`),
+] as const;
+
+/**
  * WebKit（Safari と iOS のブラウザ）向けの回り道が要るか。
  *
  * @moq/net は WebKit の WebTransport を一律に断る（長い接続でフロー制御の窓が戻らない
@@ -462,21 +476,12 @@ export function createMoqNetConnector(): MoqConnector {
       // ready の成功だけで良しとせず、下の期限つき MoQ handshake でストリームの作成まで確かめる。
       const transport = appleWebKit
         ? new WebTransport(url, {
-            // @moq/net 0.4.3 の通常接続と同じサブプロトコルを提示する。
-            // 省略すると draft-14 の互換ハンドシェイクになり、Cloudflare Relay が拒否する。
-            protocols: [
-              "moq-lite-06",
-              "moq-lite-05",
-              "moq-lite-04",
-              "moq-lite-03",
-              "moql",
-              ...[22, 21, 20, 19, 18, 17, 16, 15].map((v) => `moqt-${v}`),
-            ],
+            protocols: [...MOQ_SUBPROTOCOLS],
             allowPooling: false,
             congestionControl: "low-latency",
           })
         : undefined;
-      // Both promises may reject independently when QUIC fails.
+      // QUIC の失敗では ready と closed の両方が reject するので、closed の方は未処理にしない。
       void transport?.closed.catch(() => {});
       const controller = new AbortController();
       const timer = setTimeout(
