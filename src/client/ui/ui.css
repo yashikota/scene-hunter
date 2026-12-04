@@ -1602,6 +1602,89 @@ body {
   font-weight: 800;
 }
 
+/* 実際の画面：スマホの枠に入れてゲームの順に並べる。狭い画面では横にすべらせ、広い画面では 4 列に並べる。 */
+.lp-shots-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.lp-shots {
+  margin: 0 -16px;
+  padding: 6px 16px 18px;
+  list-style: none;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(62vw, 240px);
+  gap: 18px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 16px;
+  overscroll-behavior-x: contain;
+}
+.lp-shots:focus-visible {
+  outline: 3px solid var(--color-timer);
+  outline-offset: 2px;
+}
+@media (min-width: 820px) {
+  .lp-shots {
+    margin: 0;
+    padding: 6px 0 0;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    row-gap: 32px;
+    overflow: visible;
+  }
+}
+.lp-shot {
+  scroll-snap-align: start;
+}
+.lp-shot figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.lp-shot-phone {
+  padding: 7px;
+  background: var(--color-ink);
+  border-radius: 30px;
+  box-shadow: var(--shadow);
+}
+.lp-shot-phone img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 23px;
+  background: var(--color-bg);
+}
+.lp-shot figcaption {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.lp-shot-who {
+  padding: 1px 10px;
+  border: var(--border);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.lp-shot-who--gm {
+  background: var(--color-gold);
+}
+.lp-shot-who--player {
+  background: var(--color-accent);
+}
+.lp-shot-caption {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
 /* ゲームの流れ：上から下へ。ラウンドの中身はくり返しの枠で囲む。 */
 .lp-flow {
   margin: 0 auto;

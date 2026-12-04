@@ -66,7 +66,7 @@ async function playRound(gm: Person, players: Person[], round: number): Promise<
   const shotAt = Date.now();
   await gmShoot(gm);
 
-  const first = await waitFirstHint(gm.page, players[0].page);
+  const first = await waitFirstHint(gm.page, players[0]!.page);
   console.log(`round ${round}: first hint after ${Date.now() - shotAt} ms: ${first}`);
 
   for (const p of players) {

@@ -9,15 +9,20 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
+# 既定では何の権限も渡さない。要るジョブだけで足す。
+permissions: {}
 
 jobs:
   check:
+    name: check
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       # pnpm の版は package.json の packageManager から読む
       - uses: pnpm/action-setup@v6.1.0
       - uses: actions/setup-node@v7.1.0
@@ -27,30 +32,66 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Format
         run: pnpm fmt:check
+      # 型情報つきの lint。警告も、使われていない無効化コメントもエラーにする
       - name: Lint
         run: pnpm lint
       - name: Typecheck
         run: pnpm typecheck
-      - name: Unit tests
-        run: pnpm test
-      # 決定的シミュレーションテスト（tests/dst）。メッセージの届く順番・暗号の終わる順番・回線の切断をシードで変えて、
-      # 本物の GmEngine / PlayerEngine と @moq/net をメモリの Relay の上で回す。落ちたら出るシードで再現できる。
+      # 使われていないファイル、export、依存
+      - name: Unused code and dependencies
+        run: pnpm knip
+      # カバレッジの閾値（vite.config.ts の test.coverage.thresholds）を下回ったら落ちる
+      - name: Unit tests with coverage
+        run: pnpm test --coverage
+      # ビルドだけで起きる失敗（SH_E2E の止め、Paraglide のプラグインの取得、Void のビルド）も拾う。
+      # SH_E2E があるとビルドを止めるので、外して実行する。
+      - name: Build
+        run: env -u SH_E2E pnpm build
+      - name: Bundle size
+        run: pnpm size
+      # ビルドで作り直す生成物（routeTree.gen.ts など）がコミットと食い違っていたら落とす
+      - name: Generated files are committed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            git --no-pager diff
+            echo "::error::生成物がコミットと違います。手元でビルドして差分をコミットしてください。"
+            exit 1
+          fi
+
+  # 決定的シミュレーションテスト（tests/dst、docs/dst.md）。メッセージの届く順番・暗号の終わる順番・回線の切断を
+  # シードで変えて、本物の GmEngine / PlayerEngine と @moq/net をメモリの Relay の上で回す。落ちたら出るシードで再現できる。
+  dst:
+    name: dst
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: DST
         run: pnpm dst
         env:
           SH_DST_RUNS: "100"
           # プロファイル（20 種類）は 1 回が数秒かかるので、シードは少なめに
           SH_DST_PROFILE_RUNS: "8"
-      # ビルドだけで起きる失敗（SH_E2E の止め、Paraglide のプラグインの取得、Void のビルド）も拾う。
-      # SH_E2E があるとビルドを止めるので、外して実行する。
-      - name: Build
-        run: env -u SH_E2E pnpm build
 
-  # spec/ の TLA+ のモデル（GM の交代の手順）を TLC で検査する。今のコードの設定では全部の性質が成り立ち、
-  # 直す前の設定（spec/bugs）では破れることを確かめる。TLC は TLA+ の公式リリースの jar を、ハッシュを確かめて使う。
+  # spec/ の TLA+ のモデル（GM の交代の手順）を TLC で検査する（docs/verification.md）。今のコードの設定では全部の性質が
+  # 成り立ち、直す前の設定（spec/bugs）では破れることを確かめる。TLC は TLA+ の公式リリースの jar を、ハッシュを確かめて使う。
   tla:
+    name: tla
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     env:
       TLA2TOOLS_URL: https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
       TLA2TOOLS_SHA256: ""
@@ -70,13 +111,86 @@ jobs:
       - name: TLC
         run: TLA2TOOLS="$RUNNER_TEMP/tla2tools.jar" scripts/tlc.sh
 
+  # 依存の既知の脆弱性（high 以上）
+  audit:
+    name: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: pnpm audit
+        run: pnpm audit --audit-level=high
+
+  # ワークフローそのものの点検（書き方の誤り、権限、資格情報の漏れ、式の埋め込み）
+  workflows:
+    name: workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
+      - name: zizmor
+        run: pipx run zizmor==1.33.1 --offline --format=github .github/workflows
+      # actions.lock（gh actions-lock が作る、uses の commit を固定する lockfile）がワークフローと食い違っていたら落とす。
+      # uses を足したり上げたりしたら、手元で gh actions-lock を回してコミットする
+      - name: actions.lock is up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-actions-lock --pin v0.5.1
+          gh actions-lock
+          if ! git diff --exit-code -- .github/workflows/actions.lock; then
+            echo "::error::actions.lock がワークフローと違います。gh actions-lock を実行して差分をコミットしてください。"
+            exit 1
+          fi
+
+  # 変わったのが画像やドキュメントだけなら、e2e を飛ばす（飛ばしたジョブは成功扱いなので必須チェックも通る）
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      e2e: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: decide
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: .github/scripts/e2e-needed.sh
+
   # 本物のブラウザ（Chromium）で void dev のアプリを動かし、手元の moq-relay を通して遊ぶ（tests/e2e）。
   # Cloudflare 専用の依存は SH_E2E=1 で手元の代わりに差し替わるので、秘密情報は使わない。
   e2e:
+    name: e2e
+    needs: changes
+    if: ${{ needs.changes.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       # pnpm の版は package.json の packageManager から読む
       - uses: pnpm/action-setup@v6.1.0
       - uses: actions/setup-node@v7.1.0

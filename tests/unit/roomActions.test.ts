@@ -106,8 +106,7 @@ function deps(over: Partial<RoomActionDeps> = {}) {
 }
 
 /** updateMe に渡した関数を、me に当てた結果。 */
-const patched = (d: RoomActionDeps, me = meOf()) =>
-  (vi.mocked(d.updateMe).mock.calls.at(-1)![0] as (m: Me) => Me)(me);
+const patched = (d: RoomActionDeps, me = meOf()) => vi.mocked(d.updateMe).mock.calls.at(-1)![0](me);
 
 describe("小さな純粋関数", () => {
   it("adminControlFor：頼める操作だけを、見えている GM の状態を添えて admin_control にする", () => {

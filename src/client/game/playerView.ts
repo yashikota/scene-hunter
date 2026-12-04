@@ -7,7 +7,7 @@ import type { Phase } from "./gmMachine";
 type Results = NonNullable<GmSnapshot["results"]>;
 type Ranking = NonNullable<GmSnapshot["ranking"]>;
 
-export interface ViewPlayer {
+interface ViewPlayer {
   pid: string;
   label: string;
   total: number;
@@ -32,7 +32,7 @@ export interface PlayerView {
   locale: Locale;
   players: ViewPlayer[];
   gmPid: string;
-  hostRole?: "gm" | "admin";
+  hostRole?: "gm" | "admin" | undefined;
   gameId: string | null;
   /** ゲームの言語一覧の先頭の言語のヒント。 */
   hints: string[];

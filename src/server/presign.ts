@@ -35,7 +35,7 @@ export function createPresigner(o: {
     // allHeaders: aws4fetch は既定で content-type / content-length を署名対象から外すため明示する。
     const signed = await client.sign(url.toString(), {
       method,
-      headers,
+      ...(headers ? { headers } : {}),
       aws: { signQuery: true, allHeaders: true },
     });
     return signed.url;
@@ -71,5 +71,7 @@ export function parsePhotoKey(
 ): { code: string; gameId: string; round: number; pid: string; rand: string } | null {
   const m = KEY_PATTERN.exec(key);
   if (!m) return null;
-  return { code: m[1], gameId: m[2], round: Number(m[3]), pid: m[4], rand: m[5] };
+  const [, code, gameId, round, pid, rand] = m;
+  if (!code || !gameId || !round || !pid || !rand) return null;
+  return { code, gameId, round: Number(round), pid, rand };
 }

@@ -26,8 +26,8 @@ describe("locales", () => {
   ])("matchLocale(%j) = %s", (prefs, want) => expect(matchLocale(prefs)).toBe(want));
 
   it("every locale file has exactly the keys of ja.json", () => {
-    const ja = Object.keys(load("ja")).sort();
-    for (const l of LOCALES) expect(Object.keys(load(l)).sort()).toEqual(ja);
+    const ja = Object.keys(load("ja")).toSorted();
+    for (const l of LOCALES) expect(Object.keys(load(l)).toSorted()).toEqual(ja);
   });
 
   it("every locale has fonts", () => {

@@ -6,7 +6,7 @@
 //
 // 再現：失敗の表示にある seed と path を fc.assert の引数に入れる（または SH_PBT_SEED で seed を固定）。
 // 回数：SH_PBT_RUNS（既定 300）。
-import fc from "fast-check";
+import * as fc from "fast-check";
 import * as v from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 import {
@@ -17,12 +17,7 @@ import {
 } from "../../src/client/game/gmMachine";
 import { applyEvent, initialView, type PlayerView } from "../../src/client/game/playerView";
 import type { TransferCert } from "../../src/shared/cert";
-import {
-  GmEventSchema,
-  GmSnapshotSchema,
-  type GmEvent,
-  type GmEventBody,
-} from "../../src/shared/protocol";
+import { GmEventSchema, GmSnapshotSchema, type GmEvent } from "../../src/shared/protocol";
 import {
   BASE_POINTS,
   MAX_RESUBMITS,
@@ -30,7 +25,7 @@ import {
   scoreRound,
   streakBonus,
 } from "../../src/shared/scoring";
-import { EVENT_TYPES, PHASES, project, snapView, violation } from "./gameModel";
+import { at, EVENT_TYPES, PHASES, project, snapView, violation } from "./gameModel";
 import { snapshotOf } from "../../src/client/game/gmMachine";
 
 const RUNS = Number(process.env.SH_PBT_RUNS ?? 300);
@@ -148,10 +143,10 @@ const room = fc.record({
 });
 
 function toAction(c: Cmd, s: GmState, now: number): GmAction | null {
-  const pid = "who" in c ? WHO[c.who] : "";
+  const pid = "who" in c ? at(WHO, c.who) : "";
   switch (c.k) {
     case "join":
-      return { type: "playerJoined", pid, name: ["はるか", pid, `${pid}x`][c.name], at: now };
+      return { type: "playerJoined", pid, name: at(["はるか", pid, `${pid}x`], c.name), at: now };
     case "leave":
       return { type: "playerLeft", pid };
     case "away":
@@ -295,19 +290,15 @@ describe("ゲームの流れ（PBT）", { timeout: 600_000 }, () => {
           const bad = violation(step.state);
           if (bad) throw new Error(`${action.type} の後：${bad}`);
           let local = snapView(before, now, 0);
-          for (const e of step.emit as GmEventBody[]) {
+          for (const e of step.emit) {
             const framed = { ...e, pid: "gm", seq: ++seq, epoch: 1 };
             const parsed = v.safeParse(GmEventSchema, framed);
             if (!parsed.success)
               throw new Error(
                 `${e.type} が受け手の検証に落ちる：${JSON.stringify(parsed.issues[0].path)}`,
               );
-            view = applyEvent(view, parsed.output as GmEvent, now);
-            local = applyEvent(
-              local,
-              { ...(parsed.output as GmEvent), seq: local.lastSeq + 1 },
-              now,
-            );
+            view = applyEvent(view, parsed.output, now);
+            local = applyEvent(local, { ...parsed.output, seq: local.lastSeq + 1 }, now);
           }
           const snap = {
             ...snapshotOf(step.state, now),
@@ -338,8 +329,8 @@ describe("ゲームの流れ（PBT）", { timeout: 600_000 }, () => {
       params,
     );
     // ランダムな列でも、全フェーズ・全イベントを踏んでいる（踏まない生成器では検査にならない）
-    expect([...phases].sort()).toEqual([...PHASES].sort());
-    expect([...events].sort()).toEqual([...EVENT_TYPES].sort());
+    expect([...phases].toSorted()).toEqual([...PHASES].toSorted());
+    expect([...events].toSorted()).toEqual([...EVENT_TYPES].toSorted());
   });
 
   it("どんな状態からでも、GM が前へ進める操作だけを続ければ最終結果まで行ける（行き止まりが無い）", () => {
@@ -378,14 +369,13 @@ describe("ゲームの流れ（PBT）", { timeout: 600_000 }, () => {
             continue;
           }
           const step = gmReduce(s, a);
-          for (const e of step.emit)
-            events.push({ ...e, pid: "gm", seq: events.length, epoch: 1 } as GmEvent);
+          for (const e of step.emit) events.push({ ...e, pid: "gm", seq: events.length, epoch: 1 });
           s = step.state;
         }
         let view = initialView();
         for (const e of events) view = applyEvent(view, e, now);
         if (events.length === 0) return;
-        const old = events[pick % events.length];
+        const old = at(events, pick % events.length);
         expect(applyEvent(view, old, now)).toBe(view);
       }),
       params,
@@ -424,7 +414,7 @@ describe("採点（PBT）", { timeout: 600_000 }, () => {
           }
           expect(sc.rank).toBe(i + 1);
           expect(sc.points).toBeGreaterThanOrEqual(0);
-          expect(sc.points).toBeLessThanOrEqual(BASE_POINTS[i]);
+          expect(sc.points).toBeLessThanOrEqual(at(BASE_POINTS, i));
           expect(Number.isInteger(sc.points)).toBe(true);
           expect(sc.streak).toBe((x.prevStreak[sc.pid] ?? 0) + 1);
           expect(sc.bonus).toBe(streakBonus(sc.streak));
@@ -446,9 +436,10 @@ describe("採点（PBT）", { timeout: 600_000 }, () => {
           const [first] = x.picks;
           if (!first) return;
           const base = scoreRound(x).find((sc) => sc.pid === first)!;
-          const slower = scoreRound({ ...x, tMs: { ...x.tMs, [first]: x.tMs[first] + dt } }).find(
-            (sc) => sc.pid === first,
-          )!;
+          const slower = scoreRound({
+            ...x,
+            tMs: { ...x.tMs, [first]: (x.tMs[first] ?? 0) + dt },
+          }).find((sc) => sc.pid === first)!;
           const resubmitted = scoreRound({
             ...x,
             resubmits: { ...x.resubmits, [first]: (x.resubmits[first] ?? 0) + more },
@@ -477,7 +468,7 @@ describe("採点（PBT）", { timeout: 600_000 }, () => {
             if (e.type !== "ranking" && e.type !== "final") continue;
             const totals = e.totals;
             expect(totals.map((t) => t.total)).toEqual(
-              totals.map((t) => t.total).sort((x, y) => y - x),
+              totals.map((t) => t.total).toSorted((x, y) => y - x),
             );
             for (const t of totals)
               expect(t.rank).toBe(1 + totals.filter((o) => o.total > t.total).length);

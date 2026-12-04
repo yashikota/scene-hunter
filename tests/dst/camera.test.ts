@@ -19,14 +19,20 @@ import { Rng } from "./sim";
 
 class FakeTrack {
   live = true;
-  constructor(readonly id: number) {}
+  readonly id: number;
+  constructor(id: number) {
+    this.id = id;
+  }
   stop(): void {
     this.live = false;
   }
 }
 
 class FakeStream {
-  constructor(readonly track: FakeTrack) {}
+  readonly track: FakeTrack;
+  constructor(track: FakeTrack) {
+    this.track = track;
+  }
   getTracks(): FakeTrack[] {
     return [this.track];
   }
@@ -58,7 +64,8 @@ class Media {
   /** 待っているもののうち、シードで選んだ 1 つを終わらせる。 */
   resolveOne(): boolean {
     if (this.pending.length === 0) return false;
-    const [p] = this.pending.splice(this.rng.int(this.pending.length), 1);
+    const p = this.rng.pick(this.pending);
+    this.pending.splice(this.pending.indexOf(p), 1);
     this.log.push(`resolve ${p.label}`);
     p.run();
     return true;
@@ -288,7 +295,7 @@ async function runCamera(seed: number, profile: CameraProfile): Promise<void> {
       const s = v ? stateOf(v) : null;
       expect(
         s?.src?.track.live,
-        `${where}：ready なのに映像が無い（${v?.constructor.name} ${String(s?.src)}）`,
+        `${where}：ready なのに映像が無い（${v?.constructor.name} ${s?.src ? "映像あり" : "映像なし"}）`,
       ).toBe(true);
       expect(s?.playing, `${where}：ready なのに再生されていない`).toBe(true);
     }

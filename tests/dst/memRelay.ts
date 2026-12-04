@@ -16,7 +16,10 @@ export class MemRelay {
   #n = 0;
   #stopped = false;
 
-  constructor(private readonly deliver: Deliver) {
+  readonly #deliver: Deliver;
+
+  constructor(deliver: Deliver) {
+    this.#deliver = deliver;
     void this.#mirror();
   }
 
@@ -51,7 +54,7 @@ export class MemRelay {
 
   /** createMoqNetConnector に渡す transport を作り、サーバー側で accept する。 */
   #open = (url: string): WebTransport => {
-    const { client, server } = memTransportPair(`c${this.#n++}`, this.deliver);
+    const { client, server } = memTransportPair(`c${this.#n++}`, this.#deliver);
     this.links.push(client);
     void Moq.Connection.accept({
       transport: server as unknown as WebTransport,

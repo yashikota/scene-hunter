@@ -7,7 +7,7 @@ type Body = GmEvent extends infer E
     ? Omit<E, "pid" | "seq" | "epoch">
     : never
   : never;
-const ev = (seq: number, b: Body): GmEvent => ({ pid: "gm", seq, epoch: 1, ...b }) as GmEvent;
+const ev = (seq: number, b: Body): GmEvent => ({ pid: "gm", seq, epoch: 1, ...b });
 
 const lobby = (seq = 0, locale: "ja" | "en" = "ja") =>
   ev(seq, {

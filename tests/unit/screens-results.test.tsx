@@ -83,7 +83,7 @@ describe("ResultsPick", () => {
   it("無効な写真は押せない", () => {
     const { ui, onToggle } = pick({ photos: [photo("a", "そうた"), photo("b", "はるか", false)] });
     render(ui);
-    const bad = screen.getByRole("button", { name: /はるか/ }) as HTMLButtonElement;
+    const bad = screen.getByRole<HTMLButtonElement>("button", { name: /はるか/ });
     expect(bad.disabled).toBe(true);
     fireEvent.click(bad);
     expect(onToggle).not.toHaveBeenCalled();
@@ -259,7 +259,7 @@ describe("ResultsReveal", () => {
     ["en", "1,150", "+1,150"],
     ["de", "1.150", "+1.150"],
   ] as const)("%s では点数が Intl の書式になる", (locale, total, gain) => {
-    setLocale(locale, { reload: false });
+    void setLocale(locale, { reload: false });
     render(
       reveal({
         scores: [
@@ -269,7 +269,7 @@ describe("ResultsReveal", () => {
       }),
     );
     expect(screen.getByText(total)).toBeTruthy();
-    expect(screen.getByText(new RegExp(`${gain.replace(/[+.]/g, "\\$&")}$`))).toBeTruthy();
+    expect(screen.getByText(new RegExp(`${gain.replaceAll(/[+.]/g, "\\$&")}$`))).toBeTruthy();
     // 倍率は 2 桁固定、de は小数点がカンマ
     expect(document.body.textContent).toContain(locale === "de" ? "×0,90" : "×0.90");
   });

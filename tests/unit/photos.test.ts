@@ -131,7 +131,7 @@ describe("listRoundPhotos", () => {
     const r = await listRoundPhotos(d, await tok("gm", GM), CODE, { gameId: "g1", round: 2 });
     expect(listed).toEqual([`rooms/${CODE}/g1/2/`]);
     expect(r.map((x) => x.pid)).toEqual([PL, GM]);
-    expect(new URL(r[0].url).searchParams.get("X-Amz-Expires")).toBe("3600");
+    expect(new URL(r[0]!.url).searchParams.get("X-Amz-Expires")).toBe("3600");
   });
   it("プレイヤーと古い GM は拒否", async () => {
     const { d, tok, seed } = setup();

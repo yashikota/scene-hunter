@@ -90,11 +90,12 @@ export class MemTransport {
   /** この接続のストリーム（両端のどちらが開いたものも）。回線が切れたらすべてエラーにする。 */
   readonly pipes: OwnedPipe[] = [];
 
-  constructor(
-    readonly name: string,
-    protocol: string,
-    private readonly deliver: Deliver,
-  ) {
+  readonly name: string;
+  readonly #deliver: Deliver;
+
+  constructor(name: string, protocol: string, deliver: Deliver) {
+    this.name = name;
+    this.#deliver = deliver;
     this.protocol = protocol;
     this.closed = new Promise((r) => (this.#resolveClosed = r));
     this.incomingBidirectionalStreams = new ReadableStream({ start: (c) => void (this.#bi = c) });
@@ -110,11 +111,11 @@ export class MemTransport {
   async createBidirectionalStream(): Promise<Pipe> {
     if (this.#isClosed) throw new Error("transport closed");
     const id = this.#streams++;
-    const up = pipe(this.deliver, `${this.name}>${id}`);
-    const down = pipe(this.deliver, `${this.name}<${id}`);
+    const up = pipe(this.#deliver, `${this.name}>${id}`);
+    const down = pipe(this.#deliver, `${this.name}<${id}`);
     this.pipes.push(up, down);
     this.peer.pipes.push(up, down);
-    this.deliver(`${this.name}:open`, () =>
+    this.#deliver(`${this.name}:open`, () =>
       this.peer.#accept(() =>
         this.peer.#bi.enqueue({ readable: up.readable, writable: down.writable }),
       ),
@@ -124,10 +125,10 @@ export class MemTransport {
 
   async createUnidirectionalStream(): Promise<WritableStream<Uint8Array>> {
     if (this.#isClosed) throw new Error("transport closed");
-    const p = pipe(this.deliver, `${this.name}>${this.#streams++}`);
+    const p = pipe(this.#deliver, `${this.name}>${this.#streams++}`);
     this.pipes.push(p);
     this.peer.pipes.push(p);
-    this.deliver(`${this.name}:open`, () =>
+    this.#deliver(`${this.name}:open`, () =>
       this.peer.#accept(() => this.peer.#uni.enqueue(p.readable)),
     );
     return p.writable;
@@ -139,7 +140,7 @@ export class MemTransport {
 
   /** 自分から閉じる。相手にも（届く順番を守って）閉じたことが伝わる。 */
   close(info: WebTransportCloseInfo = {}): void {
-    if (this.#shut(info)) this.deliver(`${this.name}:open`, () => this.peer.#shut(info));
+    if (this.#shut(info)) this.#deliver(`${this.name}:open`, () => this.peer.#shut(info));
   }
 
   /** 回線が切れた（両端が同時に閉じる）。 */

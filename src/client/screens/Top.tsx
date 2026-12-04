@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
 import type { Locale } from "../../shared/locales";
 import { createAndSave, findRoom, isRoomFound } from "../game/membership";
 import * as mo from "motion/react-m";
@@ -109,9 +109,11 @@ function TopForm({
       return;
     autoChecked.current = initialCode;
     void find(initialCode);
+    // リンクの番号が変わったときだけ確かめる（deps と find は描くたびに作り直される）
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [initialCode]);
 
-  const join = (e: FormEvent) => {
+  const join = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (status !== "idle") return;
     if (!ROOM_CODE_RE.test(code)) return setError(m.error_code());
@@ -161,7 +163,7 @@ function TopForm({
             aria-describedby={error ? `${ids}-error` : undefined}
             value={code}
             onChange={(e) => {
-              setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+              setCode(e.target.value.replaceAll(/\D/g, "").slice(0, 6));
               setError(null);
               // 番号を直したら、確かめの途中の結果は捨てる
               if (checking) {

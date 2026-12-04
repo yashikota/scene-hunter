@@ -52,7 +52,7 @@ async function setup(opts: { size?: number; limited?: string[] } = {}) {
           ? null
           : ({ size: opts.size ?? bytes.length, arrayBuffer: async () => bytes.buffer } as never);
       },
-    } as never,
+    },
     allow: async (key) => {
       counted.push(key);
       return !(opts.limited ?? []).includes(key);

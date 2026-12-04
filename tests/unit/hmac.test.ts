@@ -6,11 +6,11 @@ const NOW = 1_800_000_000;
 const payload: RoomTokenPayload = { room: "r1", role: "gm", pid: "p1", exp: NOW + 3600 };
 
 function base64urlEncode(s: string): string {
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return btoa(s).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
 
 function base64urlDecode(s: string): string {
-  const b64 = s.replace(/-/g, "+").replace(/_/g, "/");
+  const b64 = s.replaceAll("-", "+").replaceAll("_", "/");
   return atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
 }
 
@@ -22,7 +22,7 @@ describe("room token (HMAC)", () => {
 
   it("issues the documented base64url(payload).base64url(sig) format", async () => {
     const token = await issueRoomToken(SECRET, payload);
-    const [body, sig, ...rest] = token.split(".");
+    const [body = "", sig, ...rest] = token.split(".");
     expect(rest).toEqual([]);
     expect(JSON.parse(base64urlDecode(body))).toEqual(payload);
     expect(sig).toMatch(/^[A-Za-z0-9_-]+$/);
@@ -30,7 +30,7 @@ describe("room token (HMAC)", () => {
 
   it("returns null when one character of the payload is tampered with", async () => {
     const token = await issueRoomToken(SECRET, payload);
-    const [body, sig] = token.split(".");
+    const [body = "", sig] = token.split(".");
     const tampered = body.startsWith("A") ? "B" + body.slice(1) : "A" + body.slice(1);
     expect(await verifyRoomToken(SECRET, `${tampered}.${sig}`, NOW)).toBeNull();
   });

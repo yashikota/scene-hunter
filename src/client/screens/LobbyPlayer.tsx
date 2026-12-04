@@ -12,7 +12,7 @@ export interface LobbyPlayerProps {
   /** name は自分で付けた名前（名前を変えるシートに入れておく）。 */
   me: LobbyMember & { name: string };
   gmName: string;
-  hostRole?: "gm" | "admin";
+  hostRole?: "gm" | "admin" | undefined;
   players: readonly LobbyMember[];
   rounds: number;
   limitSec: number;

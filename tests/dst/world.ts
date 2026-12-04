@@ -2,7 +2,6 @@ import { GmEngine } from "../../src/client/game/gmEngine";
 import type { KeyValueStorage } from "../../src/client/game/gmPersist";
 import type { Me } from "../../src/client/game/membership";
 import { PlayerEngine } from "../../src/client/game/playerEngine";
-import type { Cert } from "../../src/shared/cert";
 import { makeIdentities, ROOM } from "../unit/moqKeys";
 import { MemRelay } from "./memRelay";
 import type { Sim } from "./sim";
@@ -17,7 +16,7 @@ const meOf = (id: Identity, role: "gm" | "player", rounds: number): Me => ({
   name: id.cert.body.name,
   role,
   roomToken: "t",
-  cert: id.cert as Cert,
+  cert: id.cert,
   privateKey: "",
   pubkey: id.cert.body.pubkey,
   moqUrl: "https://relay.test/",

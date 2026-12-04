@@ -230,7 +230,7 @@ export class Room {
       gmPid: this.gmMe.pid,
       left: false,
       plan: new Map(),
-      locale: LOCALES[this.rng.int(LOCALES.length)],
+      locale: this.rng.pick(LOCALES),
     };
     this.slots.set(pid, slot);
     this.known.add(pid);
@@ -284,7 +284,7 @@ export class Room {
   }
 
   #pick<T>(xs: T[]): T | undefined {
-    return xs.length === 0 ? undefined : xs[this.rng.int(xs.length)];
+    return xs.length === 0 ? undefined : this.rng.pick(xs);
   }
 
   async #fault(kind: FaultKind): Promise<boolean> {
@@ -363,7 +363,7 @@ export class Room {
         if (phase !== "lobby") return false;
         const s = this.#pick(this.live);
         if (!s) return false;
-        s.locale = LOCALES[this.rng.int(LOCALES.length)];
+        s.locale = this.rng.pick(LOCALES);
         this.note(`relocale ${s.pid} → ${s.locale}`);
         s.engine!.relocale();
         return true;
@@ -380,9 +380,10 @@ export class Room {
       case "transfer": {
         if (phase !== "lobby" || this.#transferring) return false;
         const to = this.#pick(
-          this.live.filter(
-            (s) => this.gm.state.players[s.pid] && !this.gm.state.players[s.pid].away,
-          ),
+          this.live.filter((s) => {
+            const p = this.gm.state.players[s.pid];
+            return p !== undefined && !p.away;
+          }),
         );
         if (!to) return false;
         const nowSec = Math.floor(Date.now() / 1000);
@@ -515,7 +516,7 @@ export class Room {
         const valid = Object.keys(s.submissions).filter((pid) => s.photoValid[pid] !== false);
         const n = Math.min(valid.length, this.rng.int(4));
         for (let i = 0; i < n; i++)
-          this.gm.dispatch({ type: "togglePick", pid: valid[this.rng.int(valid.length)] });
+          this.gm.dispatch({ type: "togglePick", pid: this.rng.pick(valid) });
         this.gm.dispatch({ type: "confirmPicks" });
         return;
       }
@@ -524,6 +525,9 @@ export class Room {
         return;
       case "final":
         if (this.#gamesStarted < this.profile.games) this.gm.dispatch({ type: "backToLobby" });
+        return;
+      case "playerTurn":
+        // プレイヤーのターンは、時間切れか全員の提出で GM の状態機械が自分で picking に進める
         return;
     }
   }
@@ -631,7 +635,8 @@ export class Room {
   /** 仮想時間で ms だけ、障害と autopilot と不変条件を回しながら進める。 */
   async play(ms: number, stopWhen?: () => boolean): Promise<void> {
     const end = Date.now() + ms;
-    while (Date.now() < end && !stopWhen?.()) {
+    for (;;) {
+      if (Date.now() >= end || stopWhen?.()) break;
       await this.#maybeFault();
       await this.#completeTransfer();
       this.#gmAutopilot();
@@ -675,7 +680,7 @@ export class Room {
         left: p.left,
         away: p.away,
       })),
-      submitted: [...v.submitted].sort(),
+      submitted: [...v.submitted].toSorted(),
       final: v.final,
     };
   }

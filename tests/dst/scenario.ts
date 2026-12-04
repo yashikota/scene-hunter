@@ -23,7 +23,7 @@ export async function start(seed: number, opts: RunOptions = {}) {
       if (severs === 0 || !sim.rng.chance(0.002)) return;
       const open = room.relay.links.filter((l) => !l.isClosed);
       if (open.length === 0) return;
-      const l = open[sim.rng.int(open.length)];
+      const l = sim.rng.pick(open);
       sim.trace.push(`sever ${l.name}`);
       l.sever();
       severs--;
@@ -87,7 +87,7 @@ export async function playOneGame(run: Run): Promise<void> {
   // 回線が切れていた人（away）は提出が無いまま picking になることがあるので、提出のある人を選ぶ
   const submitted = PIDS.filter((pid) => gm.state.submissions[pid]);
   expect(submitted.length).toBeGreaterThan(0);
-  const picked = submitted[0];
+  const [picked] = submitted as [string, ...string[]];
   gm.dispatch({ type: "togglePick", pid: picked });
   gm.dispatch({ type: "confirmPicks" });
   await s.until(() => views().every((v) => v.phase === "reveal"), "全員が reveal になる");
@@ -98,7 +98,7 @@ export async function playOneGame(run: Run): Promise<void> {
   // 全員が、GM と同じ最終結果を見ている。選ばれた人は、選ばれなかった誰よりも上
   const finals = views().map((v) => v.final);
   for (const f of finals) expect(f).toEqual(finals[0]);
-  expect(finals[0]!.map((t) => t.pid).sort()).toEqual([...PIDS].sort());
+  expect(finals[0]!.map((t) => t.pid).toSorted()).toEqual([...PIDS].toSorted());
   const total = (pid: string) => finals[0]!.find((t) => t.pid === pid)!.total;
   for (const pid of PIDS) if (pid !== picked) expect(total(picked)).toBeGreaterThan(total(pid));
 }

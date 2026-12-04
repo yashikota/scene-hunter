@@ -5,12 +5,12 @@ const encoder = new TextEncoder();
 function toBase64Url(bytes: Uint8Array): string {
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return btoa(bin).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
 
 function fromBase64Url(s: string): Uint8Array<ArrayBuffer> {
   if (!/^[A-Za-z0-9_-]*$/.test(s)) throw new Error("invalid base64url");
-  const b64 = s.replace(/-/g, "+").replace(/_/g, "/");
+  const b64 = s.replaceAll("-", "+").replaceAll("_", "/");
   const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -30,7 +30,7 @@ function sortKeys(v: unknown): unknown {
   }
   if (Array.isArray(v)) return v.map(sortKeys);
   if (typeof v === "object") {
-    const proto = Object.getPrototypeOf(v);
+    const proto: unknown = Object.getPrototypeOf(v);
     if (proto !== Object.prototype && proto !== null) {
       throw new TypeError("canonicalJson: non-plain object");
     }
@@ -39,7 +39,7 @@ function sortKeys(v: unknown): unknown {
     return Object.fromEntries(
       Object.keys(o)
         .filter((k) => o[k] !== undefined)
-        .sort()
+        .toSorted()
         .map((k) => [k, sortKeys(o[k])]),
     );
   }
@@ -47,7 +47,7 @@ function sortKeys(v: unknown): unknown {
 }
 
 export function generateKeyPair(): Promise<CryptoKeyPair> {
-  return subtle().generateKey(ED25519, true, ["sign", "verify"]) as Promise<CryptoKeyPair>;
+  return subtle().generateKey(ED25519, true, ["sign", "verify"]);
 }
 
 export async function exportPublicKey(key: CryptoKey): Promise<string> {

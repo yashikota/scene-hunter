@@ -20,8 +20,7 @@ import {
 } from "../../src/client/game/gmMachine";
 import { applyEvent } from "../../src/client/game/playerView";
 import type { TransferCert } from "../../src/shared/cert";
-import type { GmEvent } from "../../src/shared/protocol";
-import { EVENT_TYPES, PHASES, project, snapView, violation } from "./gameModel";
+import { at, EVENT_TYPES, PHASES, project, snapView, violation } from "./gameModel";
 
 const ROOM = "ROOM01";
 const LIMIT_SEC = 60; // 30 秒刻みで 0, 30, 60 秒のヒントが出てから時間切れ（残りのヒントは出ないまま終わる場合も踏む）
@@ -75,7 +74,8 @@ function actions(
   const out: { label: string; action: GmAction | null; dt?: number }[] = [];
   const add = (label: string, action: GmAction) => {
     const [kind, pid] = label.split(" ");
-    if (pid === undefined || can[pid].includes(kind as Ability)) out.push({ label, action });
+    if (pid === undefined || (can[pid] ?? []).includes(kind as Ability))
+      out.push({ label, action });
   };
   for (const pid of Object.keys(can)) {
     // 途中から来る人は、最初のロビーには居ない（いつでも入れる）
@@ -89,7 +89,7 @@ function actions(
     const re = s.retakes?.[pid];
     // submitLate が無い人は、撮ったその場でだけ提出する（提出の時刻の組み合わせで状態が増えすぎないように）
     const onTime =
-      can[pid].includes("submitLate") ||
+      (can[pid] ?? []).includes("submitLate") ||
       !((sh && !s.submissions[pid] && sh.at !== now) || (re && re.at !== now));
     if (onTime) {
       add(`submit ${pid}`, { type: "submit", round: s.round, pid, key: keyOf(s, pid, 1), at: now });
@@ -144,7 +144,7 @@ function keyOfNode({ state, now }: Node): string {
     if (v && typeof v === "object" && !Array.isArray(v))
       return Object.fromEntries(
         Object.keys(v)
-          .sort()
+          .toSorted()
           .map((x) => [x, v[x]]),
       );
     return v;
@@ -192,11 +192,11 @@ function explore(cfg: Config): Graph {
     return i;
   };
   const fail = (msg: string, path: number): never => {
-    throw new Error(`[${cfg.name}] ${msg}\n状態：${JSON.stringify(nodes[path].state)}`);
+    throw new Error(`[${cfg.name}] ${msg}\n状態：${JSON.stringify(at(nodes, path).state)}`);
   };
   visit({ state: s0, now: 0 });
   for (let i = 0; i < nodes.length; i++) {
-    const n = nodes[i];
+    const n = at(nodes, i);
     const { state: s, now } = n;
     const where = `状態 #${i}（${s.phase} r${s.round}）`;
     const bad = violation(s);
@@ -209,12 +209,12 @@ function explore(cfg: Config): Graph {
         hist.set(k, (hist.get(k) ?? 0) + 1);
       }
       throw new Error(
-        `[${cfg.name}] 状態が ${cfg.maxStates} を超えた：${JSON.stringify([...hist])}\n${keyOfNode(nodes[nodes.length - 1])}\n${keyOfNode(nodes[nodes.length - 2])}`,
+        `[${cfg.name}] 状態が ${cfg.maxStates} を超えた：${JSON.stringify([...hist])}\n${keyOfNode(at(nodes, nodes.length - 1))}\n${keyOfNode(at(nodes, nodes.length - 2))}`,
       );
     }
     for (const { label, action, dt } of actions(n, can, cfg.clock)) {
       if (!action) {
-        succ[i].push(visit({ state: s, now: now + dt! }));
+        at(succ, i).push(visit({ state: s, now: now + dt! }));
         transitions++;
         continue;
       }
@@ -226,14 +226,14 @@ function explore(cfg: Config): Graph {
       }
       if (step.state === s && step.emit.length === 0) continue;
       transitions++;
-      const kind = label.split(" ")[0];
+      const [kind = label] = label.split(" ");
       if (!effective.has(s.phase)) effective.set(s.phase, new Set());
       effective.get(s.phase)!.add(kind);
       for (const e of step.emit) events.add(e.type);
       // 表示の一致：前のスナップショットの画面 + 流したイベント ＝ 後のスナップショットの画面
       let v = snapView(s, now, 0);
       step.emit.forEach((e, j) => {
-        v = applyEvent(v, { ...e, pid: "gm", seq: j + 1, epoch: 1 } as GmEvent, now);
+        v = applyEvent(v, { ...e, pid: "gm", seq: j + 1, epoch: 1 }, now);
       });
       // 解散はスナップショットに印が無いので、前の画面のまま「解散」になることを確かめる
       const want = step.state.dissolved
@@ -245,18 +245,18 @@ function explore(cfg: Config): Graph {
           `${where} で ${label}：イベントで作った画面がスナップショットと違う\n イベント：${got}\n 期待　　：${want}`,
           i,
         );
-      succ[i].push(visit({ state: step.state, now }));
+      at(succ, i).push(visit({ state: step.state, now }));
     }
   }
 
   // 行き止まりが無い：final から逆にたどって、解散していない全状態に届く
   const pred: number[][] = nodes.map(() => []);
-  succ.forEach((ts, i) => ts.forEach((t) => pred[t].push(i)));
+  succ.forEach((ts, i) => ts.forEach((t) => at(pred, t).push(i)));
   const canFinish = new Uint8Array(nodes.length);
   const queue = nodes.flatMap((n, i) => (n.state.phase === "final" ? [i] : []));
   for (const i of queue) canFinish[i] = 1;
   while (queue.length) {
-    for (const p of pred[queue.pop()!]) {
+    for (const p of at(pred, queue.pop()!)) {
       if (canFinish[p]) continue;
       canFinish[p] = 1;
       queue.push(p);
@@ -392,8 +392,8 @@ describe("gmReduce の総当たり（モデル検査）", () => {
       for (const [p, xs] of g.effective)
         for (const x of xs) (effective.get(p) ?? effective.set(p, new Set()).get(p)!).add(x);
     }
-    expect([...phases].sort()).toEqual([...PHASES].sort());
-    expect([...events].sort()).toEqual([...EVENT_TYPES].sort());
+    expect([...phases].toSorted()).toEqual([...PHASES].toSorted());
+    expect([...events].toSorted()).toEqual([...EVENT_TYPES].toSorted());
     for (const phase of PHASES) {
       const got = effective.get(phase) ?? new Set();
       expect(

@@ -12,10 +12,13 @@ export class LinkWatch {
   #since: number | null = null;
   #timer?: ReturnType<typeof setTimeout>;
 
-  constructor(
-    private readonly now: () => number,
-    private readonly onChange: () => void,
-  ) {}
+  private readonly now: () => number;
+  private readonly onChange: () => void;
+
+  constructor(now: () => number, onChange: () => void) {
+    this.now = now;
+    this.onChange = onChange;
+  }
 
   /** 切れてから RECONNECT_NOTICE_MS 以上つながっていない。 */
   get reconnecting(): boolean {

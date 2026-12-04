@@ -15,17 +15,17 @@ export interface PlayerSubmittedProps {
   startedAt: number | null;
   limitSec: number;
   /** 自分が撮った写真（この端末で撮ったときだけ）。 */
-  photoUrl?: string;
+  photoUrl?: string | undefined;
   submitted: number;
   total: number;
   /** 公開済みのヒント。提出した後も読み返せるように出す。 */
-  hints?: readonly string[];
+  hints?: readonly string[] | undefined;
   /** あと何回出し直せるか。 */
-  resubmitsLeft?: number;
+  resubmitsLeft?: number | undefined;
   /** 出し直し 1 回あたりの減点。 */
-  penalty?: number;
+  penalty?: number | undefined;
   /** 出し直す（撮り直す）。出し直せないとき（回数切れ、時間切れ）は undefined。 */
-  onResubmit?: () => void;
+  onResubmit?: (() => void) | undefined;
 }
 
 /**

@@ -25,14 +25,14 @@ const RESYNC_MIN_MS = 3000;
  * やり直すたびに倍にし、REJOIN_MAX_MS で止める。一覧に載ったら最初に戻す。
  */
 export const REJOIN_AFTER_MS = 8000;
-export const REJOIN_MAX_MS = 60_000;
+const REJOIN_MAX_MS = 60_000;
 /**
  * GM を渡した後は、渡した GM の接続が閉じるのは普通のことなので、交代先が新しい epoch で出てくるのをこの時間だけ待ってから
  * 「GM の接続が切れた」とする（交代先の引き継ぎが失敗し続けても、残った人が待ち続けないように）。
  */
 export const TRANSFER_GRACE_MS = 45_000;
 /** 生きている知らせ（ping）を送る間隔。GM は PRESENCE_TIMEOUT_MS（20 秒）届かなければ away にする。 */
-export const PING_EVERY_MS = 5000;
+const PING_EVERY_MS = 5000;
 /**
  * p/{pid} の events は、このフレーム数かこの時間を超えたら、次の ping の直前で新しいグループに切り替える。
  * 新しく購読した GM（再読み込み、交代、張り直し）には最新のグループがまるごと届き、1 フレームずつ署名を確かめるので、
@@ -42,7 +42,7 @@ export const PING_EVERY_MS = 5000;
  * ping は 5 秒ごとなので、グループはおよそ GROUP_MAX_FRAMES + 5 秒分のフレームまでに収まる。
  */
 export const GROUP_MAX_FRAMES = 12;
-export const GROUP_MAX_MS = 60_000;
+const GROUP_MAX_MS = 60_000;
 /**
  * seq は先にこの数だけ確保して保存する（ping のたびに保存しない）。再読み込みすると確保した分の先から数えるので、
  * 使った seq を使い直すことは無い（GM は seq が増えていないメッセージを捨てる）。飛んだ分は害が無い。
@@ -91,7 +91,7 @@ export class PlayerEngine {
   #groupFrames = 0;
   #groupStartedAt = 0;
   #pubSession?: MoqSession;
-  #writer?: FrameWriter;
+  #writer?: FrameWriter | undefined;
   #followSession?: MoqSession;
   #stopFollow?: () => void;
   #rejoinTimer?: ReturnType<typeof setInterval>;
@@ -107,7 +107,7 @@ export class PlayerEngine {
   #transferred = false;
   /** 従っている GM の参加証（と受け取った交代証）の発行時刻の最大。これより後に発行された GM の参加証だけに乗り換える。 */
   #gmSince = -Infinity;
-  #goneTimer?: ReturnType<typeof setTimeout>;
+  #goneTimer?: ReturnType<typeof setTimeout> | undefined;
   /** 自分の 2 本のセッションが切れていないか（切れたらセッションが自分で張り直す）。 */
   readonly #link: LinkWatch;
 

@@ -45,7 +45,7 @@ describe("DST そのもの", () => {
       }
     }
     // 食い違ったら、最初に違った所の前後を見せる
-    const [a, b] = traces;
+    const [a, b] = traces as [string[], string[]];
     let i = 0;
     while (i < a.length && a[i] === b[i]) i++;
     expect({ at: i, b: b.slice(Math.max(0, i - 8), i + 4) }).toEqual({
@@ -70,7 +70,7 @@ describe("DST そのもの", () => {
         }
       }
       expect(orders.size).toBeGreaterThan(1);
-      for (const o of orders) expect(o.split(",").sort()).toEqual([...PIDS].sort());
+      for (const o of orders) expect(o.split(",").toSorted()).toEqual([...PIDS].toSorted());
     },
   );
 });

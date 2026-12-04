@@ -57,11 +57,6 @@ export function loadGm(room: string, storage = defaultStorage()): GmState | null
   return s as GmState;
 }
 
-/** 解散や GM の交代の後に、保存した状態を消す。 */
-export function clearGm(room: string, storage = defaultStorage()): void {
-  remove(storage, keyOf(room));
-}
-
 /** gm/{epoch} の epoch と、イベントとスナップショットそれぞれの最後の seq。GM の状態と一緒に保存する。 */
 export interface Link {
   epoch: number;
@@ -85,6 +80,11 @@ export function loadLink(room: string, storage = defaultStorage()): Link {
 
 export function saveLink(room: string, link: Link, storage = defaultStorage()): void {
   write(storage, linkKey(room), link);
+}
+
+/** 解散や GM の交代の後に、保存した状態を消す。 */
+function clearGm(room: string, storage = defaultStorage()): void {
+  remove(storage, keyOf(room));
 }
 
 /** この部屋の GM としての保存（状態と epoch）を消す。解散や GM の交代の後に使う。 */

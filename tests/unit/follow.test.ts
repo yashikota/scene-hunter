@@ -193,7 +193,7 @@ describe("followGm", () => {
       t.session.subscribe("dummy", "track", () => {}, { blind: true });
       await flush();
     }
-    await vi.waitFor(() => expect(t.relay.connections[1].live.size).toBeGreaterThanOrEqual(2));
+    await vi.waitFor(() => expect(t.relay.connections[1]!.live.size).toBeGreaterThanOrEqual(2));
     e1.event(await gm.frame({ epoch: 1, seq: 3, type: "hinting" }));
     await vi.waitFor(() => expect(t.seen.events.map((e) => e.seq)).toEqual([1, 2, 3]));
     await sleep(50);
@@ -215,7 +215,7 @@ describe("followGm", () => {
     for (let n = 2; n <= 11; n++) gmBroadcast(t.relay, n);
     await sleep(700); // gm/2 は乗り換え直後に Track not found になっているので、やり直しを待つ
     const live = () =>
-      [...t.relay.connections.at(-1)!.live].map((x) => `${x.path}#${x.track}`).sort();
+      [...t.relay.connections.at(-1)!.live].map((x) => `${x.path}#${x.track}`).toSorted();
     // 乗り換え済みの gm/1 の 2 本 + 乗り換え先を探す 2 本（current + 1 と announce の最大）
     expect(live()).toEqual(["gm/1#events", "gm/1#state", "gm/11#state", "gm/2#state"]);
     stop();
@@ -280,7 +280,7 @@ describe("followGm", () => {
     const stop = followGm(t.session, t.verifier, isGm, t.on);
     for (const p of ["gm/", "gm/abc", "gm/1x", "gm/-1", "gm/0"]) t.relay.announce(p, true);
     await flush();
-    const paths = t.relay.connections[0].subscribes.map((x) => x.path);
+    const paths = t.relay.connections[0]!.subscribes.map((x) => x.path);
     expect(paths.filter((p) => p !== "gm/1")).toEqual([]);
     stop();
     t.session.close();
@@ -294,11 +294,11 @@ describe("followGm", () => {
     const stop = followGm(t.session, t.verifier, isGm, t.on);
     await vi.waitFor(() => expect(t.seen.epochs).toEqual([3]), { timeout: 5000 });
     await vi.waitFor(() => expect(t.seen.snapshots.map((s) => s.seq)).toEqual([7]));
-    const probed = t.relay.connections[0].subscribes
-      .filter((x) => x.track === "state")
-      .map((x) => x.path);
+    const probed = t.relay.connections[0]!.subscribes.filter((x) => x.track === "state").map(
+      (x) => x.path,
+    );
     expect(probed.slice(0, 3)).toEqual(["gm/1", "gm/2", "gm/3"]);
-    expect(t.relay.connections[0].subscribes.every((x) => !x.announced)).toBe(true);
+    expect(t.relay.connections[0]!.subscribes.every((x) => !x.announced)).toBe(true);
     stop();
     t.session.close();
   });
@@ -321,7 +321,7 @@ describe("followGm", () => {
     e1.event(await gm.frame({ seq: 3, type: "hint_error" })); // epoch が無い
     e1.event(await gm.frame({ epoch: 1, seq: 4, type: "hint_error" }));
     await vi.waitFor(() => expect(t.seen.events.map((e) => e.seq)).toEqual([4]));
-    expect(t.seen.events[0].type).toBe("hint_error");
+    expect(t.seen.events[0]!.type).toBe("hint_error");
     stop();
     t.session.close();
   });
@@ -337,7 +337,7 @@ describe("followGm", () => {
     e1.event(await gm.frame({ epoch: 1, seq: 1, type: "hinting" }));
     await sleep(50);
     expect(t.seen.events).toEqual([]);
-    expect(t.relay.connections[0].live.size).toBe(0);
+    expect(t.relay.connections[0]!.live.size).toBe(0);
     t.session.close();
   });
 });

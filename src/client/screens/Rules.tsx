@@ -64,6 +64,8 @@ function RulesSteps({
   };
 
   return (
+    // 左右の矢印キーでめくる。中のボタンにフォーカスがある間のキー入力をまとめて受ける
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
       className="sh-rules"
       onKeyDown={(e) => {

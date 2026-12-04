@@ -25,6 +25,11 @@ export class Rng {
   chance(p: number): boolean {
     return this.next() < p;
   }
+  /** xs から 1 つ選ぶ（空なら投げる）。 */
+  pick<T>(xs: readonly T[]): T {
+    if (xs.length === 0) throw new RangeError("空の配列からは選べない");
+    return xs[this.int(xs.length)] as T;
+  }
 }
 
 // fake timers の外で、本物の macrotask を待つ（暗号の計算が終わるのを待つのに使う）。
@@ -99,7 +104,7 @@ export class Sim {
     const subtle = c.subtle as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
     let n = 0;
     for (const name of ["sign", "verify", "digest", "importKey", "exportKey", "generateKey"]) {
-      const orig = subtle[name].bind(c.subtle);
+      const orig = subtle[name]!.bind(c.subtle);
       const spy = vi.spyOn(subtle, name).mockImplementation(async (...args: unknown[]) => {
         // 番号は呼んだ順に振る（終わった順に振ると実行ごとに変わる）
         const channel = `crypto:${name}#${n++}`;
@@ -121,7 +126,7 @@ export class Sim {
   }
 
   uninstall(): void {
-    for (const r of this.#restore.splice(0).reverse()) r();
+    for (const r of this.#restore.splice(0).toReversed()) r();
   }
 
   /** 計算中の暗号が無く、マイクロタスクも流れ切った状態まで待つ。 */
@@ -170,9 +175,9 @@ export class Sim {
     // 本物の暗号が終わる順番で列に入る順番は変わるので、名前で並べてから選ぶ（選ぶ順番だけをシードで決める）
     const ready = [...this.#channels.entries()]
       .filter(([name, q]) => q.length > 0 && !this.#held(name))
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+      .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     if (ready.length > 0 && !this.rng.chance(this.#latency)) {
-      const [name, q] = ready[this.rng.int(ready.length)];
+      const [name, q] = this.rng.pick(ready);
       const fn = q.shift()!;
       if (q.length === 0) this.#channels.delete(name);
       // trace には channel の種類だけを残す（番号は実行ごとの通し番号なので、比べるのに使える）

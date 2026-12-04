@@ -45,6 +45,128 @@ export default defineConfig({
           strategy: ["globalVariable", "baseLocale"],
         }),
       ],
+  lint: {
+    // 生成物と検証用の使い捨てコードは検査しない
+    ignorePatterns: [
+      "src/client/paraglide/**",
+      "src/client/routeTree.gen.ts",
+      "docs/**",
+      ".superpowers/**",
+    ],
+    plugins: [
+      "eslint",
+      "typescript",
+      "unicorn",
+      "oxc",
+      "react",
+      "import",
+      "jsx-a11y",
+      "promise",
+      "vitest",
+    ],
+    // 間違いと、ほぼ間違いのコードは警告ではなくエラーにする（CI は --deny-warnings で警告でも落とす）
+    categories: { correctness: "error", suspicious: "error" },
+    options: { typeAware: true },
+    rules: {
+      // 新しい JSX transform なので React を import しない
+      "react/react-in-jsx-scope": "off",
+      // props の関数は interface のメソッド記法で書いており、this を使わないので外して呼んでよい
+      "typescript/unbound-method": "off",
+      // as による型の絞り込みは、外から来る値（JSON、Cloudflare の env）を扱うので使う
+      "typescript/no-unsafe-type-assertion": "off",
+      // 役割（status、alert など）を明示する書き方を残す
+      "jsx-a11y/prefer-tag-over-role": "off",
+      // 小さなヘルパーを使う場所の近くに置く書き方を許す
+      "unicorn/consistent-function-scoping": "off",
+      "vitest/require-mock-type-parameters": "off",
+      // ---- pedantic / perf から、バグや無駄につながるものを選んでエラーにする ----
+      // default のある switch は網羅したとみなす。union を足して case を書き忘れたら、default の無い switch で気づく
+      "typescript/switch-exhaustiveness-check": [
+        "error",
+        { considerDefaultExhaustiveForUnions: true },
+      ],
+      "typescript/no-misused-promises": "error",
+      "typescript/no-deprecated": "error",
+      "typescript/prefer-includes": "error",
+      // 受け取った失敗（unknown）をそのまま渡すのは許す
+      "typescript/prefer-promise-reject-errors": ["error", { allowThrowingUnknown: true }],
+      "unicorn/prefer-string-replace-all": "error",
+      // mockResolvedValue(undefined) や useState(undefined) のような、引数の undefined は書いてよい
+      "unicorn/no-useless-undefined": ["error", { checkArguments: false }],
+      "unicorn/no-useless-promise-resolve-reject": "error",
+      "unicorn/no-negation-in-equality-check": "error",
+      "unicorn/prefer-type-error": "error",
+      "unicorn/prefer-query-selector": "error",
+      // useEffect の後始末を返す・返さないの書き分けは React の決まりどおり（関数の戻り値の抜けは tsc の noImplicitReturns で見る）
+      "typescript/consistent-return": "off",
+      // then の中で副作用だけを起こす書き方を許す（floating promise は typescript/no-floating-promises で見る）
+      "promise/always-return": "off",
+      // CSS は副作用の import で読み込む
+      // React Compiler 向けの規則。このアプリは Compiler を使わず、依存の抜けは react-hooks/exhaustive-deps で見る
+      "react/refs": "off",
+      "react/set-state-in-effect": "off",
+      "react/exhaustive-effect-dependencies": "off",
+      "react/memo-dependencies": "off",
+      "react/immutability": "off",
+      // 開いたダイアログやシートの最初のボタンにフォーカスを移すのに使う
+      "jsx-a11y/no-autofocus": "off",
+      // Promise の結果をコールバックに渡す橋渡し（onClose など）は意図した書き方
+      "promise/no-callback-in-promise": "off",
+      "import/no-unassigned-import": ["error", { allow: ["**/*.css"] }],
+    },
+    overrides: [
+      {
+        // アプリ本体（画面、サーバー、共有のコード）は any を広げない、await しない async を作らない
+        files: ["src/**", "routes/**", "crons/**"],
+        rules: {
+          "typescript/no-unsafe-assignment": "error",
+          "typescript/no-unsafe-member-access": "error",
+          "typescript/no-unsafe-call": "error",
+          "typescript/no-unsafe-return": "error",
+          "typescript/no-unsafe-argument": "error",
+          "typescript/require-await": "error",
+        },
+      },
+      {
+        files: ["tests/**"],
+        rules: {
+          "eslint/no-shadow": "off",
+          "typescript/no-extraneous-class": "off",
+          // e2e でページに仕込む window.__forge などを使う
+          "eslint/no-underscore-dangle": "off",
+          "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expectPoints"] }],
+        },
+      },
+      {
+        // DST・モデル検査・PBT の土台（docs/verification.md）。不変条件は状態に応じて、ハーネスの関数の中で確かめるので、
+        // 条件つきの expect とテストの外の expect を許す。expect(値, 失敗の説明) の 2 引数も使う。
+        files: [
+          "tests/dst/**",
+          "tests/unit/gameModel.ts",
+          "tests/unit/gmMachine.model.test.ts",
+          "tests/unit/game.pbt.test.ts",
+        ],
+        rules: {
+          "vitest/no-conditional-expect": "off",
+          "vitest/no-standalone-expect": "off",
+          "vitest/valid-expect": ["error", { maxArgs: 2 }],
+          "vitest/expect-expect": [
+            "error",
+            {
+              assertFunctionNames: [
+                "expect",
+                "fc.assert",
+                "explore",
+                "runCamera",
+                "room.playAll",
+                "playOneGame",
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  },
   fmt: {
     printWidth: 100,
     // 生成物と検証用の使い捨てコードは整形しない
@@ -67,9 +189,17 @@ export default defineConfig({
     onUnhandledError: (e) =>
       !(
         process.env.SH_TEST === "dst" &&
-        /subscribe stream ended without SUBSCRIBE_END/.test(String(e?.message))
+        e.message.includes("subscribe stream ended without SUBSCRIBE_END")
       ),
     setupFiles: ["tests/unit/setup.ts"],
+    // カバレッジは pnpm test:coverage（CI）で測り、下回ったら落とす。閾値は測った値の少し下に置き、上がったら上げる
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}", "routes/**/*.ts", "crons/**/*.ts"],
+      exclude: ["src/client/paraglide/**", "src/client/routeTree.gen.ts", "src/client/dev/**"],
+      reporter: ["text-summary", "text", "json-summary"],
+      thresholds: { statements: 80, branches: 74, functions: 76, lines: 82 },
+    },
     // 画面のテスト（happy-dom）で Google Fonts の CSS を取りに行かない
     environmentOptions: {
       happyDOM: {

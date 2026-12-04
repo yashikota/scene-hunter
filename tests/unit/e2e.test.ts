@@ -101,7 +101,7 @@ describe("createE2ePresigner / verifyBlobUrl", () => {
       ["sig", "0".repeat(64)],
     ]) {
       const t = new URL(put);
-      t.searchParams.set(k, v);
+      t.searchParams.set(k!, v!);
       expect(await verifyBlobUrl("s", t, "PUT", NOW / 1000)).toBeNull();
     }
   });
@@ -140,7 +140,7 @@ function ctx(url: string, env: Record<string, unknown> = {}): Ctx & { sent: unkn
     sent,
     req: {
       url,
-      header: () => undefined,
+      header: () => {},
       arrayBuffer: async () => new ArrayBuffer(3),
     },
     env,

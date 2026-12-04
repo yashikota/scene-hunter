@@ -20,12 +20,16 @@ export async function seal<B extends { pid: string }>(
 export class EnvelopeVerifier {
   private readonly certs = new Map<string, Cert>();
 
+  private readonly serverPub: string;
+  private readonly room: string;
+  private readonly now: () => number;
+
   /** `now` は UNIX 秒を返す。 */
-  constructor(
-    private readonly serverPub: string,
-    private readonly room: string,
-    private readonly now: () => number,
-  ) {}
+  constructor(serverPub: string, room: string, now: () => number) {
+    this.serverPub = serverPub;
+    this.room = room;
+    this.now = now;
+  }
 
   certOf(pid: string): Cert | undefined {
     return this.certs.get(pid);

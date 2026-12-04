@@ -119,7 +119,7 @@ type PlayerHandle = Pick<
   "view" | "epoch" | "send" | "flush" | "leave" | "rename" | "relocale"
 >;
 
-export type RoomApi = Pick<
+type RoomApi = Pick<
   typeof api,
   "requestHints" | "requestUpload" | "closeRoom" | "switchHostRole" | "transfer" | "rename"
 >;
@@ -130,8 +130,8 @@ export interface RoomActionDeps {
   me: Me;
   /** 保存した最新の自分（seq や名前は画面の me より新しいことがある）。 */
   latestMe(): Me;
-  gm?: GmHandle;
-  player?: PlayerHandle;
+  gm?: GmHandle | undefined;
+  player?: PlayerHandle | undefined;
   view: PlayerView;
   uiLocale(): Locale;
   api: RoomApi;

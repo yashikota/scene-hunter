@@ -63,7 +63,7 @@ const MUST = [
 ];
 
 afterAll(() => {
-  const seen = [...Room.coverage.keys()].sort();
+  const seen = [...Room.coverage.keys()].toSorted();
   console.info(
     `DST で踏んだ段階の移り変わり（${seen.length} 種類）：\n${seen.map((k) => `  ${k} ×${Room.coverage.get(k)}`).join("\n")}`,
   );

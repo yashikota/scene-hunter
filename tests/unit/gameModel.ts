@@ -1,7 +1,13 @@
 // ゲームの流れの検査（モデル検査と PBT）で共有する、不変条件と画面の比べ方。
 import { snapshotOf, type GmState, type Phase } from "../../src/client/game/gmMachine";
 import { applySnapshot, initialView, type PlayerView } from "../../src/client/game/playerView";
-import type { GmEvent, GmSnapshot } from "../../src/shared/protocol";
+import type { GmEvent } from "../../src/shared/protocol";
+
+/** xs[i]（無ければ投げる）。 */
+export function at<T>(xs: readonly T[], i: number): T {
+  if (i < 0 || i >= xs.length) throw new RangeError(`${i} は範囲の外（長さ ${xs.length}）`);
+  return xs[i] as T;
+}
 
 export const PHASES: Phase[] = [
   "lobby",
@@ -38,7 +44,7 @@ export function project(v: PlayerView) {
     round: v.round,
     gameId: v.phase === "lobby" ? null : v.gameId,
     hints: v.hints,
-    submitted: [...v.submitted].sort(),
+    submitted: [...v.submitted].toSorted(),
     resubmits: v.resubmits,
     results: v.results,
     ranking: v.ranking,
@@ -53,7 +59,7 @@ export function project(v: PlayerView) {
 export const snapView = (s: GmState, now: number, lastEventSeq: number): PlayerView =>
   applySnapshot(
     initialView(),
-    { ...snapshotOf(s, now), pid: "gm", seq: 0, epoch: 1, lastEventSeq } as GmSnapshot,
+    { ...snapshotOf(s, now), pid: "gm", seq: 0, epoch: 1, lastEventSeq },
     now,
   );
 

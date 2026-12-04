@@ -4,7 +4,7 @@ import { Screen } from "../ui/Screen";
 import { TopBar } from "../ui/TopBar";
 import { Collecting, Thumb, TopicCard } from "./ResultsParts";
 
-export const MAX_PICKS = 3;
+const MAX_PICKS = 3;
 
 export interface ResultPhotoView {
   pid: string;
@@ -16,7 +16,7 @@ export interface ResultPhotoView {
 export interface ResultsPickProps {
   round: number;
   rounds: number;
-  gmPhotoUrl?: string;
+  gmPhotoUrl?: string | undefined;
   /** 写真の確認が終わるまでは null。 */
   photos: readonly ResultPhotoView[] | null;
   /** 出さなかった人の名前。 */
@@ -28,7 +28,7 @@ export interface ResultsPickProps {
 }
 
 /** 決められる枚数：有効な写真が 3 枚に満たなければ、その枚数（0 枚でもよい）。 */
-export const picksNeeded = (photos: readonly ResultPhotoView[]): number =>
+const picksNeeded = (photos: readonly ResultPhotoView[]): number =>
   Math.min(MAX_PICKS, photos.filter((p) => p.valid).length);
 
 /**

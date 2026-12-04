@@ -30,7 +30,7 @@ const PHASE_ORDER: readonly Phase[] = [
   "final",
 ];
 
-export interface GmPlayer {
+interface GmPlayer {
   name: string;
   /** 同じ名前の人と区別するための表示名（例：「はるか (2)」）。 */
   label: string;
@@ -58,19 +58,19 @@ export interface GmState {
    * 部屋を出た pid。以後この pid のメッセージはすべて無視する（保存が古ければ無い）。
    * ロビーで出た人は players からも消す。ゲームの途中で出た人は、それまでの得点で順位に残すため players に残す。
    */
-  left?: string[];
+  left?: string[] | undefined;
   gmPhotoKey: string | null;
   /** player_turn を送った時刻（GM の時計）。撮影秒数 t の起点。 */
   turnStartedAt: number | null;
   /** gameLocales の先頭の言語のヒント。 */
   hints: string[];
   /** hints と同じ並びの、言語ごとのヒント（1 言語だけのゲームや保存が古ければ無い）。 */
-  hintTexts?: HintTexts[];
+  hintTexts?: HintTexts[] | undefined;
   /**
    * ゲームを始めたときの参加者の画面の言語の一覧（先頭は GM の言語）。ヒントはこの全言語で作る。
    * ゲームの途中では変えない。ロビーと保存が古ければ無い。
    */
-  gameLocales?: Locale[];
+  gameLocales?: Locale[] | undefined;
   hintsSent: number;
   shutters: Record<string, { at: number; hash: string }>;
   submissions: Record<string, { key: string; at: number }>;
@@ -206,13 +206,13 @@ export function gameLocalesOf(s: GmState, hostLocales: readonly Locale[] | undef
 }
 
 /** プレイヤーのターンが始まる前に入った人だけが、そのラウンドに提出できる。 */
-export function isEligible(p: GmPlayer, round: number): boolean {
+function isEligible(p: GmPlayer, round: number): boolean {
   const { joinedAt } = p;
   if (joinedAt.round !== round) return joinedAt.round < round;
   return PHASE_ORDER.indexOf(joinedAt.phase) < PHASE_ORDER.indexOf("playerTurn");
 }
 
-export const eligiblePids = (s: GmState): string[] =>
+const eligiblePids = (s: GmState): string[] =>
   Object.entries(s.players)
     .filter(([, p]) => isEligible(p, s.round))
     .map(([pid]) => pid);
@@ -268,7 +268,7 @@ const resultsOf = (s: GmState, gmPhotoUrl: string, photos: { pid: string; url: s
   photos: photos
     .filter((ph) => own(s.submissions, ph.pid))
     .map((ph) => ({ pid: ph.pid, url: ph.url, valid: own(s.photoValid, ph.pid) !== false }))
-    .sort((a, b) => shuffleKey(s, a.pid) - shuffleKey(s, b.pid) || (a.pid < b.pid ? -1 : 1)),
+    .toSorted((a, b) => shuffleKey(s, a.pid) - shuffleKey(s, b.pid) || (a.pid < b.pid ? -1 : 1)),
 });
 
 /** 合計の降順に並べ、同点は同じ順位にする。delta は前回の順位 − 今回の順位。 */
@@ -276,7 +276,7 @@ function rankTotals(players: Record<string, GmPlayer>, prev: Total[] | undefined
   const prevRank = new Map(prev?.map((t) => [t.pid, t.rank]));
   const sorted = Object.entries(players)
     .map(([pid, p]) => ({ pid, total: p.total }))
-    .sort((a, b) => b.total - a.total);
+    .toSorted((a, b) => b.total - a.total);
   return sorted.map((t) => {
     const rank = sorted.findIndex((x) => x.total === t.total) + 1;
     const before = prevRank.get(t.pid);
@@ -388,7 +388,7 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
 
     case "presence": {
       const p = own(s.players, action.pid);
-      if (!p || hasLeft(s, action.pid) || !p.away === action.active) return none;
+      if (!p || hasLeft(s, action.pid) || Boolean(p.away) !== action.active) return none;
       const players = { ...s.players, [action.pid]: { ...p, away: !action.active } };
       const next: GmState = { ...s, players };
       if (s.phase === "lobby") return { state: next, emit: [lobbyEvent(next)] };

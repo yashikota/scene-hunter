@@ -4,10 +4,35 @@ on:
   push:
     branches: [main]
   pull_request:
-permissions:
-  contents: read
+concurrency:
+  group: platforms-${{ github.ref }}
+  cancel-in-progress: true
+permissions: {}
 jobs:
+  # 変わったのが画像やドキュメントだけなら、6 つの環境での e2e を飛ばす（飛ばしたジョブは成功扱い）
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      e2e: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: decide
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: .github/scripts/e2e-needed.sh
   gameplay:
+    needs: changes
+    if: ${{ needs.changes.outputs.e2e == 'true' }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -26,13 +51,15 @@ jobs:
       SH_E2E_CHANNEL: ${{ matrix.channel }}
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6.1.0
       - uses: actions/setup-node@v7.1.0
         with:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - run: pnpm exec playwright install --with-deps "$SH_E2E_BROWSER"
       - run: pnpm e2e -- tests/e2e/game.spec.ts
       - uses: actions/upload-artifact@v7.0.2
         if: always()

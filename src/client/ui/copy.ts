@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 /** 「コピーしました」を出しておく長さ。過ぎたら元の表示に戻す。 */
-export const COPIED_MS = 2000;
+const COPIED_MS = 2000;
 
 /** クリップボードに書く。使えない（許可されない、安全でないページなど）ときは false。 */
 export async function copyText(text: string): Promise<boolean> {

@@ -88,7 +88,7 @@ export function Unsupported() {
           />
           <Button
             variant="primary"
-            onClick={copy}
+            onClick={() => void copy()}
             style={{ fontSize: 15, padding: "0 16px", minHeight: 48 }}
           >
             {copied ? m.copied() : m.copy()}

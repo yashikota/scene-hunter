@@ -33,7 +33,7 @@ export async function loadHintInput(
   token: string,
   code: string,
   ip: string,
-  input: { key: string; locales?: readonly Locale[] },
+  input: { key: string; locales?: readonly Locale[] | undefined },
 ): Promise<{ image: Uint8Array; locales: Locale[] }> {
   const { rec } = await authorize(d, token, "gm", code);
   if (!(await d.allow(code)) || !(await d.allow(`ip:${ip}`))) throw new RateLimitedError();

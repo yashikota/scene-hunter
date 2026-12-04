@@ -84,7 +84,7 @@ function setup(opts: { codes?: string[]; putFalseTimes?: number } = {}) {
         return (o.cursor ? pages[1] : pages[0]) as never;
       },
       delete: async (keys: string | string[]) => void r2Deleted.push([keys].flat()),
-    } as never,
+    },
     hmacSecret: "secret",
     serverKey,
     now: () => clock.ms,
@@ -496,18 +496,20 @@ describe("管理専任への交代", () => {
     const gm = await createRoom(d, { ...input, pubkey });
     const p = await joinRoom(d, gm.code, { name: "next", pubkey });
     if ("error" in p) throw new Error(p.error);
-    await expect(
-      becomeAdmin(d, gm.roomToken, gm.code, { name: "admin", pubkey }),
-    ).rejects.toThrow();
+    await expect(becomeAdmin(d, gm.roomToken, gm.code, { name: "admin", pubkey })).rejects.toThrow(
+      "admin handoff not complete",
+    );
     const t = await transferGm(d, gm.roomToken, p.pid, gm.code, true);
     await claimGm(d, p.roomToken, t, { name: "next", pubkey }, gm.code);
     const admin = await becomeAdmin(d, gm.roomToken, gm.code, { name: "admin", pubkey });
     expect(admin.cert.body.role).toBe("admin");
     expect(await verifyCert(serverPub, admin.cert, gm.code, NOW_SEC)).toBe(true);
-    await expect(authorize(d, admin.roomToken, "gm", gm.code)).rejects.toThrow();
+    await expect(authorize(d, admin.roomToken, "gm", gm.code)).rejects.toThrow("gm token required");
     await expect(authorize(d, admin.roomToken, "admin", gm.code)).resolves.toBeDefined();
-    await expect(authorize(d, gm.roomToken, "gm", gm.code)).rejects.toThrow();
-    await expect(becomeAdmin(d, p.roomToken, gm.code, { name: "bad", pubkey })).rejects.toThrow();
+    await expect(authorize(d, gm.roomToken, "gm", gm.code)).rejects.toThrow("no longer the GM");
+    await expect(becomeAdmin(d, p.roomToken, gm.code, { name: "bad", pubkey })).rejects.toThrow(
+      "admin handoff not complete",
+    );
   });
 });
 
