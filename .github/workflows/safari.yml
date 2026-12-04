@@ -23,7 +23,7 @@ jobs:
       - name: Start client harness
         run: |
           SH_CLIENT_ONLY=1 pnpm dev --host 127.0.0.1 > web.log 2>&1 &
-          for i in {1..60}; do curl -fsS http://localhost:5173 >/dev/null && break; sleep 1; done
+          for _ in {1..60}; do curl -fsS http://localhost:5173 >/dev/null && break; sleep 1; done
       - name: Native Safari handshake and two session rotations
         run: /tmp/safari-venv/bin/python tests/safari/connection.py
       - name: Play three rounds in native Safari
