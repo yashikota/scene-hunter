@@ -38,27 +38,25 @@ const SCREENS = [
   "camera-denied",
 ];
 
-interface Violation {
-  id: string;
-  impact: string | null;
-  help: string;
-  nodes: { target: string[]; failureSummary?: string }[];
-}
-
 async function audit(page: Page): Promise<string[]> {
   // 出てくる途中の動き（透明から濃くなる途中）で色の対比を測らないよう、動きを止めてから測る
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addScriptTag({ path: AXE });
   await page.waitForTimeout(400);
   const violations = await page.evaluate(async () => {
-    // @ts-expect-error axe は addScriptTag で window に入る
+    if (!window.axe) throw new Error("axe-core is not loaded");
     const r = await window.axe.run(document, {
       runOnly: {
         type: "tag",
         values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
       },
     });
-    return r.violations as Violation[];
+    return r.violations.map((v) => ({
+      id: v.id,
+      impact: v.impact ?? null,
+      help: v.help,
+      nodes: v.nodes.map((n) => ({ target: n.target.map(String) })),
+    }));
   });
   return violations.flatMap((v) =>
     v.nodes.map((n) => `${v.id} (${v.impact}) ${n.target.join(" ")}: ${v.help}`),

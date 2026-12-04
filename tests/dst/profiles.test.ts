@@ -20,7 +20,7 @@ for (const profile of PROFILES.filter((p) => !only || p.name.includes(only))) {
       } catch (e) {
         const tail = room.log.slice(-40).join("\n");
         throw new Error(
-          `[${profile.name}] seed ${seed}: ${(e as Error).message}\n再現: SH_DST_SEED=${seed} SH_DST_PROFILE='${profile.name}' pnpm dst\n直前の出来事:\n${tail}`,
+          `[${profile.name}] seed ${seed}: ${e instanceof Error ? e.message : String(e)}\n再現: SH_DST_SEED=${seed} SH_DST_PROFILE='${profile.name}' pnpm dst\n直前の出来事:\n${tail}`,
           { cause: e },
         );
       } finally {

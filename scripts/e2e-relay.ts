@@ -2,7 +2,11 @@ import { createHash } from "node:crypto";
 import { mkdir, writeFile, chmod } from "node:fs/promises";
 import { spawn, execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-const targets = {
+// e2e で使う moq-relay を取ってきて動かす（playwright.config.ts の webServer から）。
+// 取ってきたものは sha256 で確かめる。
+
+type Target = readonly [triple: string, ext: "tar.gz" | "zip", sha256: string];
+const targets: Partial<Record<string, Target>> = {
   "linux-x64": [
     "x86_64-unknown-linux-gnu",
     "tar.gz",
@@ -29,7 +33,7 @@ const response = await fetch(
   `https://github.com/moq-dev/moq/releases/download/moq-relay-v0.17.6/${name}.${ext}`,
 );
 if (!response.ok) throw new Error(`relay download: ${response.status}`);
-const bytes = Buffer.from(await response.arrayBuffer());
+const bytes = new Uint8Array(await response.arrayBuffer());
 if (createHash("sha256").update(bytes).digest("hex") !== sha)
   throw new Error("relay checksum mismatch");
 const archive = resolve(cache, `${name}.${ext}`);
@@ -41,7 +45,7 @@ const binary =
     : resolve(cache, name, "bin", "moq-relay");
 if (process.platform !== "win32") await chmod(binary, 0o755);
 const child = spawn(binary, [resolve("tests/e2e/relay.toml")], { stdio: "inherit" });
-for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => child.kill(signal));
 child.on("error", (e) => {
   console.error(e);
   process.exitCode = 1;

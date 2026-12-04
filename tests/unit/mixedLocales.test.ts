@@ -142,7 +142,8 @@ describe("言語ごとのヒントの配信", () => {
 });
 
 describe("プレイヤーの画面", () => {
-  const ev = (seq: number, b: object) => ({ pid: "gm", seq, epoch: 1, ...b }) as GmEvent;
+  const ev = (seq: number, b: object): GmEvent =>
+    v.parse(GmEventSchema, { pid: "gm", seq, epoch: 1, ...b });
 
   it("届いた言語別のヒントを覚え、自分の言語で出す（無ければ先頭の言語）", () => {
     let view = applyEvent(initialView(), ev(0, { type: "gm_turn", round: 1, gameId: "g" }), 0);
@@ -198,7 +199,7 @@ describe("プレイヤーのイベント", () => {
 
 describe("小さな道具", () => {
   it("uniqueLocales は最初に出た順で重なりと未知の値を除く", () => {
-    expect(uniqueLocales(["en", undefined, "ja", "en", "xx" as "ja"])).toEqual(["en", "ja"]);
+    expect(uniqueLocales(["en", undefined, "ja", "en", "xx"])).toEqual(["en", "ja"]);
   });
 
   it("e2e のヒントは 2 言語以上で texts を付ける", () => {

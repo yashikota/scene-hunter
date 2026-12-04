@@ -1,7 +1,7 @@
 /**
- * AI のヒント生成。Workers AI の Qwen 3.8 27B を使い、無料枠を超えたら Qwen の公式 API に切り替える。
+ * AI のヒント生成。Workers AI の Qwen 3.8 27B を使い、無料枠を超えたら Qwen の公式 API（void の ai.provider('qwen')）に切り替える。
  *
- * 出典と確度（2026-10-17 に確認）:
+ * 出典（2026-12-04 に確かめた）:
  * - Workers AI: https://developers.cloudflare.com/workers-ai/models/qwen3.8-27b/
  *   モデル ID `@cf/qwen/qwen3.8-27b`。思考は chat_template_kwargs.enable_thinking=false で止める
  *   （2026-10-17 に 720p の JPEG で計測：reasoning_effort: 'low' でも推論トークンが約 330 出たが、
@@ -9,25 +9,22 @@
  *   Workers AI の待ち行列で、1 回 6.7〜78 秒とばらつく）。
  *   JSON モードは https://developers.cloudflare.com/workers-ai/features/json-mode/ の形
  *   （response_format.json_schema に素のスキーマ、応答は { response: {...} }）。
- *   画像部分の形と、無料枠超過のエラーの形はドキュメントに無く未確認。
- *   そのため isQuotaError は HTTP 429 と、メッセージの "neurons" / "4006" / "daily free allocation" で判定する。
- * - Qwen 公式 API: モデル ID `qwen3.8-27b`（https://help.aliyun.com/en/model-studio/qwen3-8-27b ）。
- *   OpenAI 互換（https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-chat-completions ）で、
- *   画像は image_url の data URL、構造化出力は response_format.json_schema{name,strict,schema}、
- *   シンガポールの base URL は
- *   https://{WorkspaceId}.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1（旧 dashscope-intl も可）。
- * - TODO(未確認): 公式 API で思考を止める enable_thinking: false（DashScope の OpenAI 互換の文書にある
- *   トップレベルの値）が qwen3.8-27b にも効くか。
+ *   無料枠を超えたときのエラーの形は文書に無いので、isQuotaError は HTTP 429 と、
+ *   メッセージの "neurons" / "4006" / "daily free allocation" のどれかで判定する。
+ * - Qwen 公式 API: モデル ID `qwen3.8-27b`（https://help.aliyun.com/en/model-studio/deep-thinking の
+ *   ハイブリッドのモデルの一覧にある）。思考は本文の一番上の enable_thinking: false で止める（同じ文書。
+ *   OpenAI の SDK では extra_body に入れるが、HTTP の本文では一番上になる）。
+ *   画像は image_url の data URL、構造化出力は response_format.json_schema{name,strict,schema}
+ *   （https://help.aliyun.com/en/model-studio/qwen-api-via-openai-chat-completions ）。
  * - AI への呼び出しは同時に 1 本だけ。やり直しは前の呼び出しが終わってから。ai.run は途中で取り消せないので、
  *   1 回ごとの時間切れも設けない（打ち切って次を出すと、課金される呼び出しが並行して走るため）。
- * - TODO(未確認): ai.provider('qwen') が AI Gateway 経由でこの base URL に届くか。
- *   届かない場合は QWEN_BASE_URL を直接 fetch する形に変える（呼び出し側は変わらない）。
  */
+import { isRecord, parseJson } from "../shared/guards";
 import { LOCALE_NAMES } from "../shared/locales";
 import type { HintTexts, Locale } from "../shared/locales";
 
 export const HINT_MODEL = "@cf/qwen/qwen3.8-27b";
-/** TODO(未確認): 公式 API 上の表記。help.aliyun.com の製品ページでは `qwen3.8-27b`。 */
+/** Qwen 公式 API のモデル ID。 */
 export const QWEN_MODEL = "qwen3.8-27b";
 
 export const HINT_SCHEMA = {
@@ -71,7 +68,8 @@ export function multiHintSchema(locales: readonly Locale[]) {
 
 /** 言語が 2 つ以上のときのプロンプト。先頭の言語で書かせ、残りの言語へ意味を変えずに訳させる。 */
 export function buildMultiHintPrompt(locales: readonly Locale[]): string {
-  const [base, ...rest] = locales as [Locale, ...Locale[]];
+  const [base, ...rest] = locales;
+  if (base === undefined) throw new Error("locales must not be empty");
   const keys = locales.map((l) => `"${l}" (${languageName(l)})`).join(", ");
   const example = `{${locales.map((l) => `"${l}": "..."`).join(", ")}}`;
   return [
@@ -102,19 +100,37 @@ export function buildHintPrompt(locale: Locale): string {
 }
 
 export function isQuotaError(e: unknown): boolean {
-  if (typeof e === "object" && e !== null) {
-    const o = e as { status?: unknown; statusCode?: unknown };
-    if (o.status === 429 || o.statusCode === 429) return true;
-  }
+  if (isRecord(e) && (e["status"] === 429 || e["statusCode"] === 429)) return true;
   const msg = e instanceof Error ? e.message : typeof e === "string" ? e : "";
   return /neurons|\b4006\b|daily free allocation/i.test(msg);
 }
 
 export class HintGenerationError extends Error {}
 
+type Messages = ReturnType<typeof messages>;
+type JsonSchema = typeof HINT_SCHEMA | ReturnType<typeof multiHintSchema>;
+
+/** Workers AI に渡す入力。 */
+export interface WorkersAiInput {
+  messages: Messages;
+  response_format: { type: "json_schema"; json_schema: JsonSchema };
+  chat_template_kwargs: { enable_thinking: boolean };
+}
+
+/** Qwen の公式 API（OpenAI 互換の chat completions）に送る本文。 */
+export interface QwenBody {
+  model: string;
+  messages: Messages;
+  response_format: {
+    type: "json_schema";
+    json_schema: { name: string; strict: boolean; schema: JsonSchema };
+  };
+  enable_thinking: boolean;
+}
+
 export interface HintDeps {
-  ai: { run(model: string, input: unknown): Promise<unknown> };
-  qwen: (body: unknown) => Promise<unknown>;
+  ai: { run(model: string, input: WorkersAiInput): Promise<unknown> };
+  qwen: (body: QwenBody) => Promise<unknown>;
   maxAttempts?: number;
 }
 
@@ -141,13 +157,17 @@ function messages(image: Uint8Array, locales: readonly Locale[]) {
 
 /** Workers AI の応答（{ response } か chat completion）と Qwen の応答から、hints の中身を取り出す。 */
 function rawHints(result: unknown): unknown {
-  const r = result as {
-    response?: unknown;
-    choices?: { message?: { content?: unknown } }[];
-  } | null;
-  let v: unknown = r?.response ?? r?.choices?.[0]?.message?.content;
-  if (typeof v === "string") v = JSON.parse(v);
-  return (v as { hints?: unknown } | null)?.hints;
+  if (!isRecord(result)) return undefined;
+  let body = result["response"] ?? chatContent(result["choices"]);
+  if (typeof body === "string") body = parseJson(body);
+  return isRecord(body) ? body["hints"] : undefined;
+}
+
+/** chat completion の choices[0].message.content。 */
+function chatContent(choices: unknown): unknown {
+  const first: unknown = Array.isArray(choices) ? choices[0] : undefined;
+  const message = isRecord(first) ? first["message"] : undefined;
+  return isRecord(message) ? message["content"] : undefined;
 }
 
 const nonEmpty = (h: unknown): h is string => typeof h === "string" && h.trim() !== "";
@@ -157,7 +177,7 @@ function extractMultiHints(result: unknown, locales: readonly Locale[]): HintTex
   const hints = rawHints(result);
   if (!Array.isArray(hints) || hints.length !== 5) throw new Error("hints must be 5 items");
   return hints.map((h: unknown) => {
-    const o = (typeof h === "object" && h !== null ? h : {}) as Record<string, unknown>;
+    const o = isRecord(h) ? h : {};
     const texts: HintTexts = {};
     for (const l of locales) {
       const t = Object.hasOwn(o, l) ? o[l] : undefined;

@@ -57,7 +57,7 @@ export class MemRelay {
     const { client, server } = memTransportPair(`c${this.#n++}`, this.#deliver);
     this.links.push(client);
     void Moq.Connection.accept({
-      transport: server as unknown as WebTransport,
+      transport: server,
       url: new URL(url),
       publish: this.egress.consume(),
       consume: this.ingress,
@@ -65,7 +65,7 @@ export class MemRelay {
       (conn) => void server.closed.then(() => conn.close()),
       () => server.close(),
     );
-    return client as unknown as WebTransport;
+    return client;
   };
 
   readonly connector: MoqConnector = createMoqNetConnector({ transport: this.#open });

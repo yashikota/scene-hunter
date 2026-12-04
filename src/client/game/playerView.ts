@@ -1,6 +1,7 @@
 import type { Locale } from "../../shared/locales";
 import type { GmEvent, GmSnapshot, LobbyPlayer, Total } from "../../shared/protocol";
 import type { Phase } from "./gmMachine";
+import type { HostRole } from "../../shared/cert";
 
 // プレイヤーの画面に出すものを、検証済みの GM イベントとスナップショットから作る純粋な reducer。
 
@@ -32,7 +33,7 @@ export interface PlayerView {
   locale: Locale;
   players: ViewPlayer[];
   gmPid: string;
-  hostRole?: "gm" | "admin" | undefined;
+  hostRole?: HostRole | undefined;
   gameId: string | null;
   /** ゲームの言語一覧の先頭の言語のヒント。 */
   hints: string[];

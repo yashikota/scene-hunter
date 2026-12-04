@@ -105,7 +105,7 @@ const stateOf = (v: HTMLVideoElement): VideoState => {
 const abort = () => Object.assign(new Error("The operation was aborted."), { name: "AbortError" });
 
 function installFakes(): () => void {
-  const proto = HTMLVideoElement.prototype as unknown as Record<string, unknown>;
+  const proto = HTMLVideoElement.prototype;
   const saved = ["srcObject", "play", "pause", "videoWidth", "videoHeight"].map(
     (k) => [k, Object.getOwnPropertyDescriptor(proto, k)] as const,
   );
@@ -161,7 +161,7 @@ function installFakes(): () => void {
   Object.defineProperty(proto, "videoWidth", size(1920));
   Object.defineProperty(proto, "videoHeight", size(1080));
 
-  const cproto = HTMLCanvasElement.prototype as unknown as Record<string, unknown>;
+  const cproto = HTMLCanvasElement.prototype;
   const savedCanvas = ["getContext", "toBlob"].map(
     (k) => [k, Object.getOwnPropertyDescriptor(cproto, k)] as const,
   );
@@ -187,7 +187,7 @@ function installFakes(): () => void {
     },
   });
 
-  const nav = globalThis.navigator as unknown as { mediaDevices?: unknown };
+  const nav = globalThis.navigator;
   const savedMd = Object.getOwnPropertyDescriptor(nav, "mediaDevices");
   Object.defineProperty(nav, "mediaDevices", {
     configurable: true,
@@ -197,14 +197,14 @@ function installFakes(): () => void {
   return () => {
     for (const [k, d] of saved) {
       if (d) Object.defineProperty(proto, k, d);
-      else delete proto[k];
+      else Reflect.deleteProperty(proto, k);
     }
     for (const [k, d] of savedCanvas) {
       if (d) Object.defineProperty(cproto, k, d);
-      else delete cproto[k];
+      else Reflect.deleteProperty(cproto, k);
     }
     if (savedMd) Object.defineProperty(nav, "mediaDevices", savedMd);
-    else delete (nav as Record<string, unknown>).mediaDevices;
+    else Reflect.deleteProperty(nav, "mediaDevices");
   };
 }
 
@@ -392,7 +392,7 @@ for (const profile of PROFILES) {
         await runCamera(seed, profile);
       } catch (e) {
         throw new Error(
-          `[カメラ ${profile.name}] seed ${seed}: ${(e as Error).message}\n再現: SH_DST_SEED=${seed} pnpm dst\n直前の出来事: ${media.log.slice(-20).join(" / ")}`,
+          `[カメラ ${profile.name}] seed ${seed}: ${e instanceof Error ? e.message : String(e)}\n再現: SH_DST_SEED=${seed} pnpm dst\n直前の出来事: ${media.log.slice(-20).join(" / ")}`,
           { cause: e },
         );
       }

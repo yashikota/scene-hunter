@@ -251,5 +251,11 @@
   "pick_count_confirm": "Valider {count}",
   "penalty_badge": "Renvoi −{points}",
   "final_warn": "Plus que 30 secondes !",
-  "minutes": "{count} min"
+  "minutes": "{count} min",
+  "meta_pair": "{first} · {second}",
+  "role_short_gm": "GM",
+  "multiplier": "×{value}",
+  "points_gain": "+{points}",
+  "role_count": "× {count}",
+  "rule_step_announce": "{step} / {total}: {text}"
 }

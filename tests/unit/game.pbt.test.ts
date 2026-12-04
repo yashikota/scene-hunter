@@ -83,7 +83,7 @@ const cmd: fc.Arbitrary<Cmd> = fc.oneof(
     arbitrary: fc.record({
       k: fc.constantFrom("leave", "away", "back", "valid", "invalid", "pick"),
       who,
-    }) as fc.Arbitrary<Cmd>,
+    }),
   },
   { weight: 5, arbitrary: fc.record({ k: fc.constant("shutter" as const), who, round: roundOff }) },
   { weight: 8, arbitrary: fc.record({ k: fc.constant("photo" as const), who }) },
@@ -121,7 +121,7 @@ const cmd: fc.Arbitrary<Cmd> = fc.oneof(
         "confirm",
         "next",
       ),
-    }) as fc.Arbitrary<Cmd>,
+    }),
   },
   { weight: 12, arbitrary: fc.constant({ k: "advance" as const }) },
   // 部屋を戻す操作は少なめに（多いと先のフェーズまで進まない）
@@ -129,7 +129,7 @@ const cmd: fc.Arbitrary<Cmd> = fc.oneof(
     weight: 1,
     arbitrary: fc.record({
       k: fc.constantFrom("lobby", "transfer", "dissolve"),
-    }) as fc.Arbitrary<Cmd>,
+    }),
   },
 );
 
@@ -141,6 +141,9 @@ const room = fc.record({
   rounds: fc.integer({ min: 1, max: 3 }),
   limitSec: fc.constantFrom(60, 120, 180),
 });
+
+/** 「待つ」なら進める時間（それ以外は 0）。 */
+const waitMs = (c: Cmd): number => (c.k === "wait" ? c.ms : 0);
 
 function toAction(c: Cmd, s: GmState, now: number): GmAction | null {
   const pid = "who" in c ? at(WHO, c.who) : "";
@@ -219,7 +222,7 @@ function toAction(c: Cmd, s: GmState, now: number): GmAction | null {
 function deepFreeze<T>(x: T): T {
   if (x && typeof x === "object" && !Object.isFrozen(x)) {
     Object.freeze(x);
-    for (const k of Object.keys(x)) deepFreeze((x as Record<string, unknown>)[k]);
+    for (const v of Object.values(x)) deepFreeze(v);
   }
   return x;
 }
@@ -275,7 +278,7 @@ describe("ゲームの流れ（PBT）", { timeout: 600_000 }, () => {
         for (const c of cmds) {
           const action = toAction(c, s, now);
           if (!action) {
-            now += (c as { ms: number }).ms;
+            now += waitMs(c);
             continue;
           }
           const before = s;
@@ -341,7 +344,7 @@ describe("ゲームの流れ（PBT）", { timeout: 600_000 }, () => {
         for (const c of cmds) {
           const a = toAction(c, s, now);
           if (a) s = gmReduce(s, a).state;
-          else now += (c as { ms: number }).ms;
+          else now += waitMs(c);
         }
         if (s.dissolved) return;
         // 1 ラウンドは最大 7 歩（gmTurn → hinting → hintReady → playerTurn → picking → reveal → 次へ）
@@ -365,7 +368,7 @@ describe("ゲームの流れ（PBT）", { timeout: 600_000 }, () => {
         for (const c of cmds) {
           const a = toAction(c, s, now);
           if (!a) {
-            now += (c as { ms: number }).ms;
+            now += waitMs(c);
             continue;
           }
           const step = gmReduce(s, a);
@@ -460,7 +463,7 @@ describe("採点（PBT）", { timeout: 600_000 }, () => {
         for (const c of cmds) {
           const a = toAction(c, s, now);
           if (!a) {
-            now += (c as { ms: number }).ms;
+            now += waitMs(c);
             continue;
           }
           const step = gmReduce(s, a);

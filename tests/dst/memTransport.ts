@@ -74,8 +74,20 @@ function pipe(deliver: Deliver, channel: string): OwnedPipe {
 }
 
 /** 一方の端。WebTransport のうち @moq/net が使う部分だけ。 */
-export class MemTransport {
+export class MemTransport implements WebTransport {
   readonly protocol: string;
+  /** @moq/net は datagram を使わない。WebTransport の形を満たすためだけに置く。 */
+  readonly datagrams: WebTransportDatagramDuplexStream = {
+    incomingHighWaterMark: 0,
+    incomingMaxAge: null,
+    maxDatagramSize: 0,
+    outgoingHighWaterMark: 0,
+    outgoingMaxAge: null,
+    readable: new ReadableStream(),
+    writable: new WritableStream(),
+  };
+  readonly congestionControl: WebTransportCongestionControl = "default";
+  readonly reliability: WebTransportReliabilityMode = "reliable-only";
   readonly ready = Promise.resolve();
   readonly closed: Promise<WebTransportCloseInfo>;
   readonly incomingBidirectionalStreams: ReadableStream<Pipe>;
@@ -166,8 +178,8 @@ export class MemTransport {
     return true;
   }
 
-  async getStats(): Promise<Record<string, never>> {
-    return {};
+  async getStats(): Promise<WebTransportConnectionStats> {
+    return { datagrams: {} };
   }
 }
 

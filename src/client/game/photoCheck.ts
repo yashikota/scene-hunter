@@ -8,8 +8,8 @@ import type { GmAction, GmState } from "./gmMachine";
 export interface PhotoCheckDeps {
   listPhotos(query: { gameId: string; round: number }): Promise<RoundPhoto[]>;
   /** 写真の中身（取得に失敗したら reject する）。 */
-  fetchBytes(url: string): Promise<Uint8Array>;
-  sha256Hex(bytes: Uint8Array): Promise<string>;
+  fetchBytes(url: string): Promise<Uint8Array<ArrayBuffer>>;
+  sha256Hex(bytes: Uint8Array<ArrayBuffer>): Promise<string>;
   dispatch(a: GmAction): void;
   stopped(): boolean;
   sleep(ms: number): Promise<void>;
@@ -51,7 +51,10 @@ async function listUntilDone(
   return undefined;
 }
 
-async function fetchWithRetry(url: string, d: PhotoCheckDeps): Promise<Uint8Array | null> {
+async function fetchWithRetry(
+  url: string,
+  d: PhotoCheckDeps,
+): Promise<Uint8Array<ArrayBuffer> | null> {
   for (let i = 0; i <= FETCH_RETRIES; i++) {
     try {
       return await withTimeout(d.fetchBytes(url));

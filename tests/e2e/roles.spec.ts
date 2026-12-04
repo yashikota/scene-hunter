@@ -31,7 +31,7 @@ test("PC は管理者、役割ボタンで切り替え、GM 指定後も再び G
     await phone.page.evaluate(() => {
       new MutationObserver(() => {
         if (document.body.innerText.includes("GM との接続が")) {
-          (window as unknown as { recordDisconnect(): void }).recordDisconnect();
+          void window.recordDisconnect?.();
         }
       }).observe(document.body, { subtree: true, childList: true, characterData: true });
     });

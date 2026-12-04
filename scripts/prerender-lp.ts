@@ -2,7 +2,14 @@
 // JS を動かさない検索エンジンにも本文、タイトル、説明、hreflang が見えるようにする。
 // 書き出した HTML もブラウザでは React が描き直す（同じ中身）。
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import * as v from "valibot";
 import { createServer } from "vite-plus";
+import { LOCALES, type Locale } from "../src/shared/locales.ts";
+
+// ssrLoadModule が返すモジュールは型が付かないので、使うところの形を確かめてから使う。
+const PrerenderModule = v.object({ renderLp: v.function() });
+const SeoModule = v.object({ SITE: v.string(), lpPath: v.function() });
+const Rendered = v.object({ html: v.string(), title: v.string(), head: v.string() });
 
 const OUT = "dist/client";
 const template = readFileSync(`${OUT}/index.html`, "utf8");
@@ -15,13 +22,17 @@ const server = await createServer({
   logLevel: "warn",
 });
 try {
-  const { renderLp } = await server.ssrLoadModule("/src/client/prerender.tsx");
-  const { LOCALES } = await server.ssrLoadModule("/src/shared/locales.ts");
-  const { SITE, lpPath } = await server.ssrLoadModule("/src/client/ui/seo.ts");
+  const prerender = v.parse(
+    PrerenderModule,
+    await server.ssrLoadModule("/src/client/prerender.tsx"),
+  );
+  const seo = v.parse(SeoModule, await server.ssrLoadModule("/src/client/ui/seo.ts"));
+  const SITE = seo.SITE;
+  const lpPath = (l: Locale): string => v.parse(v.string(), seo.lpPath(l));
 
   mkdirSync(`${OUT}/lp`, { recursive: true });
   for (const l of LOCALES) {
-    const { html, title, head } = await renderLp(l);
+    const { html, title, head } = v.parse(Rendered, await prerender.renderLp(l));
     const page = template
       .replace(/<html lang="[^"]*">/, `<html lang="${l}">`)
       .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`)
@@ -64,7 +75,7 @@ ${urls.join("\n")}
   await server.close();
 }
 
-function escapeHtml(s) {
+function escapeHtml(s: string): string {
   return s
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -73,8 +84,8 @@ function escapeHtml(s) {
 }
 
 /** Motion の initial（opacity:0 と transform）を style から外す。 */
-function stillStyles(html) {
-  return html.replaceAll(/ style="([^"]*)"/g, (_, css) => {
+function stillStyles(html: string): string {
+  return html.replaceAll(/ style="([^"]*)"/g, (_, css: string) => {
     const kept = css
       .split(";")
       .filter((d) => d && !/^\s*(opacity|transform)\s*:/.test(d))

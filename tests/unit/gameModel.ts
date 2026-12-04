@@ -5,8 +5,9 @@ import type { GmEvent } from "../../src/shared/protocol";
 
 /** xs[i]（無ければ投げる）。 */
 export function at<T>(xs: readonly T[], i: number): T {
-  if (i < 0 || i >= xs.length) throw new RangeError(`${i} は範囲の外（長さ ${xs.length}）`);
-  return xs[i] as T;
+  const x = xs[i];
+  if (x === undefined) throw new RangeError(`${i} は範囲の外（長さ ${xs.length}）`);
+  return x;
 }
 
 export const PHASES: Phase[] = [

@@ -1,12 +1,18 @@
 import { activeEligiblePids } from "../game/gmMachine";
+import type { RoomActions } from "../game/roomActions";
 import type { Room } from "../game/useRoom";
 import { Final } from "./Final";
 import { ResultsPick, type ResultPhotoView } from "./ResultsPick";
 import { ResultsReveal } from "./ResultsReveal";
 import { ResultsWait } from "./ResultsWait";
 
+/** 結果の画面が部屋から読むところ。 */
+export type ResultsRoom = Pick<Room, "role" | "me" | "gmName" | "view" | "gm"> & {
+  actions: Pick<RoomActions, "pickToggle" | "confirmPicks" | "nextRound" | "backToLobby" | "leave">;
+};
+
 /** 中間結果（写真を見る・選ぶ・得点と順位）と最終結果の画面を、役割と段階で選ぶ。 */
-export function ResultsScreen({ room, code }: { room: Room; code: string }) {
+export function ResultsScreen({ room, code }: { room: ResultsRoom; code: string }) {
   const { view, actions, me, gmName } = room;
   const isGm = room.role === "gm";
   const others = view.players.filter((p) => p.pid !== view.gmPid);

@@ -5,6 +5,7 @@ import { createRoomStore } from "../../src/server/roomStore";
 import { listRoundPhotos, requestUpload } from "../../src/server/services/photos";
 import type { PhotoDeps } from "../../src/server/services/photos";
 import { AuthError, NotFoundError } from "../../src/server/services/rooms";
+import { memoryKv } from "./support/kv";
 
 const SECRET = "test-secret";
 const NOW_MS = 1_800_000_000_000;
@@ -13,12 +14,7 @@ const GM = "11111111-1111-4111-8111-111111111111";
 const PL = "22222222-2222-4222-8222-222222222222";
 
 function setup() {
-  const kvMap = new Map<string, string>();
-  const kv = {
-    get: async (k: string) => (kvMap.has(k) ? JSON.parse(kvMap.get(k)!) : null),
-    put: async (k: string, v: string) => void kvMap.set(k, v),
-    delete: async (k: string) => void kvMap.delete(k),
-  } as never;
+  const kv = memoryKv();
   const store = createRoomStore(kv);
   const listed: string[] = [];
   const d: PhotoDeps = {
@@ -29,8 +25,8 @@ function setup() {
       secretAccessKey: "s",
     }),
     storage: {
-      list: async (o: { prefix?: string }) => {
-        listed.push(o.prefix ?? "");
+      list: async (o) => {
+        listed.push(o.prefix);
         return {
           objects: [
             { key: `${o.prefix}${PL}-abcdef0123456789.jpg` },
@@ -39,8 +35,7 @@ function setup() {
           truncated: false,
         };
       },
-      get: async () => null,
-    } as never,
+    },
     store,
     hmacSecret: SECRET,
     now: () => NOW_MS,

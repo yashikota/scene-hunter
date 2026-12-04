@@ -51,17 +51,20 @@ export interface Profile {
   sameNames?: boolean;
 }
 
-export type FaultKind =
-  | "sever" // 回線が切れる（つなぎ直す）
-  | "partition" // しばらく届かない（数秒から数十秒）
-  | "playerReload" // プレイヤーが再読み込みする
-  | "playerLeave" // プレイヤーが部屋を出る
-  | "lateJoin" // 新しい人が途中から入る
-  | "away" // タブを閉じかけて away を送り、しばらくして戻る
-  | "rename" // ロビーで名前を変える
-  | "relocale" // ロビーで言語を変える
-  | "gmReload" // GM が再読み込みする（状態は保存から戻る）
-  | "transfer"; // ロビーで GM を誰かに渡す
+const FAULT_KINDS = [
+  "sever", // 回線が切れる（つなぎ直す）
+  "partition", // しばらく届かない（数秒から数十秒）
+  "playerReload", // プレイヤーが再読み込みする
+  "playerLeave", // プレイヤーが部屋を出る
+  "lateJoin", // 新しい人が途中から入る
+  "away", // タブを閉じかけて away を送り、しばらくして戻る
+  "rename", // ロビーで名前を変える
+  "relocale", // ロビーで言語を変える
+  "gmReload", // GM が再読み込みする（状態は保存から戻る）
+  "transfer", // ロビーで GM を誰かに渡す
+] as const;
+export type FaultKind = (typeof FAULT_KINDS)[number];
+const isFaultKind = (x: string): x is FaultKind => FAULT_KINDS.some((k) => k === x);
 
 const LOCALES = ["ja", "en", "ko", "fr"] as const;
 
@@ -276,8 +279,8 @@ export class Room {
 
   async #maybeFault(): Promise<void> {
     if (!this.#faultsOn || this.#faults >= this.profile.maxFaults || this.#dissolved) return;
-    for (const [kind, p] of Object.entries(this.profile.faults) as [FaultKind, number][]) {
-      if (!this.rng.chance(p)) continue;
+    for (const [kind, p] of Object.entries(this.profile.faults)) {
+      if (!isFaultKind(kind) || p === undefined || !this.rng.chance(p)) continue;
       if (await this.#fault(kind)) this.#faults++;
       return;
     }

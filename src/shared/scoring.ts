@@ -1,4 +1,6 @@
 export const BASE_POINTS = [1000, 700, 400] as const;
+/** BASE_POINTS と同じ並びの順位。 */
+const PODIUM_RANKS = [1, 2, 3] as const;
 
 /** プレイヤーのターンの制限時間（秒）。毎回 3 分で固定し、得点の速さの倍率もこの 3 分を基準に計算する。 */
 export const TURN_LIMIT_SEC = 180;
@@ -78,7 +80,7 @@ export function scoreRound(input: {
 
     const multiplier = speedMultiplier(t, limitMs);
     const base = BASE_POINTS[index] ?? 0;
-    const rank = index < BASE_POINTS.length ? ((index + 1) as 1 | 2 | 3) : null;
+    const rank = PODIUM_RANKS[index] ?? null;
     const streak = (prevStreak[pid] ?? 0) + 1;
     const raw = Math.round(base * multiplier);
     const count = Object.hasOwn(resubmits, pid) ? (resubmits[pid] ?? 0) : 0;

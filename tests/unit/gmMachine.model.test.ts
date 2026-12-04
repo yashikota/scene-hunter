@@ -25,20 +25,23 @@ import { at, EVENT_TYPES, PHASES, project, snapView, violation } from "./gameMod
 const ROOM = "ROOM01";
 const LIMIT_SEC = 60; // 30 秒刻みで 0, 30, 60 秒のヒントが出てから時間切れ（残りのヒントは出ないまま終わる場合も踏む）
 const STEP_MS = 30_000;
-type Ability =
-  | "join"
-  | "rename"
-  | "leave"
-  | "away"
-  | "back"
-  | "shutter"
-  | "submit"
-  | "resubmit"
-  | "valid"
-  | "invalid"
-  | "pick"
+const ABILITIES = [
+  "join",
+  "rename",
+  "leave",
+  "away",
+  "back",
+  "shutter",
+  "submit",
+  "resubmit",
+  "valid",
+  "invalid",
+  "pick",
   /** 撮ってからしばらく（30 秒刻みで）待ってから提出する。無ければ撮ったその場で提出する。 */
-  | "submitLate";
+  "submitLate",
+] as const;
+type Ability = (typeof ABILITIES)[number];
+const isAbility = (x: string | undefined): x is Ability => ABILITIES.some((a) => a === x);
 
 interface Config {
   name: string;
@@ -60,7 +63,10 @@ interface Node {
   now: number;
 }
 
-const transfer = { body: { from: "gm", to: "a" }, sig: "x" } as unknown as TransferCert;
+const transfer: TransferCert = {
+  body: { room: ROOM, from: "gm", to: "a", iat: 0, exp: 0 },
+  sig: "x",
+};
 const keyOf = (s: GmState, pid: string, n: number) =>
   `rooms/${ROOM}/${s.gameId}/${s.round}/${pid}-${n}`;
 
@@ -74,7 +80,7 @@ function actions(
   const out: { label: string; action: GmAction | null; dt?: number }[] = [];
   const add = (label: string, action: GmAction) => {
     const [kind, pid] = label.split(" ");
-    if (pid === undefined || (can[pid] ?? []).includes(kind as Ability))
+    if (pid === undefined || (isAbility(kind) && (can[pid] ?? []).includes(kind)))
       out.push({ label, action });
   };
   for (const pid of Object.keys(can)) {
@@ -138,15 +144,11 @@ function actions(
  */
 function keyOfNode({ state, now }: Node): string {
   if (state.dissolved) return "dissolved";
-  return JSON.stringify(state, (k, v) => {
+  return JSON.stringify(state, (k: string, v: unknown): unknown => {
     if ((k === "at" || k === "turnStartedAt") && typeof v === "number") return v - now;
     if (k === "seq") return 0;
     if (v && typeof v === "object" && !Array.isArray(v))
-      return Object.fromEntries(
-        Object.keys(v)
-          .toSorted()
-          .map((x) => [x, v[x]]),
-      );
+      return Object.fromEntries(Object.entries(v).toSorted(([a], [b]) => (a < b ? -1 : 1)));
     return v;
   });
 }

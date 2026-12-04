@@ -79,9 +79,7 @@ describe("cert", () => {
     const cert = await issueCert(a.privateKey, body());
     expect(await verifyCert(await exportPublicKey(b.publicKey), cert, "123456", 1000)).toBe(false);
     expect(await verifyCert("bad", cert, "123456", 1000)).toBe(false);
-    expect(
-      await verifyCert(await exportPublicKey(a.publicKey), null as never, "123456", 1000),
-    ).toBe(false);
+    expect(await verifyCert(await exportPublicKey(a.publicKey), null, "123456", 1000)).toBe(false);
   });
   it("transfer cert verifies with same rules", async () => {
     const server = await generateKeyPair();
@@ -111,8 +109,8 @@ describe("cert", () => {
       iat: 0,
       exp: 2000,
     });
-    expect(await verifyTransfer(pub, cert as never, "123456", 1000)).toBe(false);
-    expect(await verifyCert(pub, t as never, "123456", 1000)).toBe(false);
+    expect(await verifyTransfer(pub, cert, "123456", 1000)).toBe(false);
+    expect(await verifyCert(pub, t, "123456", 1000)).toBe(false);
     // 形が合っていても typ が違えば署名が通らない
     const asTransfer = {
       body: { room: "123456", from: "p1", to: "p2", iat: 0, exp: 2000 },
@@ -123,27 +121,22 @@ describe("cert", () => {
   it("rejects malformed bodies", async () => {
     const server = await generateKeyPair();
     const pub = await exportPublicKey(server.publicKey);
-    const bads: unknown[] = [
-      body({ role: "invalid-role" as never }),
-      body({ iat: NaN }),
-      body({ exp: "2000" as never }),
-      body({ name: 1 as never }),
-      body({ exp: Infinity }),
+    // 署名はサーバーの鍵で正しく付ける（形が違うことだけで落ちることを確かめる）
+    const signed = async (typ: "cert" | "transfer", b: Record<string, unknown>) => ({
+      body: b,
+      sig: await sign(server.privateKey, { typ, body: b }).catch(() => "AAAA"),
+    });
+    const bads: Record<string, unknown>[] = [
+      { ...body(), role: "invalid-role" },
+      { ...body(), iat: NaN },
+      { ...body(), exp: "2000" },
+      { ...body(), name: 1 },
+      { ...body(), exp: Infinity },
     ];
     for (const b of bads) {
-      const c = await issueCert(server.privateKey, b as CertBody).catch(() => ({
-        body: b as CertBody,
-        sig: "AAAA",
-      }));
-      expect(await verifyCert(pub, c, "123456", 1000)).toBe(false);
+      expect(await verifyCert(pub, await signed("cert", b), "123456", 1000)).toBe(false);
     }
-    const t = await issueTransfer(server.privateKey, {
-      room: "123456",
-      from: "p1",
-      to: 2 as never,
-      iat: 0,
-      exp: 2000,
-    });
+    const t = await signed("transfer", { room: "123456", from: "p1", to: 2, iat: 0, exp: 2000 });
     expect(
       await verifyTransfer(pub, { ...t, body: { ...t.body, to: "p2", exp: NaN } }, "123456", 1000),
     ).toBe(false);

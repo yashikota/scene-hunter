@@ -87,7 +87,8 @@ export async function playOneGame(run: Run): Promise<void> {
   // 回線が切れていた人（away）は提出が無いまま picking になることがあるので、提出のある人を選ぶ
   const submitted = PIDS.filter((pid) => gm.state.submissions[pid]);
   expect(submitted.length).toBeGreaterThan(0);
-  const [picked] = submitted as [string, ...string[]];
+  const [picked] = submitted;
+  if (picked === undefined) throw new Error("提出した人が居ない");
   gm.dispatch({ type: "togglePick", pid: picked });
   gm.dispatch({ type: "confirmPicks" });
   await s.until(() => views().every((v) => v.phase === "reveal"), "全員が reveal になる");
@@ -108,9 +109,12 @@ export async function withSeed(seed: number, f: () => Promise<void>): Promise<vo
   try {
     await f();
   } catch (e) {
-    throw new Error(`seed ${seed}: ${(e as Error).message}\n再現: SH_DST_SEED=${seed} pnpm dst`, {
-      cause: e,
-    });
+    throw new Error(
+      `seed ${seed}: ${e instanceof Error ? e.message : String(e)}\n再現: SH_DST_SEED=${seed} pnpm dst`,
+      {
+        cause: e,
+      },
+    );
   }
 }
 

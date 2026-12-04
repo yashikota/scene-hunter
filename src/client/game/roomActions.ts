@@ -1,4 +1,4 @@
-import type { TransferCert } from "../../shared/cert";
+import type { TransferCert, HostRole } from "../../shared/cert";
 import type { Locale } from "../../shared/locales";
 import type * as api from "../api";
 import type { uploadPhoto } from "../photo/upload";
@@ -8,6 +8,7 @@ import { requestHintsAction } from "./hintRequest";
 import type { Me } from "./membership";
 import type { PlayerEngine, PlayerEventBody } from "./playerEngine";
 import type { PlayerView } from "./playerView";
+import { isOneOf } from "../../shared/guards";
 
 // 部屋の画面の操作（RoomActions）を、React に頼らずに組み立てる。useRoom はこれを呼ぶだけにして、
 // 操作の中身は GM とプレイヤーのエンジン・API・保存を差し替えてテストする（tests/unit/roomActions.test.ts）。
@@ -22,7 +23,7 @@ export const TRANSFER_HANDOVER_MAX_MS = 60_000;
 export const LEAVE_LINGER_MS = 3000;
 
 export interface RoomActions {
-  switchRole(role: "gm" | "admin"): Promise<void>;
+  switchRole(role: HostRole): Promise<void>;
   start(): void;
   /** 撮った写真（encodeJpeg 済み）を出す。GM はお題、プレイヤーは提出。失敗は reject する。 */
   shutter(blob: Blob): Promise<void>;
@@ -49,8 +50,7 @@ export interface RoomActions {
 /** Admin が GM に頼める操作。 */
 const ADMIN_COMMANDS = ["start", "nextRound", "backToLobby", "dissolve"] as const;
 type AdminCommand = (typeof ADMIN_COMMANDS)[number];
-const isAdminCommand = (t: GmAction["type"]): t is AdminCommand =>
-  (ADMIN_COMMANDS as readonly string[]).includes(t);
+const isAdminCommand = (t: GmAction["type"]): t is AdminCommand => isOneOf(ADMIN_COMMANDS, t);
 
 /**
  * Admin（GM でない管理者）の操作を、GM に頼む admin_control にする。頼めない操作か、まだ GM の状態が
@@ -136,7 +136,7 @@ export interface RoomActionDeps {
   uiLocale(): Locale;
   api: RoomApi;
   uploadPhoto: typeof uploadPhoto;
-  sha256Hex(bytes: Uint8Array): Promise<string>;
+  sha256Hex(bytes: Uint8Array<ArrayBuffer>): Promise<string>;
   /** shutter を送り終えた写真。送り直しでは shutter を再送せず、アップロードと submit だけやり直す。 */
   shuttered: WeakSet<Blob>;
   newGameId(): string;

@@ -18,6 +18,7 @@ import type { Locale } from "../../shared/locales";
 import { EditableName } from "./Rename";
 import { RoleSwitch } from "./RoleSwitch";
 import { RulesButton } from "./Rules";
+import type { HostRole } from "../../shared/cert";
 
 export interface LobbyMember {
   pid: string;
@@ -51,7 +52,7 @@ export function PlayerTiles({
   self,
 }: {
   gmName: string;
-  hostRole?: "gm" | "admin" | undefined;
+  hostRole?: HostRole | undefined;
   players: readonly LobbyMember[];
   /** プレイヤーとして見ているときの自分の pid。 */
   meId?: string;
@@ -116,8 +117,8 @@ export function LobbyLanguage({ locale, onLocale }: LobbyLanguageProps) {
 }
 
 export interface LobbyGmProps {
-  role?: "gm" | "admin";
-  onSwitchRole?(role: "gm" | "admin"): Promise<void>;
+  role?: HostRole;
+  onSwitchRole?(role: HostRole): Promise<void>;
   code: string;
   gmName: string;
   players: readonly LobbyMember[];
@@ -222,10 +223,13 @@ export function LobbyGm({
           />
         </a>
         <p className="sh-sub" style={{ margin: "4px 0 0", fontSize: 14, fontWeight: 800 }}>
-          {m.rounds_chip({ count: rounds })} ·{" "}
-          {limitSec % 60 === 0
-            ? m.minutes({ count: limitSec / 60 })
-            : m.seconds({ count: limitSec })}
+          {m.meta_pair({
+            first: m.rounds_chip({ count: rounds }),
+            second:
+              limitSec % 60 === 0
+                ? m.minutes({ count: limitSec / 60 })
+                : m.seconds({ count: limitSec }),
+          })}
         </p>
         {manual && (
           <input
@@ -240,7 +244,9 @@ export function LobbyGm({
         )}
       </Card>
 
-      {onSwitchRole && <RoleSwitch role={role} onSwitch={onSwitchRole} disabled={transferring} />}
+      {onSwitchRole && (
+        <RoleSwitch current={role} onSwitch={onSwitchRole} disabled={transferring} />
+      )}
       <PlayerTiles
         gmName={gmName}
         hostRole={role}

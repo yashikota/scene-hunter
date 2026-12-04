@@ -40,11 +40,14 @@ const svgPhoto = (hue: number) =>
 
 const params = new URLSearchParams(location.search);
 /**
- * ?sample：LP の画面一覧の撮影用（scripts/lp-screens/capture.mjs）。
+ * ?sample：LP の画面一覧の撮影用（scripts/lp-screens/capture.ts）。
  * 写真を /__sample/*.jpg（撮影のときに風景の画像を返す）にし、名前をその言語のふつうの名前にする。
  */
+/** 開発用の一覧の見出し。開発者だけが見る画面なので、訳さない。 */
+const GALLERY_TITLE = "Screens";
 const SAMPLE = params.has("sample");
-const SAMPLE_LOCALE: Locale = isLocale(params.get("lang")) ? (params.get("lang") as Locale) : "ja";
+const SAMPLE_LANG = params.get("lang");
+const SAMPLE_LOCALE: Locale = isLocale(SAMPLE_LANG) ? SAMPLE_LANG : "ja";
 /** GM のお題の写真。 */
 const gmPhoto = () => (SAMPLE ? "/__sample/topic.jpg" : svgPhoto(200));
 /** プレイヤー i の写真（自分の写真は i = 1）。 */
@@ -528,7 +531,7 @@ export function ScreenGallery() {
       }}
     >
       <h1 className="sh-display" style={{ fontSize: 24 }}>
-        Screens
+        {GALLERY_TITLE}
       </h1>
       <p>
         {LOCALES.map((l) => (

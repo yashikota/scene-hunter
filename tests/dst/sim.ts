@@ -27,8 +27,9 @@ export class Rng {
   }
   /** xs から 1 つ選ぶ（空なら投げる）。 */
   pick<T>(xs: readonly T[]): T {
-    if (xs.length === 0) throw new RangeError("空の配列からは選べない");
-    return xs[this.int(xs.length)] as T;
+    const x = xs[this.int(xs.length)];
+    if (x === undefined) throw new RangeError("空の配列からは選べない");
+    return x;
   }
 }
 
@@ -79,11 +80,8 @@ export class Sim {
 
     const c = globalThis.crypto;
     const getRandomValues = vi.spyOn(c, "getRandomValues").mockImplementation(<T>(a: T): T => {
-      const bytes = new Uint8Array(
-        (a as ArrayBufferView).buffer,
-        (a as ArrayBufferView).byteOffset,
-        (a as ArrayBufferView).byteLength,
-      );
+      if (!ArrayBuffer.isView(a)) return a;
+      const bytes = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
       for (let i = 0; i < bytes.length; i++) bytes[i] = this.rng.int(256);
       return a;
     });
@@ -91,37 +89,47 @@ export class Sim {
       Array.from({ length: n }, () => this.rng.int(16).toString(16)).join("");
     const randomUUID = vi
       .spyOn(c, "randomUUID")
-      .mockImplementation(
-        () =>
-          `${hex(8)}-${hex(4)}-4${hex(3)}-8${hex(3)}-${hex(12)}` as `${string}-${string}-${string}-${string}-${string}`,
-      );
+      .mockImplementation((): `${string}-${string}-${string}-${string}-${string}` => {
+        const uuid: `${string}-${string}-${string}-${string}-${string}` = `${hex(8)}-${hex(4)}-4${hex(3)}-8${hex(3)}-${hex(12)}`;
+        return uuid;
+      });
     this.#restore.push(() => {
       getRandomValues.mockRestore();
       randomUUID.mockRestore();
     });
 
     // 非同期の暗号は、本物で計算してから、シードで決めた順に返す。
-    const subtle = c.subtle as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
+    const subtle = c.subtle;
     let n = 0;
     for (const name of ["sign", "verify", "digest", "importKey", "exportKey", "generateKey"]) {
-      const orig = subtle[name]!.bind(c.subtle);
-      const spy = vi.spyOn(subtle, name).mockImplementation(async (...args: unknown[]) => {
-        // 番号は呼んだ順に振る（終わった順に振ると実行ごとに変わる）
-        const channel = `crypto:${name}#${n++}`;
-        this.#inflight++;
-        let result: { ok: true; v: unknown } | { ok: false; e: unknown };
-        try {
-          result = { ok: true, v: await orig(...args) };
-        } catch (e) {
-          result = { ok: false, e };
-        } finally {
-          this.#inflight--;
-        }
-        return new Promise((resolve, reject) =>
-          this.deliver(channel, () => (result.ok ? resolve(result.v) : reject(result.e))),
-        );
+      const orig: unknown = Reflect.get(subtle, name);
+      if (typeof orig !== "function") throw new TypeError(`crypto.subtle.${name} が無い`);
+      const own = Object.getOwnPropertyDescriptor(subtle, name);
+      Object.defineProperty(subtle, name, {
+        configurable: true,
+        writable: true,
+        value: async (...args: unknown[]): Promise<unknown> => {
+          // 番号は呼んだ順に振る（終わった順に振ると実行ごとに変わる）
+          const channel = `crypto:${name}#${n++}`;
+          this.#inflight++;
+          let result: { ok: true; v: unknown } | { ok: false; e: unknown };
+          try {
+            const v: unknown = await Reflect.apply(orig, subtle, args);
+            result = { ok: true, v };
+          } catch (e) {
+            result = { ok: false, e };
+          } finally {
+            this.#inflight--;
+          }
+          return new Promise((resolve, reject) =>
+            this.deliver(channel, () => (result.ok ? resolve(result.v) : reject(result.e))),
+          );
+        },
       });
-      this.#restore.push(() => spy.mockRestore());
+      this.#restore.push(() => {
+        if (own) Object.defineProperty(subtle, name, own);
+        else Reflect.deleteProperty(subtle, name);
+      });
     }
   }
 

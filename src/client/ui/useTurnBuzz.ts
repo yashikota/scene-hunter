@@ -18,9 +18,8 @@ function flash(strong: boolean): void {
   const root = document.documentElement;
   const cls = strong ? "sh-flash--warn" : "sh-flash";
   root.classList.remove("sh-flash", "sh-flash--warn");
-  // 続けて付け直してもアニメーションがやり直されるよう、レイアウトを一度読む
-  // oxlint-disable-next-line typescript/no-meaningless-void-operator
-  void root.offsetWidth;
+  // 続けて付け直してもアニメーションがやり直されるよう、付け直す前にレイアウトを一度計算させる
+  root.getBoundingClientRect();
   root.classList.add(cls);
   setTimeout(() => root.classList.remove(cls), strong ? 1500 : 700);
 }

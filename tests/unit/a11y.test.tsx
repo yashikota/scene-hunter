@@ -45,7 +45,7 @@ describe("Sheet", () => {
 
 describe("Screen", () => {
   it("フォーカスが消えていたら、新しい画面の h1 へ移す。title は見えない h1 になる", () => {
-    (document.activeElement as HTMLElement | null)?.blur();
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     render(<Screen title="部屋 482913">本文</Screen>);
     const h1 = screen.getByRole("heading", { level: 1, name: "部屋 482913" });
     expect(document.activeElement).toBe(h1);

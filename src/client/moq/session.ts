@@ -429,7 +429,36 @@ export function keepSubscribed(
   };
 }
 
-const MAX_AGE = 60_000 as Moq.Time.Milli;
+const MAX_AGE = Moq.Time.Milli(60_000);
+
+/**
+ * WebKit 向けに自分で作る WebTransport が提示するサブプロトコル。@moq/net 0.4.3 の通常接続
+ * （connection/connect.js の connectWebTransport）と同じ並び。@moq/net はこの一覧を公開していないので写す。
+ * 省略すると draft-14 の互換ハンドシェイクになり、Cloudflare Relay が拒否する。
+ */
+const MOQ_SUBPROTOCOLS = [
+  "moq-lite-06",
+  "moq-lite-05",
+  "moq-lite-04",
+  "moq-lite-03",
+  "moql",
+  ...[22, 21, 20, 19, 18, 17, 16, 15].map((v) => `moqt-${v}`),
+] as const;
+
+/**
+ * WebKit（Safari と iOS のブラウザ）向けの回り道が要るか。
+ *
+ * @moq/net は WebKit の WebTransport を一律に断る（長い接続でフロー制御の窓が戻らない
+ * https://bugs.webkit.org/show_bug.cgi?id=319818 と、受け取る片方向ストリームの数の上限 moq-dev/moq#2388 のため）。
+ * WebTransport はあるのに @moq/net が断るときだけ、こちらで transport を作って渡し、接続を 60 秒ごとに
+ * 張り替えて窓が尽きる前に逃げる。@moq/net が WebKit を受け付けるようになれば、この判定は自然に false になり、
+ * 通常の接続に戻る（tests/unit/session.test.ts が、いまも断られていることを確かめている）。
+ */
+export function needsWebKitWorkaround(userAgent: string, hasWebTransport: boolean): boolean {
+  const appleWebKit =
+    userAgent.includes("AppleWebKit") && !/Chrome\/|Chromium\/|Edg\//.test(userAgent);
+  return appleWebKit && hasWebTransport && !Moq.Connection.isWebTransportSupported();
+}
 
 /**
  * @moq/net を使う本番の connector。WebSocket へのフォールバックはしない。
@@ -441,44 +470,27 @@ export function createMoqNetConnector(
   const appleWebKit =
     !opts.transport &&
     typeof navigator !== "undefined" &&
-    navigator.userAgent.includes("AppleWebKit") &&
-    !/Chrome\/|Chromium\/|Edg\//.test(navigator.userAgent);
+    needsWebKitWorkaround(navigator.userAgent, typeof WebTransport !== "undefined");
   return {
     // WebKit のフロー制御が枯渇する前に交換し、購読・配信は MoqSession が復元する。
     maxSessionAgeMs: appleWebKit ? 60_000 : undefined,
     async connect(url) {
       const local = new Moq.Origin.Producer();
       const remote = new Moq.Origin.Producer();
-      // TODO: iOS / Safari 向けの暫定対応。@moq/net 0.4.3 は長時間通信の
-      // フロー制御の問題で WebKit / iOS を一律に拒否するため、作成済み transport を
-      // 渡す公開 API で UA 判定を回避する。この処理自体は長時間通信の問題を直さない。
-      // https://bugs.webkit.org/show_bug.cgi?id=319818
-      // 別件で双方向ストリーム作成が停止する報告もあり、ready の成功だけでは不十分。
-      // 下の期限つき MoQ handshake でストリーム作成を含めて確認する。
-      // https://bugs.webkit.org/show_bug.cgi?id=312697
-      // 312697 の RESOLVED INVALID は Apple 内部での調査継続を意味し、修正済みではない。
-      // iPhone 実機での初回接続・長時間通信の確認は未完了。
-      // 上流の制限解除と対象 Safari / iOS での初回接続・長時間通信を確認したら、
-      // この UA 判定と transport の直接生成を削除して通常の connect に戻す。
+      // WebKit では、作成済みの transport を渡す公開 API で @moq/net の UA 判定を通り抜ける（needsWebKitWorkaround）。
+      // WebKit では双方向ストリームの作成が止まる報告もある（https://bugs.webkit.org/show_bug.cgi?id=312697）ので、
+      // ready の成功だけで良しとせず、下の期限つき MoQ handshake でストリームの作成まで確かめる。
+      // テスト（DST）では opts.transport でメモリの WebTransport を渡す。
       const transport = opts.transport
         ? opts.transport(url)
         : appleWebKit
           ? new WebTransport(url, {
-              // @moq/net 0.4.3 の通常接続と同じサブプロトコルを提示する。
-              // 省略すると draft-14 の互換ハンドシェイクになり、Cloudflare Relay が拒否する。
-              protocols: [
-                "moq-lite-06",
-                "moq-lite-05",
-                "moq-lite-04",
-                "moq-lite-03",
-                "moql",
-                ...[22, 21, 20, 19, 18, 17, 16, 15].map((v) => `moqt-${v}`),
-              ],
+              protocols: [...MOQ_SUBPROTOCOLS],
               allowPooling: false,
               congestionControl: "low-latency",
             })
           : undefined;
-      // Both promises may reject independently when QUIC fails.
+      // QUIC の失敗では ready と closed の両方が reject するので、closed の方は未処理にしない。
       void transport?.closed.catch(() => {});
       const controller = new AbortController();
       const timer = setTimeout(
@@ -497,7 +509,7 @@ export function createMoqNetConnector(
             new Promise<never>((_, reject) =>
               controller.signal.addEventListener(
                 "abort",
-                () => reject(controller.signal.reason as unknown),
+                () => reject(abortReason(controller.signal)),
                 {
                   once: true,
                 },
@@ -583,7 +595,7 @@ class MoqNetConnection implements MoqConnection {
         }
         sub = active.track(track).subscribe({
           priority: 0,
-          ...(opts.maxAgeMs ? { maxAge: opts.maxAgeMs as Moq.Time.Milli } : {}),
+          ...(opts.maxAgeMs ? { maxAge: Moq.Time.Milli(opts.maxAgeMs) } : {}),
         });
         if (cancelled) return sub.close();
         for (;;) {
@@ -641,4 +653,10 @@ class MoqNetConnection implements MoqConnection {
     this.local.close();
     this.remote.close();
   }
+}
+
+/** 取り消しの理由。AbortSignal.reason は any なので unknown として受け取り直す。 */
+function abortReason(signal: AbortSignal): unknown {
+  const reason: unknown = signal.reason;
+  return reason;
 }
