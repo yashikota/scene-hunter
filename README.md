@@ -158,5 +158,14 @@ pnpm lint && pnpm fmt:check
 
 開発中は `/__screens` で全画面を代表的な値で並べて見られる（`?screen=<id>&lang=<locale>`）。
 
+紹介ページの「実際の画面」（`public/lp/screens/{言語}/*.webp`）は、この一覧を本物の UI のまま撮ったもの。
+写真とカメラの映像だけは描いた風景をはめ込む。画面や文言を変えたら撮り直す。
+
+```sh
+python3 scripts/lp-screens/sample_photos.py   # はめ込む風景を作る（numpy と Pillow）
+SH_CLIENT_ONLY=1 pnpm dev                      # 別のターミナルで
+node scripts/lp-screens/capture.mjs            # 11 言語 × 8 画面を撮る（ffmpeg を使う）
+```
+
 main へ push すると、Workers Builds がビルドしてデプロイする。
 秘密情報の登録と鍵の作り直しは [docs/deploy.md](docs/deploy.md) に書いてある。

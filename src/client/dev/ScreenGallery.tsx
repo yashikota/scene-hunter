@@ -33,21 +33,53 @@ const never = () => new Promise<never>(() => {});
 const neverDeps: TopDeps = { create: never, find: never };
 
 /** 色の違う写真の代わり（SVG の data URL）。 */
-const photo = (hue: number) =>
+const svgPhoto = (hue: number) =>
   `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue} 70% 70%)"/><stop offset="1" stop-color="hsl(${(hue + 60) % 360} 60% 40%)"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/><circle cx="260" cy="120" r="50" fill="hsl(${(hue + 180) % 360} 70% 60%)"/></svg>`,
   )}`;
 
-const NAMES = [
-  "はるか",
-  "そうた",
-  "みお",
-  "けんた",
-  "あや",
-  "Maximilianus",
-  "ながいなまえのプレイヤー",
-  "WWWWWWWWWWWW",
-];
+const params = new URLSearchParams(location.search);
+/**
+ * ?sample：LP の画面一覧の撮影用（scripts/lp-screens/capture.mjs）。
+ * 写真を /__sample/*.jpg（撮影のときに風景の画像を返す）にし、名前をその言語のふつうの名前にする。
+ */
+const SAMPLE = params.has("sample");
+const SAMPLE_LOCALE: Locale = isLocale(params.get("lang")) ? (params.get("lang") as Locale) : "ja";
+/** GM のお題の写真。 */
+const gmPhoto = () => (SAMPLE ? "/__sample/topic.jpg" : svgPhoto(200));
+/** プレイヤー i の写真（自分の写真は i = 1）。 */
+const playerPhoto = (i: number) => (SAMPLE ? `/__sample/p${i % 8}.jpg` : svgPhoto(i * 47));
+
+/** 撮影用の名前（先頭が GM）。 */
+const SAMPLE_NAMES: Record<Locale, string[]> = {
+  ja: ["ゆうき", "はるか", "そうた", "みお", "けんた", "あや", "りく", "ひなた", "ゆい"],
+  en: ["Alex", "Sam", "Mia", "Leo", "Emma", "Noah", "Lily", "Jack", "Zoe"],
+  "zh-Hans": ["小雨", "子涵", "浩然", "欣怡", "宇轩", "梓萱", "俊杰", "雨桐", "思远"],
+  "zh-Hant": ["小雨", "子涵", "浩然", "欣怡", "宇軒", "梓萱", "俊傑", "雨桐", "思遠"],
+  ko: ["지훈", "서연", "민준", "하은", "도윤", "지우", "서준", "수아", "예준"],
+  es: ["Lucía", "Mateo", "Sofía", "Hugo", "Valeria", "Daniel", "Martina", "Pablo", "Carmen"],
+  fr: ["Camille", "Lucas", "Chloé", "Hugo", "Léa", "Louis", "Manon", "Jules", "Inès"],
+  de: ["Lena", "Felix", "Mia", "Jonas", "Emma", "Paul", "Hannah", "Leon", "Clara"],
+  "pt-BR": ["Ana", "Pedro", "Júlia", "Lucas", "Beatriz", "Gabriel", "Larissa", "Rafael", "Camila"],
+  id: ["Putri", "Budi", "Sari", "Rizky", "Dewi", "Agus", "Nadia", "Fajar", "Intan"],
+  vi: ["Linh", "Minh", "Hà", "Nam", "Thảo", "Huy", "Mai", "Tuấn", "Lan"],
+};
+
+const NAMES = SAMPLE
+  ? SAMPLE_NAMES[SAMPLE_LOCALE].slice(1)
+  : [
+      "はるか",
+      "そうた",
+      "みお",
+      "けんた",
+      "あや",
+      "Maximilianus",
+      "ながいなまえのプレイヤー",
+      "WWWWWWWWWWWW",
+    ];
+const GM_NAME = SAMPLE ? SAMPLE_NAMES[SAMPLE_LOCALE][0]! : "ゆうき";
+const LONG_NAME = SAMPLE ? GM_NAME : "ながいなまえのプレイヤー";
+const LONG_GM_NAME = SAMPLE ? GM_NAME : "Maximilianus";
 const members = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
     pid: `p${i}`,
@@ -58,26 +90,91 @@ const members = (n: number) =>
   }));
 const FEW = members(4);
 const MANY = members(59); // GM と合わせて 60 人
-const HINTS_JA = [
-  "暖かい色が多い、落ち着いた場所",
-  "近くに水がある",
-  "見上げる角度で撮っている",
-  "赤い看板の下に自転車が 2 台並んでいる",
-  "駅前の商店街の入口にある、赤いアーチの真下",
-];
-const hints = (locale: Locale) =>
-  locale === "ja"
-    ? HINTS_JA
-    : [
-        "A calm place with mostly warm colours",
-        "There is water nearby",
-        "Shot from a low angle looking up",
-        "Two bicycles side by side under a red sign",
-        "Right under the red arch at the entrance of the shopping street by the station",
-      ];
+
+/** お題（夕方の湖と山、水辺の赤い小屋）に合わせた 5 つのヒント。下ほどくわしい。 */
+const HINTS: Record<Locale, string[]> = {
+  ja: [
+    "空の色がゆっくり変わっていく時間",
+    "近くに水がある",
+    "遠くに雪の残る山が連なっている",
+    "水辺に赤い小屋が建っている",
+    "湖の手前の岸から、赤い小屋と山並みを一緒に撮っている",
+  ],
+  en: [
+    "The sky is slowly changing colour",
+    "There is water nearby",
+    "A range of snow-capped mountains in the distance",
+    "A small red hut stands by the water",
+    "Taken from the near shore of the lake, with the red hut and the mountains in one frame",
+  ],
+  "zh-Hans": [
+    "天空的颜色正在慢慢变化",
+    "附近有水",
+    "远处有一排积雪的山",
+    "水边有一间红色的小屋",
+    "从湖的近岸拍摄，红色小屋和群山同在画面中",
+  ],
+  "zh-Hant": [
+    "天空的顏色正在慢慢變化",
+    "附近有水",
+    "遠處有一排積雪的山",
+    "水邊有一間紅色的小屋",
+    "從湖的近岸拍攝，紅色小屋和群山同在畫面中",
+  ],
+  ko: [
+    "하늘빛이 천천히 바뀌는 시간",
+    "근처에 물이 있다",
+    "멀리 눈 덮인 산들이 이어져 있다",
+    "물가에 빨간 오두막이 있다",
+    "호수 앞쪽 기슭에서 빨간 오두막과 산줄기를 함께 찍었다",
+  ],
+  es: [
+    "El cielo va cambiando de color poco a poco",
+    "Hay agua cerca",
+    "Al fondo se ve una cadena de montañas nevadas",
+    "Hay una cabaña roja junto al agua",
+    "Tomada desde la orilla cercana del lago, con la cabaña roja y las montañas en el mismo encuadre",
+  ],
+  fr: [
+    "Le ciel change lentement de couleur",
+    "Il y a de l’eau à proximité",
+    "Une chaîne de montagnes enneigées au loin",
+    "Une petite cabane rouge au bord de l’eau",
+    "Prise depuis la rive proche du lac, avec la cabane rouge et les montagnes dans le même cadre",
+  ],
+  de: [
+    "Der Himmel wechselt langsam seine Farbe",
+    "In der Nähe ist Wasser",
+    "In der Ferne eine Kette schneebedeckter Berge",
+    "Am Wasser steht eine kleine rote Hütte",
+    "Vom nahen Seeufer aus aufgenommen, rote Hütte und Berge im selben Bild",
+  ],
+  "pt-BR": [
+    "O céu está mudando de cor aos poucos",
+    "Há água por perto",
+    "Uma cadeia de montanhas com neve ao longe",
+    "Uma cabana vermelha à beira da água",
+    "Tirada da margem mais próxima do lago, com a cabana vermelha e as montanhas no mesmo quadro",
+  ],
+  id: [
+    "Warna langit perlahan berubah",
+    "Ada air di dekatnya",
+    "Deretan gunung bersalju di kejauhan",
+    "Ada pondok merah kecil di tepi air",
+    "Diambil dari tepi danau yang dekat, pondok merah dan pegunungan dalam satu bingkai",
+  ],
+  vi: [
+    "Bầu trời đang dần đổi màu",
+    "Gần đó có nước",
+    "Xa xa là dãy núi phủ tuyết",
+    "Có một căn chòi đỏ bên mép nước",
+    "Chụp từ bờ hồ phía gần, có cả căn chòi đỏ và dãy núi trong khung hình",
+  ],
+};
+const hints = (locale: Locale) => HINTS[locale];
 
 const photos = (n: number): ResultPhotoView[] =>
-  members(n).map((p, i) => ({ ...p, url: photo(i * 47), valid: i !== 2 }));
+  members(n).map((p, i) => ({ ...p, url: playerPhoto(i), valid: i !== 2 }));
 
 const scores: RoundScore[] = [
   { pid: "p1", rank: 1, tMs: 12_000, multiplier: 0.9, points: 900, bonus: 200, streak: 3 },
@@ -112,7 +209,7 @@ export const ENTRIES: Entry[] = [
     render: () => (
       <LobbyGm
         code={CODE}
-        gmName="ゆうき"
+        gmName={GM_NAME}
         players={[]}
         rounds={3}
         limitSec={180}
@@ -128,7 +225,7 @@ export const ENTRIES: Entry[] = [
     render: () => (
       <LobbyGm
         code={CODE}
-        gmName="ゆうき"
+        gmName={GM_NAME}
         players={FEW}
         rounds={3}
         limitSec={180}
@@ -144,7 +241,7 @@ export const ENTRIES: Entry[] = [
     render: () => (
       <LobbyGm
         code={CODE}
-        gmName="ゆうき"
+        gmName={GM_NAME}
         players={MANY}
         rounds={3}
         limitSec={180}
@@ -162,7 +259,7 @@ export const ENTRIES: Entry[] = [
         code={CODE}
         me={{ ...FEW[1]!, name: FEW[1]!.label }}
         onRename={async () => {}}
-        gmName="ゆうき"
+        gmName={GM_NAME}
         players={FEW}
         rounds={3}
         limitSec={180}
@@ -177,7 +274,7 @@ export const ENTRIES: Entry[] = [
         code={CODE}
         me={{ ...members(8)[6]!, name: members(8)[6]!.label }}
         onRename={async () => {}}
-        gmName="Maximilianus"
+        gmName={LONG_GM_NAME}
         players={members(8)}
         rounds={3}
         limitSec={180}
@@ -193,8 +290,8 @@ export const ENTRIES: Entry[] = [
         code={CODE}
         round={2}
         rounds={3}
-        gmName="ながいなまえのプレイヤー"
-        me={{ label: "そうた", total: 1520, rank: 2 }}
+        gmName={LONG_NAME}
+        me={{ label: NAMES[1]!, total: 1520, rank: 2 }}
       />
     ),
   },
@@ -203,7 +300,7 @@ export const ENTRIES: Entry[] = [
   {
     id: "hint-ready-gm",
     render: (l) => (
-      <HintReadyGm round={2} rounds={3} hints={hints(l)} photoUrl={photo(30)} onBegin={noop} />
+      <HintReadyGm round={2} rounds={3} hints={hints(l)} photoUrl={gmPhoto()} onBegin={noop} />
     ),
   },
   {
@@ -237,7 +334,7 @@ export const ENTRIES: Entry[] = [
         turnStartedLocalAt={ago(24_000)}
         hints={hints(l)}
         shown={3}
-        photoUrl={photo(200)}
+        photoUrl={gmPhoto()}
         players={FEW}
         submitted={["p0", "p2"]}
       />
@@ -253,7 +350,7 @@ export const ENTRIES: Entry[] = [
         turnStartedLocalAt={ago(44_000)}
         hints={hints(l)}
         shown={5}
-        photoUrl={photo(200)}
+        photoUrl={gmPhoto()}
         players={MANY}
         submitted={MANY.slice(0, 40).map((p) => p.pid)}
       />
@@ -267,7 +364,7 @@ export const ENTRIES: Entry[] = [
         rounds={3}
         startedAt={ago(39_000)}
         limitSec={180}
-        photoUrl={photo(30)}
+        photoUrl={playerPhoto(1)}
         submitted={2}
         total={4}
         hints={hints(l).slice(0, 2)}
@@ -283,7 +380,7 @@ export const ENTRIES: Entry[] = [
       <ResultsPick
         round={2}
         rounds={3}
-        gmPhotoUrl={photo(200)}
+        gmPhotoUrl={gmPhoto()}
         photos={null}
         missing={[]}
         picks={[]}
@@ -298,9 +395,9 @@ export const ENTRIES: Entry[] = [
       <ResultsPick
         round={2}
         rounds={3}
-        gmPhotoUrl={photo(200)}
+        gmPhotoUrl={gmPhoto()}
         photos={photos(7)}
-        missing={["WWWWWWWWWWWW"]}
+        missing={[NAMES[7]!]}
         picks={["p1", "p6"]}
         onToggle={noop}
         onConfirm={noop}
@@ -313,9 +410,9 @@ export const ENTRIES: Entry[] = [
       <ResultsPick
         round={2}
         rounds={3}
-        gmPhotoUrl={photo(200)}
+        gmPhotoUrl={gmPhoto()}
         photos={[]}
-        missing={["そうた", "はるか"]}
+        missing={[NAMES[1]!, NAMES[0]!]}
         picks={[]}
         onToggle={noop}
         onConfirm={noop}
@@ -329,8 +426,8 @@ export const ENTRIES: Entry[] = [
         code={CODE}
         round={2}
         rounds={3}
-        gmName="ゆうき"
-        gmPhotoUrl={photo(200)}
+        gmName={GM_NAME}
+        gmPhotoUrl={gmPhoto()}
         photos={[]}
         mePid="p1"
       />
@@ -343,8 +440,8 @@ export const ENTRIES: Entry[] = [
         code={CODE}
         round={2}
         rounds={3}
-        gmName="ゆうき"
-        gmPhotoUrl={photo(200)}
+        gmName={GM_NAME}
+        gmPhotoUrl={gmPhoto()}
         photos={photos(7)}
         mePid="p1"
       />
@@ -353,7 +450,7 @@ export const ENTRIES: Entry[] = [
   {
     id: "results-wait-collecting",
     render: () => (
-      <ResultsWait code={CODE} round={2} rounds={3} gmName="ゆうき" photos={null} mePid="p1" />
+      <ResultsWait code={CODE} round={2} rounds={3} gmName={GM_NAME} photos={null} mePid="p1" />
     ),
   },
   ...[true, false].map((isGm) => ({
@@ -395,7 +492,7 @@ export const ENTRIES: Entry[] = [
         code={CODE}
         round={2}
         rounds={3}
-        gmName="ゆうき"
+        gmName={GM_NAME}
         since={ago(75_000)}
         me={{ rank: 2, total: 1520 }}
         onLeave={noop}
@@ -414,7 +511,6 @@ function forceLocale(locale: Locale) {
 }
 
 export function ScreenGallery() {
-  const params = new URLSearchParams(location.search);
   const lang = params.get("lang");
   const locale: Locale = isLocale(lang) ? lang : "ja";
   const [ready] = useState(() => (forceLocale(locale), true));
