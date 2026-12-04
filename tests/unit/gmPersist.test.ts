@@ -88,6 +88,24 @@ describe("gmPersist（保存先を差し替える）", () => {
     });
     expect(gm.state.rounds).toBe(5);
   });
+
+  it("GmEngine.currentView は知らせるまで同じものを返し、変わったら作り直す", async () => {
+    const keys = await makeIdentities();
+    const gmId = await keys.mk("gm", "gm");
+    const gm = new GmEngine(makeMe({ pid: "gm", role: "gm", cert: gmId.cert }), {
+      connector: new FakeRelay().connector,
+      verifier: keys.verifier(),
+      privateKey: gmId.kp.privateKey,
+      now: () => 0,
+      storage: memoryStorage(),
+    });
+    const first = gm.currentView();
+    expect(gm.currentView()).toBe(first);
+    gm.dispatch({ type: "playerJoined", pid: "a", name: "a", at: 0 });
+    const next = gm.currentView();
+    expect(next).not.toBe(first);
+    expect(next.players.map((p) => p.pid)).toContain("a");
+  });
 });
 
 describe("becomeAdminUntilDone", () => {

@@ -89,6 +89,8 @@ export class GmEngine {
   readonly #deps: GmEngineDeps;
   readonly #link: Link;
   readonly #listeners = new Set<() => void>();
+  /** currentView が返す表示モデル。知らせるたびに捨てる。 */
+  #shownView: PlayerView | null = null;
   readonly #timers: ReturnType<typeof setInterval>[] = [];
   #session?: MoqSession;
   #inbox?: GmInbox;
@@ -211,6 +213,7 @@ export class GmEngine {
   }
 
   #notify(): void {
+    this.#shownView = null;
     for (const fn of this.#listeners) fn();
   }
 
@@ -243,7 +246,16 @@ export class GmEngine {
     this.#notify();
   }
 
-  /** GM の画面用の表示モデル（プレイヤーと同じ形）。 */
+  /**
+   * 画面に出している表示モデル。変わったと知らせる（subscribe の関数を呼ぶ）まで同じものを返すので、
+   * React は知らせのあとにだけ描き直す。
+   */
+  currentView(): PlayerView {
+    this.#shownView ??= this.view();
+    return this.#shownView;
+  }
+
+  /** GM の画面用の表示モデル（プレイヤーと同じ形）。いまの時刻で作り直す。 */
   view(): PlayerView {
     const now = this.#deps.now();
     const snap: GmSnapshot = {

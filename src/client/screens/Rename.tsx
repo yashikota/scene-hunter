@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type SubmitEvent } from "react";
 import { m } from "../paraglide/messages";
 import { cleanName } from "../../shared/entry";
 import { Icon, ICON } from "../ui/Icon";
@@ -82,15 +82,13 @@ function NameEditor({
     }
   };
 
+  // Esc で入力をやめる（入力欄と、その横のボタンのどれにフォーカスがあっても）
+  const escape = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === "Escape" && !busy) onDone();
+  };
+
   return (
-    // Esc で入力をやめる。入力欄にフォーカスがある間のキー入力をフォームでまとめて受ける
-    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-    <form
-      className="sh-name-edit"
-      onSubmit={(e) => void submit(e)}
-      noValidate
-      onKeyDown={(e) => e.key === "Escape" && !busy && onDone()}
-    >
+    <form className="sh-name-edit" onSubmit={(e) => void submit(e)} noValidate>
       <div className="sh-name-edit-row">
         <NameInput
           id={`${id}-name`}
@@ -100,6 +98,7 @@ function NameEditor({
           value={name}
           disabled={busy}
           onValue={setName}
+          onKeyDown={escape}
         />
         <button
           type="submit"
@@ -107,6 +106,7 @@ function NameEditor({
           aria-label={m.rename_save()}
           disabled={busy}
           aria-busy={busy}
+          onKeyDown={escape}
         >
           {busy ? <span className="sh-spinner" aria-hidden="true" /> : <Icon d={ICON.check} />}
         </button>
@@ -116,6 +116,7 @@ function NameEditor({
           aria-label={m.cancel()}
           disabled={busy}
           onClick={onDone}
+          onKeyDown={escape}
         >
           <Icon d={ICON.cross} />
         </button>

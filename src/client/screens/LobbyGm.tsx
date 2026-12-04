@@ -244,7 +244,7 @@ export function LobbyGm({
         )}
       </Card>
 
-      {onSwitchRole && <RoleSwitch role={role} onSwitch={onSwitchRole} disabled={transferring} />}
+      {onSwitchRole && <RoleSwitch current={role} onSwitch={onSwitchRole} disabled={transferring} />}
       <PlayerTiles
         gmName={gmName}
         hostRole={role}

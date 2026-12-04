@@ -133,7 +133,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
       if (cancelled) return;
       const verifier = new EnvelopeVerifier(serverPub(), code, () => Math.floor(nowMs() / 1000));
       if (hosting) {
-        const gm = new GmEngine(me, {
+        const gm = new GmEngine(meRef.current, {
           connector,
           verifier,
           privateKey,
@@ -147,7 +147,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
         made = { kind: "gm", gm };
       } else {
         // 使った seq は保存した方に入っている（state の me は seq を更新しない）
-        const player: PlayerEngine = new PlayerEngine(loadMe(code) ?? me, {
+        const player: PlayerEngine = new PlayerEngine(loadMe(code) ?? meRef.current, {
           connector,
           verifier,
           privateKey,
@@ -184,8 +184,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
       if (made?.kind === "player") made.player.close(linger.current);
       linger.current = 0;
     };
-    // me は pid と privateKey だけを見て張り直す（名前の変更などで接続を作り直さない）
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // me は pid と privateKey だけを見て張り直す（名前の変更などで接続を作り直さない。中身は meRef から読む）
   }, [code, hosting, me.pid, me.privateKey, rejoining, connector, updateMe, exit]);
 
   // 交代先に選ばれたら、交代証で GM の参加証を取り直す（再読み込みしても保存した交代証で続ける）。
@@ -238,12 +237,8 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
   const player = engine?.kind === "player" ? engine.player : undefined;
   const gmState = gm?.state;
   const playerView = player?.view;
-  const view = useMemo(
-    () => (gm ? gm.view() : (playerView ?? initialView())),
-    // gm.view() は gm.state から作るので、gmState が変わったら作り直す
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-    [gm, gmState, playerView, me.role],
-  );
+  const idleView = useMemo(() => initialView(), []);
+  const view = gm ? gm.currentView() : (playerView ?? idleView);
 
   // GM：ゲームの間は画面を消さない（GM の端末が止まると、撮影の時刻とヒントが狂う）。
   useWakeLock(gmState !== undefined && gmState.phase !== "lobby" && !gmState.dissolved);
