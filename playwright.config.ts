@@ -63,7 +63,9 @@ export default defineConfig({
     {
       name: process.env.SH_E2E_BROWSER ?? "chromium",
       use: {
-        browserName: process.env.SH_E2E_BROWSER === "firefox" ? "firefox" : "chromium",
+        browserName:
+          (["firefox", "webkit"] as const).find((b) => b === process.env.SH_E2E_BROWSER) ??
+          "chromium",
         ...(process.env.SH_E2E_CHANNEL ? { channel: process.env.SH_E2E_CHANNEL } : {}),
         ...(process.env.SH_E2E_BROWSER === "firefox"
           ? {
@@ -76,6 +78,8 @@ export default defineConfig({
               },
             }
           : {}),
+        // Playwright の WebKit（Safari そのものではない）。Chromium 用の起動オプションは渡さない。
+        ...(process.env.SH_E2E_BROWSER === "webkit" ? { launchOptions: {} } : {}),
       },
     },
   ],

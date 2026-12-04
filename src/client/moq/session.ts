@@ -450,24 +450,6 @@ export function createMoqNetConnector(): MoqConnector {
       // iPhone 実機での初回接続・長時間通信の確認は未完了。
       // 上流の制限解除と対象 Safari / iOS での初回接続・長時間通信を確認したら、
       // この UA 判定と transport の直接生成を削除して通常の connect に戻す。
-      const transport = appleWebKit
-        ? new WebTransport(url, {
-            // @moq/net 0.4.3 の通常接続と同じサブプロトコルを提示する。
-            // 省略すると draft-14 の互換ハンドシェイクになり、Cloudflare Relay が拒否する。
-            protocols: [
-              "moq-lite-06",
-              "moq-lite-05",
-              "moq-lite-04",
-              "moq-lite-03",
-              "moql",
-              ...[22, 21, 20, 19, 18, 17, 16, 15].map((v) => `moqt-${v}`),
-            ],
-            allowPooling: false,
-            congestionControl: "low-latency",
-          })
-        : undefined;
-      // Both promises may reject independently when QUIC fails.
-      void transport?.closed.catch(() => {});
       const controller = new AbortController();
       const timer = setTimeout(
         () =>
@@ -476,7 +458,11 @@ export function createMoqNetConnector(): MoqConnector {
           ),
         CONNECT_TIMEOUT_MS,
       );
+      let transport: WebTransport | undefined;
       try {
+        transport = appleWebKit ? await openWebKitTransport(url, controller.signal) : undefined;
+        // Both promises may reject independently when QUIC fails.
+        void transport?.closed.catch(() => {});
         // 作成済み transport の API は ready を待たない。QUIC 接続の成立前に
         // ストリームを開かないよう、同じ接続期限の中で待つ。
         if (transport) {
@@ -508,6 +494,46 @@ export function createMoqNetConnector(): MoqConnector {
       }
     },
   };
+}
+
+/** @moq/net 0.4.3 の通常接続と同じサブプロトコル。省略すると draft-14 の互換ハンドシェイクになり、Cloudflare Relay が拒否する。 */
+const MOQ_PROTOCOLS = [
+  "moq-lite-06",
+  "moq-lite-05",
+  "moq-lite-04",
+  "moq-lite-03",
+  "moql",
+  ...[22, 21, 20, 19, 18, 17, 16, 15].map((v) => `moqt-${v}`),
+];
+
+/**
+ * WebKit 向けに WebTransport を自分で作る（理由は createMoqNetConnector の TODO を参照）。
+ * http: の URL（e2e の手元の moq-relay）は、@moq/net の通常接続と同じく /certificate.sha256 から
+ * 自己署名の証明書のハッシュを取り、serverCertificateHashes で固定して https: でつなぐ。
+ * Safari は 26.4 から serverCertificateHashes に対応している。本番の https: の URL はそのまま使う。
+ */
+async function openWebKitTransport(url: string, signal: AbortSignal): Promise<WebTransport> {
+  let target = new URL(url);
+  let serverCertificateHashes: WebTransportHash[] | undefined;
+  if (target.protocol === "http:") {
+    const fingerprint = new URL(target);
+    fingerprint.pathname = "/certificate.sha256";
+    fingerprint.search = "";
+    const res = await fetch(fingerprint, { signal });
+    if (!res.ok) throw new Error(`certificate fingerprint: ${res.status}`);
+    const hex = (await res.text()).trim();
+    const value = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < value.length; i++) value[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    serverCertificateHashes = [{ algorithm: "sha-256", value }];
+    target = new URL(target);
+    target.protocol = "https:";
+  }
+  return new WebTransport(target, {
+    protocols: MOQ_PROTOCOLS,
+    allowPooling: false,
+    congestionControl: "low-latency",
+    ...(serverCertificateHashes ? { serverCertificateHashes } : {}),
+  });
 }
 
 class MoqNetConnection implements MoqConnection {
