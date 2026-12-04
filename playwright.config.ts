@@ -1,5 +1,5 @@
 import { generateKeyPairSync, randomBytes } from "node:crypto";
-import { defineConfig, devices } from "@playwright/test";
+import { defineConfig, devices, type Project } from "@playwright/test";
 
 // e2e テスト：本物のブラウザで void dev のアプリを動かし、手元の moq-relay（scripts/e2e-relay.sh）につなぐ。
 // SH_E2E=1 で起動した void dev は、Cloudflare 専用の依存（MoQ の API、R2 の署名付き URL、AI）を手元の代わりに
@@ -38,10 +38,59 @@ function e2eServerEnv(): Record<string, string> {
 
 const ci = Boolean(process.env.CI);
 
+const CHROMIUM_FAKE_CAMERA = {
+  permissions: ["camera"],
+  launchOptions: {
+    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+  },
+};
+
+const SAFARIDRIVER_PORT = 4444;
+
+/**
+ * 選べるブラウザ。SH_E2E_PROJECTS にカンマ区切りで名前を並べると、1 回の実行で同じ relay と dev サーバーを
+ * 共有して、ブラウザごとに 1 つのワーカーで並べて流す（部屋が別なので互いに干渉しない）。省略すると chromium だけ。
+ * metadata.device が android のプロジェクトでは、プレイヤーをスマホとして開く（tests/e2e/helpers.ts）。
+ */
+const PROJECTS: Record<string, Project> = {
+  chromium: { use: { ...devices["Desktop Chrome"], ...CHROMIUM_FAKE_CAMERA } },
+  chrome: { use: { ...devices["Desktop Chrome"], ...CHROMIUM_FAKE_CAMERA, channel: "chrome" } },
+  msedge: { use: { ...devices["Desktop Edge"], ...CHROMIUM_FAKE_CAMERA, channel: "msedge" } },
+  android: {
+    use: { ...devices["Desktop Chrome"], ...CHROMIUM_FAKE_CAMERA },
+    metadata: { device: "android" },
+  },
+  firefox: {
+    use: {
+      ...devices["Desktop Firefox"],
+      launchOptions: {
+        firefoxUserPrefs: {
+          "media.navigator.streams.fake": true,
+          "media.navigator.permission.disabled": true,
+        },
+      },
+    },
+  },
+  // Playwright の WebKit（Safari そのものではない）
+  webkit: { use: { ...devices["Desktop Safari"] } },
+  // 本物の Safari.app（macOS だけ）。Playwright は Safari を動かせないので、tests/safari は page を使わず
+  // safaridriver（W3C WebDriver）で操作する。前もって `sudo safaridriver --enable` が要る。
+  safari: { testDir: "tests/safari", testMatch: "*.spec.ts" },
+};
+
+const selected = (process.env.SH_E2E_PROJECTS ?? "chromium")
+  .split(",")
+  .map((name) => name.trim())
+  .filter(Boolean);
+for (const name of selected) {
+  if (!PROJECTS[name]) throw new Error(`unknown SH_E2E_PROJECTS entry: ${name}`);
+}
+
 export default defineConfig({
   testDir: "tests/e2e",
-  // 1 つのテストが複数のブラウザ（GM とプレイヤー）を動かすので、テストどうしは並べずに 1 つずつ流す。
-  workers: 1,
+  // 1 つのテストが複数のブラウザ（GM とプレイヤー）を動かすので、同じブラウザのテストどうしは並べずに 1 つずつ流す。
+  // ブラウザが違うプロジェクトどうしは別のワーカーで並べる（ファイルの中は 1 つのワーカーが順に流す）。
+  workers: selected.length,
   fullyParallel: false,
   timeout: 180_000,
   expect: { timeout: 15_000 },
@@ -49,40 +98,12 @@ export default defineConfig({
   forbidOnly: ci,
   reporter: ci ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
-    ...devices["Desktop Chrome"],
     baseURL: BASE_URL,
     locale: "ja-JP",
-    permissions: ["camera"],
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
-    launchOptions: {
-      args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
-    },
   },
-  projects: [
-    {
-      name: process.env.SH_E2E_BROWSER ?? "chromium",
-      use: {
-        browserName:
-          (["firefox", "webkit"] as const).find((b) => b === process.env.SH_E2E_BROWSER) ??
-          "chromium",
-        ...(process.env.SH_E2E_CHANNEL ? { channel: process.env.SH_E2E_CHANNEL } : {}),
-        ...(process.env.SH_E2E_BROWSER === "firefox"
-          ? {
-              permissions: [],
-              launchOptions: {
-                firefoxUserPrefs: {
-                  "media.navigator.streams.fake": true,
-                  "media.navigator.permission.disabled": true,
-                },
-              },
-            }
-          : {}),
-        // Playwright の WebKit（Safari そのものではない）。Chromium 用の起動オプションは渡さない。
-        ...(process.env.SH_E2E_BROWSER === "webkit" ? { launchOptions: {} } : {}),
-      },
-    },
-  ],
+  projects: selected.map((name) => ({ name, ...PROJECTS[name] })),
   webServer: [
     {
       command: "node scripts/e2e-relay.mjs",
@@ -104,5 +125,15 @@ export default defineConfig({
       stdout: "pipe",
       stderr: "pipe",
     },
+    ...(selected.includes("safari")
+      ? [
+          {
+            command: `safaridriver --port ${SAFARIDRIVER_PORT}`,
+            url: `http://localhost:${SAFARIDRIVER_PORT}/status`,
+            timeout: 30_000,
+            reuseExistingServer: false,
+          },
+        ]
+      : []),
   ],
 });

@@ -7,24 +7,26 @@ on:
 permissions:
   contents: read
 jobs:
+  # OS ごとに 1 台のランナーで、ブラウザを並べて流す（手元の moq-relay と SH_E2E の void dev は 1 つを共有する）。
+  # projects の名前は playwright.config.ts の PROJECTS。safari は Playwright の WebKit ではなく、本物の Safari.app。
   gameplay:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, browser: chromium, device: desktop, channel: chrome }
-          - { os: ubuntu-latest, browser: firefox, device: desktop, channel: "" }
-          - { os: ubuntu-latest, browser: chromium, device: android, channel: "" }
-          - { os: windows-latest, browser: chromium, device: desktop, channel: msedge }
-          - { os: windows-latest, browser: firefox, device: desktop, channel: "" }
-          - { os: macos-26, browser: chromium, device: desktop, channel: chrome }
-          - { os: macos-26, browser: webkit, device: desktop, channel: "" }
+          - os: ubuntu-latest
+            projects: chrome,firefox,android
+            install: chromium firefox
+          - os: windows-latest
+            projects: msedge,firefox
+            install: firefox
+          - os: macos-26
+            projects: chrome,webkit,safari
+            install: webkit
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
-      SH_E2E_BROWSER: ${{ matrix.browser }}
-      SH_E2E_DEVICE: ${{ matrix.device }}
-      SH_E2E_CHANNEL: ${{ matrix.channel }}
+      SH_E2E_PROJECTS: ${{ matrix.projects }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: pnpm/action-setup@v6.1.0
@@ -33,35 +35,15 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
-      - run: pnpm e2e -- tests/e2e/game.spec.ts
+      - run: pnpm exec playwright install --with-deps ${{ matrix.install }}
+      - if: runner.os == 'macOS'
+        run: sudo safaridriver --enable
+      # tests/e2e/game.spec.ts と tests/safari/game.spec.ts（safari のプロジェクトだけが持つ）
+      - run: pnpm e2e game.spec.ts
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: gameplay-${{ matrix.os }}-${{ matrix.browser }}-${{ matrix.device }}
-          path: |
-            test-results/
-            playwright-report/
-
-  # 本物の Safari（Playwright の WebKit ではなく、macOS に入っている Safari.app）。
-  # サーバーは上と同じ手元の moq-relay と SH_E2E の void dev。Safari は safaridriver で動かす。
-  safari:
-    runs-on: macos-26
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: pnpm/action-setup@v6.1.0
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: sudo safaridriver --enable
-      - run: pnpm e2e -c playwright.safari.config.ts
-      - uses: actions/upload-artifact@v7.0.2
-        if: always()
-        with:
-          name: gameplay-macos-26-safari
+          name: gameplay-${{ matrix.os }}
           path: |
             test-results/
             playwright-report/

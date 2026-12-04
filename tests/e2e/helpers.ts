@@ -1,4 +1,11 @@
-import { devices, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import {
+  devices,
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from "@playwright/test";
 
 // e2e テストの共通の操作。1 人 = 1 つのブラウザコンテキスト（鍵と sessionStorage を分ける）。
 
@@ -9,7 +16,7 @@ export interface Person {
 }
 
 /**
- * 1 人分のブラウザを開く。SH_E2E_DEVICE=android のときはスマホとして開くが、
+ * 1 人分のブラウザを開く。プロジェクトの metadata.device が android のときはスマホとして開くが、
  * pc を true にすると、端末の種類で役割が決まる場面（PC は管理者）のために常に PC として開く。
  */
 export async function newPerson(
@@ -18,9 +25,10 @@ export async function newPerson(
   { pc = false }: { pc?: boolean } = {},
 ): Promise<Person> {
   const context = await browser.newContext({
-    ...(process.env.SH_E2E_DEVICE === "android" && !pc ? devices["Pixel 7"] : {}),
+    ...(test.info().project.metadata.device === "android" && !pc ? devices["Pixel 7"] : {}),
     locale: "ja-JP",
-    permissions: browser.browserType().name() === "firefox" ? [] : ["camera"],
+    // 偽のカメラの許可は Chromium だけ（Firefox は設定で、WebKit は既定で偽のカメラを使う）
+    permissions: browser.browserType().name() === "chromium" ? ["camera"] : [],
   });
   const page = await context.newPage();
   return { name, context, page };
