@@ -94,7 +94,7 @@ export default defineConfig({
   fullyParallel: false,
   // 1 台でブラウザを並べると（特に 3 コアの macOS ランナー）1 つずつより遅くなるので、余裕を持たせる
   timeout: selected.length > 1 ? 300_000 : 180_000,
-  expect: { timeout: 15_000 },
+  expect: { timeout: selected.length > 1 ? 30_000 : 15_000 },
   retries: ci ? 1 : 0,
   forbidOnly: ci,
   reporter: ci ? [["list"], ["html", { open: "never" }]] : "list",

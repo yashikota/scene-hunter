@@ -78,9 +78,12 @@ export class SafariSession {
     return this.cmd("POST", "/execute/async", { script, args }) as Promise<T>;
   }
 
-  /** 新しいウィンドウを開いて切り替える。タブにすると裏のタブのタイマーが絞られるので、ウィンドウにする。 */
-  async newWindow(): Promise<string> {
-    const { handle } = (await this.cmd("POST", "/window/new", { type: "window" })) as {
+  /**
+   * 新しいタブを開いて切り替える。WebDriver の切り替えでタブは前面に出る。ウィンドウにすると、後ろに隠れた
+   * GM のウィンドウでカメラが「起動しています」のまま進まなかったので、タブにする。
+   */
+  async newTab(): Promise<string> {
+    const { handle } = (await this.cmd("POST", "/window/new", { type: "tab" })) as {
       handle: string;
     };
     await this.switchTo(handle);

@@ -4,8 +4,8 @@ import { SafariSession } from "./webdriver";
 // 本物の Safari（safaridriver）で、手元の moq-relay と SH_E2E の void dev を相手に遊ぶ。
 // Playwright は Safari そのものを動かせないので、ブラウザの操作は WebDriver で送り、
 // サーバーの起動・待ち合わせ・やり直し・レポートは Playwright Test に任せる（playwright.safari.config.ts）。
-// Safari の WebDriver は同時に 1 つのセッションしか持てないので、1 人 = 1 つのウィンドウにする。
-// localStorage はウィンドウ間で共有されるが、部屋ごとの自分（sh:me:{code}）は sessionStorage なので分かれる。
+// Safari の WebDriver は同時に 1 つのセッションしか持てないので、1 人 = 1 つのタブにする。
+// localStorage はタブ間で共有されるが、部屋ごとの自分（sh:me:{code}）は sessionStorage なので分かれる。
 
 const ROUNDS = 3;
 
@@ -187,7 +187,7 @@ test("見張り：交換を止めると Safari の WebTransport はまだ止ま�
   console.log(`[safari] WebKit 319818: ${description}`);
 });
 
-test("本物の Safari の 3 つのウィンドウで部屋を作って入り、3 ラウンド遊んで最終結果まで進む", async ({
+test("本物の Safari の 3 つのタブで部屋を作って入り、3 ラウンド遊んで最終結果まで進む", async ({
   baseURL,
 }) => {
   test.setTimeout(600_000);
@@ -215,7 +215,7 @@ test("本物の Safari の 3 つのウィンドウで部屋を作って入り、
   // プレイヤー：共有リンクから入る
   const players: string[] = [];
   for (const name of ["サファリA", "サファリB"]) {
-    players.push(await s.newWindow());
+    players.push(await s.newTab());
     await s.goto(`${baseURL}/r/${code}`);
     await s.fill('input[placeholder*="名前"]', name);
     await s.clickButton("部屋に入る");
