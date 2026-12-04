@@ -13,16 +13,21 @@ const ROUNDS = 3;
 const FAKE_CAMERA = `
   if (window.__safariCamera) return;
   const log = (window.__cameraLog = window.__cameraLog || []);
-  const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 480;
-  const ctx = canvas.getContext('2d');
-  const draw = () => {
-    ctx.fillStyle = '#00a040'; ctx.fillRect(0, 0, 640, 480);
-    ctx.fillStyle = '#fff'; ctx.fillText(String(Date.now()), 20, 30);
+  // getUserMedia のたびに別の canvas から流す。同じ canvas の 2 本目のトラックを止めると（StrictMode で
+  // 取りやめた起動の後始末）、Safari ではもう 1 本の video.play() まで AbortError になることがあるため。
+  const fakeStream = () => {
+    const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 480;
+    const ctx = canvas.getContext('2d');
+    const draw = () => {
+      ctx.fillStyle = '#00a040'; ctx.fillRect(0, 0, 640, 480);
+      ctx.fillStyle = '#fff'; ctx.fillText(String(Date.now()), 20, 30);
+    };
+    draw();
+    setInterval(draw, 100);
+    return canvas.captureStream(10);
   };
-  draw();
-  setInterval(draw, 100);
   Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
-    value: async () => { log.push('getUserMedia'); return canvas.captureStream(10); },
+    value: async () => { log.push('getUserMedia'); return fakeStream(); },
     configurable: true,
   });
   // カメラが使えないときの原因（getUserMedia か video.play か）を失敗時に読めるよう記録する
@@ -37,7 +42,7 @@ const FAKE_CAMERA = `
     const size = this.width + 'x' + this.height;
     return toBlob.call(this, (b) => { log.push('toBlob ' + size + ' -> ' + (b ? b.size : 'null')); cb(b); }, ...rest);
   };
-  window.__safariCamera = canvas;
+  window.__safariCamera = true;
 `;
 
 let safari: SafariSession | undefined;
