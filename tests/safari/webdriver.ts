@@ -13,7 +13,7 @@ function elementId(el: ElementRef): string {
   return id;
 }
 
-export class WebDriverError extends Error {
+class WebDriverError extends Error {
   constructor(
     readonly code: string,
     message: string,
@@ -53,7 +53,8 @@ export class SafariSession {
   }
 
   get browserVersion(): string {
-    return String(this.capabilities.browserVersion ?? "unknown");
+    const version = this.capabilities.browserVersion;
+    return typeof version === "string" ? version : "unknown";
   }
 
   private cmd(method: string, path: string, body?: unknown): Promise<unknown> {
@@ -115,7 +116,9 @@ export class SafariSession {
   }
 
   async screenshot(): Promise<Buffer> {
-    return Buffer.from((await this.cmd("GET", "/screenshot")) as string, "base64");
+    const png = await this.cmd("GET", "/screenshot");
+    if (typeof png !== "string") throw new Error("screenshot: not a base64 string");
+    return Buffer.from(png, "base64");
   }
 
   async quit(): Promise<void> {
@@ -128,20 +131,22 @@ export class SafariSession {
    */
   async waitFor<T>(what: string, fn: () => Promise<T>, timeout = 30_000): Promise<NonNullable<T>> {
     const deadline = Date.now() + timeout;
-    let last: unknown;
+    let last: WebDriverError | undefined;
     while (Date.now() < deadline) {
       try {
         const value = await fn();
-        if (value !== null && value !== undefined && value !== false)
-          return value as NonNullable<T>;
+        if (value !== null && value !== undefined && value !== false) return value;
       } catch (error) {
         if (!(error instanceof WebDriverError && RETRYABLE.has(error.code))) throw error;
-        if (String(error) !== String(last)) console.log(`[safari] retrying ${what}: ${error}`);
+        if (error.message !== last?.message)
+          console.log(`[safari] retrying ${what}: ${error.message}`);
         last = error;
       }
       await new Promise((r) => setTimeout(r, 250));
     }
-    throw new Error(`timed out after ${timeout}ms waiting for ${what}${last ? ` (${last})` : ""}`);
+    throw new Error(
+      `timed out after ${timeout}ms waiting for ${what}${last ? ` (${last.message})` : ""}`,
+    );
   }
 
   /**
@@ -232,18 +237,20 @@ export class SafariSession {
 async function call(base: string, method: string, path: string, body?: unknown): Promise<unknown> {
   const res = await fetch(base + path, {
     method,
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    ...(body === undefined
+      ? {}
+      : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(240_000),
   });
-  const json = (await res.json().catch(() => ({}))) as {
-    value?: { error?: string; message?: string } | unknown;
-  };
-  const value = json.value as { error?: string; message?: string } | undefined;
-  if (!res.ok || (value && typeof value === "object" && "error" in value && value.error)) {
+  const json = (await res.json().catch(() => ({}))) as { value?: unknown };
+  const failure =
+    json.value && typeof json.value === "object" && "error" in json.value
+      ? (json.value as { error?: string; message?: string })
+      : undefined;
+  if (!res.ok || failure?.error) {
     throw new WebDriverError(
-      value?.error ?? `HTTP ${res.status}`,
-      `${method} ${path.replace(/^\/session\/[^/]+/, "")} ${value?.message ?? ""}`,
+      failure?.error ?? `HTTP ${res.status}`,
+      `${method} ${path.replace(/^\/session\/[^/]+/, "")} ${failure?.message ?? ""}`,
     );
   }
   return json.value;

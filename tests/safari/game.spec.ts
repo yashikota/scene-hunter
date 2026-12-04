@@ -416,7 +416,7 @@ test("記録：Safari で映像を video に流して JPEG にできるか", asy
       ),
     )}); run('canvas', false); })();`,
   );
-  const other = await s.newTab();
+  await s.newTab();
   await s.goto(baseURL!);
   await new Promise((r) => setTimeout(r, 3000));
   await s.switchTo(front);
@@ -426,7 +426,6 @@ test("記録：Safari で映像を video に流して JPEG にできるか", asy
   console.log(
     `[safari] media canvas in background tab: ${JSON.stringify(results["canvas in background tab"])}`,
   );
-  void other;
   await test.info().attach("media.json", {
     body: JSON.stringify(results, null, 2),
     contentType: "application/json",
