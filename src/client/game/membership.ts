@@ -2,7 +2,7 @@ import { defaultHostRole } from "./deviceRole";
 import type { Cert, TransferCert } from "../../shared/cert";
 import { exportPrivateKey, exportPublicKey, generateKeyPair } from "../../shared/crypto";
 import { isLocale, type Locale } from "../../shared/locales";
-import { checkRoom, claim, createRoom, joinRoom, type Joined } from "../api";
+import { becomeAdmin, checkRoom, claim, createRoom, joinRoom, type Joined } from "../api";
 
 // 部屋の一員としての資格（参加証、秘密鍵、部屋トークン）を sessionStorage の `sh:me:{code}` に置く。
 // 再読み込みしても同じ pid のまま戻れるように、プレイヤーが送るイベントの seq もここに置く
@@ -259,6 +259,42 @@ export async function rejoinUntilDone(
       if (isPermanent(e)) return null;
       await sleep(delay);
       delay = Math.min(delay * 2, MAX_RETRY_MS);
+    }
+  }
+  return null;
+}
+
+/** 管理者として入り直すとき、サーバーがまだ交代先の claim を受けていない（401）間に待つ間隔。 */
+export const BECOME_ADMIN_RETRY_MS = 3000;
+
+/**
+ * GM を渡した後、管理者として残る（retainAdmin）ときに、管理者の参加証を取り直す。
+ * 交代先が GM の参加証を取り直すまでは 401 が返るので、401 の間は待ってやり直す。ほかの失敗は投げる。
+ * 止められたら null。
+ */
+export async function becomeAdminUntilDone(
+  me: Me,
+  opts: {
+    becomeAdmin?: typeof becomeAdmin;
+    sleep?: (ms: number) => Promise<void>;
+    stopped?: () => boolean;
+    /** やり直すたびに読む、保存した最新の自分（トークンや名前が変わっていることがある）。 */
+    latest?: () => Me;
+  } = {},
+): Promise<Me | null> {
+  const doBecome = opts.becomeAdmin ?? becomeAdmin;
+  const sleep = opts.sleep ?? defaultRetry.sleep;
+  while (!opts.stopped?.()) {
+    const cur = opts.latest?.() ?? me;
+    try {
+      const credentials = await doBecome(cur.code, cur.roomToken, {
+        name: cur.name,
+        pubkey: cur.pubkey,
+      });
+      return { ...cur, ...credentials, role: "admin", pending: undefined };
+    } catch (e) {
+      if ((e as { status?: number } | null)?.status !== 401) throw e;
+      await sleep(BECOME_ADMIN_RETRY_MS);
     }
   }
   return null;

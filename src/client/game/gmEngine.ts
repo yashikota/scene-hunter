@@ -13,7 +13,8 @@ import {
   type GmAction,
   type GmState,
 } from "./gmMachine";
-import { clearGm, loadGm, saveGm } from "./gmPersist";
+import { newGameId } from "./ids";
+import { loadGm, loadLink, saveGm, saveLink, type KeyValueStorage, type Link } from "./gmPersist";
 import { LinkWatch } from "./linkWatch";
 import type { Me } from "./membership";
 import { applySnapshot, initialView, type PlayerView } from "./playerView";
@@ -63,49 +64,8 @@ export const RECONNECT_MAX_MS = 8000;
 export const GM_GROUP_MAX_FRAMES = 32;
 export const GM_GROUP_MAX_MS = 60_000;
 
-/** gm/{epoch} の epoch と、イベントとスナップショットそれぞれの最後の seq。GM の状態と一緒に保存する。 */
-interface Link {
-  epoch: number;
-  eventSeq: number;
-  snapshotSeq: number;
-}
-
-const linkKey = (room: string) => `sh:gmlink:${room}`;
-
-function loadLink(room: string): Link {
-  try {
-    const o = JSON.parse(localStorage.getItem(linkKey(room)) ?? "null") as Partial<Link> | null;
-    if (
-      o &&
-      Number.isInteger(o.epoch) &&
-      Number.isInteger(o.eventSeq) &&
-      Number.isInteger(o.snapshotSeq)
-    ) {
-      return o as Link;
-    }
-  } catch {
-    // 壊れていれば最初から
-  }
-  return { epoch: 0, eventSeq: -1, snapshotSeq: -1 };
-}
-
-function saveLink(room: string, link: Link): void {
-  try {
-    localStorage.setItem(linkKey(room), JSON.stringify(link));
-  } catch {
-    // 保存できなければ再読み込みからの復元ができないだけ
-  }
-}
-
 /** この部屋の GM としての保存（状態と epoch）を消す。解散や GM の交代の後に使う。 */
-export function forgetGm(room: string): void {
-  clearGm(room);
-  try {
-    localStorage.removeItem(linkKey(room));
-  } catch {
-    // 消せなくても、epoch が大きめから始まるだけ
-  }
-}
+export { forgetGm } from "./gmPersist";
 
 export interface GmEngineDeps {
   onAdminGmRequest?(pid: string): void;
@@ -116,6 +76,10 @@ export interface GmEngineDeps {
   now: () => number;
   /** GM の画面の言語。ゲームを始めるときにヒントの言語一覧の先頭にする。無ければ部屋の言語。 */
   uiLocale?: () => Locale;
+  /** 状態と epoch の保存先。省略時は localStorage。 */
+  storage?: KeyValueStorage;
+  /** Admin の start で使う GameId。省略時は newGameId。 */
+  newGameId?: () => string;
 }
 
 export class GmEngine {
@@ -154,8 +118,8 @@ export class GmEngine {
   constructor(me: Me, deps: GmEngineDeps) {
     this.#me = me;
     this.#deps = deps;
-    this.#link = loadLink(me.code);
-    const saved = loadGm(me.code);
+    this.#link = loadLink(me.code, deps.storage);
+    const saved = loadGm(me.code, deps.storage);
     this.state =
       saved && saved.room === me.code && saved.gmPid === me.pid
         ? saved
@@ -209,7 +173,7 @@ export class GmEngine {
   #open(minEpoch: number, delayMs: number): void {
     this.epoch = Math.max(this.#link.epoch, minEpoch) + 1;
     this.#link.epoch = this.epoch;
-    saveLink(this.#me.code, this.#link);
+    saveLink(this.#me.code, this.#link, this.#deps.storage);
 
     const session = new MoqSession(this.#me.moqUrl, this.#deps.connector);
     this.#session = session;
@@ -275,7 +239,7 @@ export class GmEngine {
     if (step.state === this.state && step.emit.length === 0) return;
     this.state = step.state;
     for (const e of step.emit) this.#writeEvent(e);
-    saveGm(this.#me.code, this.state);
+    saveGm(this.#me.code, this.state, this.#deps.storage);
     this.#writeSnapshot();
     this.#notify();
   }
@@ -383,7 +347,7 @@ export class GmEngine {
         } else if (e.command === "start")
           this.dispatch({
             type: "start",
-            gameId: crypto.randomUUID().replaceAll("-", ""),
+            gameId: (this.#deps.newGameId ?? newGameId)(),
             ...(e.locale ? { locales: [e.locale] } : {}),
           });
         else this.dispatch({ type: e.command });
@@ -443,7 +407,7 @@ export class GmEngine {
     if (this.#groupFrames === 0) this.#groupStartedAt = now;
     this.#groupFrames++;
     const seq = ++this.#link.eventSeq;
-    saveLink(this.#me.code, this.#link);
+    saveLink(this.#me.code, this.#link, this.#deps.storage);
     // epoch は書く時点のもの（接続が切れて epoch を上げた後に書くフレームも、新しい gm/{epoch} に合わせる）。
     this.#enqueue(
       () => ({
@@ -461,7 +425,7 @@ export class GmEngine {
     // スナップショットには解散の印が無いので、解散の後に書くと受け手がロビーに戻ってしまう。
     if (this.#stopped || this.state.dissolved) return;
     const seq = ++this.#link.snapshotSeq;
-    saveLink(this.#me.code, this.#link);
+    saveLink(this.#me.code, this.#link, this.#deps.storage);
     const body: Omit<GmSnapshot, "epoch"> = {
       ...snapshotOf(this.state, this.#deps.now()),
       hostRole: this.#me.role === "admin" ? "admin" : "gm",
