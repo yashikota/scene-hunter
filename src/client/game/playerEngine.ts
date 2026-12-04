@@ -31,6 +31,13 @@ const REJOIN_MAX_MS = 60_000;
  * 「GM の接続が切れた」とする（交代先の引き継ぎが失敗し続けても、残った人が待ち続けないように）。
  */
 export const TRANSFER_GRACE_MS = 45_000;
+/**
+ * GM の announce が消えてから「GM の接続が切れた」とするまでの待ち時間。GM は切れるとすぐ epoch を上げてつなぎ直し、
+ * WebKit の GM は 60 秒ごとに自分から張り直す（maxSessionAgeMs）。プレイヤーが次の epoch を見つけるのは 2 秒ごとの
+ * 購読のやり直し（follow.ts の next）なので、ふつうはこの時間の内に戻る。すぐ切れた画面に切り替えると、
+ * ターンの画面が作り直されて撮ったばかりの写真（まだ提出していないもの）が消える。
+ */
+export const GM_GONE_GRACE_MS = 10_000;
 /** 生きている知らせ（ping）を送る間隔。GM は PRESENCE_TIMEOUT_MS（20 秒）届かなければ away にする。 */
 const PING_EVERY_MS = 5000;
 /**
@@ -330,13 +337,15 @@ export class PlayerEngine {
       this.view.phase === "dissolved"
     )
       return;
-    const mark = () => {
-      this.#goneTimer = undefined;
-      this.gmDisconnectedSince = this.#deps.now();
-      this.#notify();
-    };
-    if (this.#transferred) this.#goneTimer = setTimeout(mark, TRANSFER_GRACE_MS);
-    else mark();
+    const goneAt = this.#deps.now();
+    this.#goneTimer = setTimeout(
+      () => {
+        this.#goneTimer = undefined;
+        this.gmDisconnectedSince = goneAt;
+        this.#notify();
+      },
+      this.#transferred ? TRANSFER_GRACE_MS : GM_GONE_GRACE_MS,
+    );
   }
 
   #gmBack(): void {
