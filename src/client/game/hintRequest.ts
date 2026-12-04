@@ -24,7 +24,9 @@ export async function requestHintsAction(
         timer = setTimeout(() => reject(new Error("hint request timed out")), timeoutMs);
       }),
     ]);
-    return r.ok ? { type: "hintsReady", hints: r.hints, at: now() } : { type: "hintsFailed" };
+    return r.ok
+      ? { type: "hintsReady", hints: r.hints, ...(r.texts ? { texts: r.texts } : {}), at: now() }
+      : { type: "hintsFailed" };
   } catch (e) {
     console.warn("ヒントを作れなかった", e);
     return { type: "hintsFailed" };

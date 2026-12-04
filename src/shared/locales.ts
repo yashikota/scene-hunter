@@ -63,3 +63,26 @@ export function matchLocale(prefs: readonly string[]): Locale {
   }
   return "en";
 }
+
+/** 1 つのヒントの、言語ごとの文（キーは Locale）。 */
+export type HintTexts = Partial<Record<Locale, string>>;
+
+/**
+ * 画面に出すヒント。言語ごとの文に自分の言語があればそれ、無ければ hints（ゲームの言語一覧の先頭の言語）。
+ * 途中から来た人の言語はヒントを作った後なので、先頭の言語で出す。
+ */
+export function localizedHints(
+  hints: readonly string[],
+  texts: readonly Readonly<Partial<Record<string, string>>>[] | undefined,
+  locale: Locale,
+): string[] {
+  return hints.map((h, i) => {
+    const t = texts?.[i];
+    return t && Object.hasOwn(t, locale) && t[locale] ? t[locale] : h;
+  });
+}
+
+/** 重なりを除いた言語の一覧（最初に出た順）。 */
+export function uniqueLocales(locales: readonly (Locale | undefined)[]): Locale[] {
+  return [...new Set(locales.filter((l): l is Locale => l !== undefined && isLocale(l)))];
+}

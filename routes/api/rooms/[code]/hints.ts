@@ -11,13 +11,18 @@ import {
   roomDeps,
   tooMany,
 } from "../../../../src/server/deps";
-import { E2E_HINTS } from "../../../../src/server/e2e";
+import { e2eHints } from "../../../../src/server/e2e";
 import { generateHints, HintGenerationError } from "../../../../src/server/hints";
+import { LOCALES, uniqueLocales } from "../../../../src/shared/locales";
 import { MAX_PHOTO_BYTES, parsePhotoKey } from "../../../../src/server/presign";
 import { authorize, NotFoundError } from "../../../../src/server/services/rooms";
 
 export const POST = defineHandler.withValidator({
-  body: v.object({ key: v.string() }),
+  body: v.object({
+    key: v.string(),
+    /** ヒントを作る言語の一覧（先頭がもとの言語）。無ければ部屋の言語だけ。古い GM は送らない。 */
+    locales: v.optional(v.pipe(v.array(v.picklist(LOCALES)), v.maxLength(LOCALES.length))),
+  }),
 })(async (c, { body }) => {
   const code = c.req.param("code") ?? "";
   try {
@@ -34,14 +39,15 @@ export const POST = defineHandler.withValidator({
     if (!obj) throw new NotFoundError("photo not found");
     if (obj.size > MAX_PHOTO_BYTES) return c.json({ error: "payload_too_large" }, 413);
     const image = new Uint8Array(await obj.arrayBuffer());
+    const locales = uniqueLocales(body.locales?.length ? body.locales : [rec.locale]);
     // e2e テストでは AI を呼ばない（写真の確かめまでは本番と同じ道を通す）。
-    if (e2eMode(c)) return { hints: [...E2E_HINTS] };
+    if (e2eMode(c)) return e2eHints(locales);
     const qwen = ai.provider("qwen", {
       apiKeyEnv: "QWEN_API_KEY",
       apiKeyHeader: "Authorization",
       apiKeyPrefix: "Bearer ",
     });
-    const hints = await generateHints(
+    return await generateHints(
       {
         ai,
         qwen: async (b) => {
@@ -51,9 +57,8 @@ export const POST = defineHandler.withValidator({
         },
       },
       image,
-      rec.locale,
+      locales,
     );
-    return { hints };
   } catch (e) {
     if (e instanceof HintGenerationError) return c.json({ error: "hint_generation_failed" }, 502);
     return errorResponse(c, e);

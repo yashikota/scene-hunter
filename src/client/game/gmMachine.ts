@@ -1,5 +1,5 @@
 import type { TransferCert } from "../../shared/cert";
-import type { Locale } from "../../shared/locales";
+import { uniqueLocales, type HintTexts, type Locale } from "../../shared/locales";
 import type { GmEventBody, GmSnapshot, LobbyPlayer, Phase, Total } from "../../shared/protocol";
 import { MAX_RESUBMITS, scoreRound, type RoundScore } from "../../shared/scoring";
 
@@ -37,6 +37,8 @@ export interface GmPlayer {
   joinedAt: { round: number; phase: Phase };
   total: number;
   streak: number;
+  /** 画面の言語（join で届く。古い端末からは届かない）。ゲーム開始時にヒントの言語一覧へ入れる。 */
+  locale?: Locale;
   /** しばらくメッセージが届いていない（GmEngine が決める）。全員提出の判定と未提出の一覧から外す。得点は残す。 */
   away?: boolean;
 }
@@ -60,7 +62,15 @@ export interface GmState {
   gmPhotoKey: string | null;
   /** player_turn を送った時刻（GM の時計）。撮影秒数 t の起点。 */
   turnStartedAt: number | null;
+  /** gameLocales の先頭の言語のヒント。 */
   hints: string[];
+  /** hints と同じ並びの、言語ごとのヒント（1 言語だけのゲームや保存が古ければ無い）。 */
+  hintTexts?: HintTexts[];
+  /**
+   * ゲームを始めたときの参加者の画面の言語の一覧（先頭は GM の言語）。ヒントはこの全言語で作る。
+   * ゲームの途中では変えない。ロビーと保存が古ければ無い。
+   */
+  gameLocales?: Locale[];
   hintsSent: number;
   shutters: Record<string, { at: number; hash: string }>;
   submissions: Record<string, { key: string; at: number }>;
@@ -83,16 +93,17 @@ export interface GmState {
 
 export type GmAction =
   /** 参加の知らせ。ロビーで、もう居る人から別の名前で届いたら、名前を変えたとみなす。 */
-  | { type: "playerJoined"; pid: string; name: string; at: number }
+  | { type: "playerJoined"; pid: string; name: string; at: number; locale?: Locale }
   /** GM が自分の名前を変えた。名前は参加証で伝わるので、ロビーの知らせを流し直すだけ。 */
   | { type: "gmRenamed" }
   /** プレイヤーが部屋を出た（署名つきの leave を受けた）。 */
   | { type: "playerLeft"; pid: string }
   /** メッセージが途切れた（active: false）か、また届いた（active: true）。 */
   | { type: "presence"; pid: string; active: boolean }
-  | { type: "start"; gameId: string }
+  /** locales は GM（と Admin）の画面の言語。参加者の言語と合わせてゲームの言語一覧にする。 */
+  | { type: "start"; gameId: string; locales?: Locale[] }
   | { type: "gmPhotoUploaded"; key: string }
-  | { type: "hintsReady"; hints: string[]; at: number }
+  | { type: "hintsReady"; hints: string[]; texts?: HintTexts[]; at: number }
   | { type: "hintsFailed" }
   | { type: "retryHints" }
   /** GM が「探しに行く」を押した。ここからプレイヤーのターン（制限時間とヒントの公開）が始まる。 */
@@ -118,6 +129,7 @@ const freshRound = {
   gmPhotoKey: null,
   turnStartedAt: null,
   hints: [],
+  hintTexts: undefined,
   hintsSent: 0,
   shutters: {},
   submissions: {},
@@ -179,6 +191,18 @@ function uniqueLabel(players: Record<string, GmPlayer>, name: string): string {
     const label = n === 1 ? name : `${name} (${n})`;
     if (!taken.has(label)) return label;
   }
+}
+
+/**
+ * ゲームの言語一覧：GM（と Admin）の言語を先に、ロビーに居る人（出た人を除く）の言語を後に並べる。
+ * GM の言語が分からなければ部屋の言語を先頭にする。
+ */
+export function gameLocalesOf(s: GmState, hostLocales: readonly Locale[] | undefined): Locale[] {
+  const host = hostLocales && hostLocales.length > 0 ? hostLocales : [s.locale];
+  const players = Object.entries(s.players)
+    .filter(([pid]) => !hasLeft(s, pid))
+    .map(([, p]) => p.locale);
+  return uniqueLocales([...host, ...players]);
 }
 
 /** プレイヤーのターンが始まる前に入った人だけが、そのラウンドに提出できる。 */
@@ -265,7 +289,14 @@ function emitDueHints(s: GmState, now: number): GmStep {
   const emit: GmEventBody[] = [];
   let sent = s.hintsSent;
   while (sent < HINT_COUNT && elapsed >= sent * HINT_INTERVAL_MS) {
-    emit.push({ type: "hint", round: s.round, index: sent, text: s.hints[sent] ?? "" });
+    const texts = s.hintTexts?.[sent];
+    emit.push({
+      type: "hint",
+      round: s.round,
+      index: sent,
+      text: s.hints[sent] ?? "",
+      ...(texts ? { texts } : {}),
+    });
     sent++;
   }
   return { state: sent === s.hintsSent ? s : { ...s, hintsSent: sent }, emit };
@@ -282,12 +313,20 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
       if (action.pid === s.gmPid || hasLeft(s, action.pid)) return none;
       if (own(s.players, action.pid)) {
         const cur = s.players[action.pid]!;
-        if (s.phase !== "lobby" || cur.name === action.name) return none;
+        if (s.phase !== "lobby") return none;
+        // 言語の変更（ロビーでだけ。ゲームの言語一覧は開始時に決めるので、ゲーム中は変えない）。
+        const relocaled: GmPlayer =
+          action.locale && action.locale !== cur.locale ? { ...cur, locale: action.locale } : cur;
+        if (cur.name === action.name) {
+          return relocaled === cur
+            ? none
+            : { state: { ...s, players: { ...s.players, [action.pid]: relocaled } }, emit: [] };
+        }
         // 名前の変更。表示名は、自分を除いた人たちと重ならないように付け直す
         const label = uniqueLabel(without(s.players, action.pid), action.name);
         const next = {
           ...s,
-          players: { ...s.players, [action.pid]: { ...cur, name: action.name, label } },
+          players: { ...s.players, [action.pid]: { ...relocaled, name: action.name, label } },
         };
         return { state: next, emit: [lobbyEvent(next)] };
       }
@@ -297,6 +336,7 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
         joinedAt: { round: s.round, phase: s.phase },
         total: 0,
         streak: 0,
+        ...(action.locale ? { locale: action.locale } : {}),
       };
       const next = { ...s, players: { ...s.players, [action.pid]: player } };
       // ゲーム中の参加者の一覧は state Track のスナップショットで伝える。
@@ -356,6 +396,7 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
         phase: "gmTurn",
         round: 1,
         gameId: action.gameId,
+        gameLocales: gameLocalesOf(s, action.locales),
         lastRanking: null,
       };
       return { state: next, emit: [{ type: "gm_turn", round: 1, gameId: action.gameId }] };
@@ -381,8 +422,16 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
       if (action.hints.length !== HINT_COUNT) {
         return { state: { ...s, phase: "hintError" }, emit: [{ type: "hint_error" }] };
       }
+      const texts =
+        action.texts?.length === HINT_COUNT ? action.texts.map((t) => ({ ...t })) : undefined;
       // ヒントができても、GM が「探しに行く」を押すまではプレイヤーのターンを始めない。
-      const next: GmState = { ...s, phase: "hintReady", hints: [...action.hints], hintsSent: 0 };
+      const next: GmState = {
+        ...s,
+        phase: "hintReady",
+        hints: [...action.hints],
+        hintTexts: texts,
+        hintsSent: 0,
+      };
       return { state: next, emit: [{ type: "hint_ready" }] };
     }
 
@@ -570,6 +619,7 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
         phase: "lobby",
         round: 0,
         players,
+        gameLocales: undefined,
         lastRanking: null,
       };
       return { state: next, emit: [lobbyEvent(next)] };
@@ -601,6 +651,8 @@ export function snapshotOf(
     gmPid: s.gmPid,
     gameId: s.gameId,
     hints: s.hints.slice(0, s.hintsSent),
+    ...(s.hintTexts ? { hintTexts: s.hintTexts.slice(0, s.hintsSent).map((t) => ({ ...t })) } : {}),
+    ...(s.gameLocales ? { gameLocales: [...s.gameLocales] } : {}),
     turnElapsedMs:
       s.phase === "playerTurn" && s.turnStartedAt !== null ? now - s.turnStartedAt : null,
     submitted: Object.keys(s.submissions),
