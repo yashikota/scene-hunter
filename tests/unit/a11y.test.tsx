@@ -32,7 +32,7 @@ describe("Sheet", () => {
 
     const dialog = screen.getByRole("dialog", { name: "確かめ" });
     // role や aria-modal は付けず、<dialog> の showModal() に任せる
-    if (!(dialog instanceof HTMLDialogElement)) throw new Error("<dialog> ではない");
+    if (!(dialog instanceof HTMLDialogElement)) throw new TypeError("<dialog> ではない");
     expect(dialog.open).toBe(true);
     expect(dialog.hasAttribute("role")).toBe(false);
     expect(dialog.hasAttribute("aria-modal")).toBe(false);
