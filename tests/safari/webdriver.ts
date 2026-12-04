@@ -28,6 +28,8 @@ const RETRYABLE = new Set([
   "no such element",
   "element not interactable",
   "element click intercepted",
+  // Safari はこの短い名前で返す
+  "click intercepted",
 ]);
 
 export class SafariSession {
@@ -99,6 +101,8 @@ export class SafariSession {
 
   /** ネイティブのクリック（信頼されたイベント）で押す。 */
   async click(el: ElementRef): Promise<void> {
+    // 固定のヘッダーやトーストに隠れて押せない（click intercepted）ことがあるので、画面の中央に寄せてから押す
+    await this.exec("arguments[0].scrollIntoView({ block: 'center', inline: 'center' })", el);
     await this.cmd("POST", `/element/${elementId(el)}/click`, {});
   }
 
