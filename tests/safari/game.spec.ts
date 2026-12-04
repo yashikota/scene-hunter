@@ -53,15 +53,49 @@ test.afterEach(async () => {
   safari = undefined;
 });
 
-test("本物の Safari で手元の relay につながり、60 秒ごとの接続の交換をまたいで届き続ける", async ({
-  baseURL,
-}) => {
-  test.setTimeout(300_000);
-  const s = safari!;
-  await s.goto(baseURL!);
-  const result = await s.execAsync<{ error?: string; samples?: unknown; stages?: unknown }>(`
+interface ProbeResult {
+  error?: string;
+  stages: unknown[];
+  samples: { seconds: number; received: number; last: number; connections: number }[];
+  transports: {
+    url: string;
+    pinned: boolean;
+    offered: string[];
+    protocol?: string;
+    error?: string;
+  }[];
+  websockets: string[];
+}
+
+/**
+ * Safari のページで、アプリの MoQ の接続（createMoqNetConnector + MoqSession）を 2 本張り、
+ * 1 秒ごとに送って 10 秒ごとに届いているかを見る。WebTransport と WebSocket の生成は横取りして記録する。
+ * rotate を false にすると 60 秒ごとの交換を止める（Safari 側の不具合がまだあるかを見るため）。
+ */
+async function deliveryProbe(
+  s: SafariSession,
+  baseURL: string,
+  { rotate, seconds }: { rotate: boolean; seconds: number },
+): Promise<ProbeResult> {
+  await s.goto(baseURL);
+  return s.execAsync<ProbeResult>(
+    `
+    const [rotate, seconds] = arguments;
     const done = arguments[arguments.length - 1];
-    const stages = [];
+    const stages = [], samples = [], transports = [], websockets = [];
+    const NativeWebTransport = globalThis.WebTransport;
+    globalThis.WebTransport = class extends NativeWebTransport {
+      constructor(url, options) {
+        super(url, options);
+        const record = { url: String(url), pinned: Boolean(options?.serverCertificateHashes?.length), offered: options?.protocols ?? [] };
+        transports.push(record);
+        this.ready.then(() => { record.protocol = this.protocol; }, (e) => { record.error = String(e); });
+      }
+    };
+    const NativeWebSocket = globalThis.WebSocket;
+    globalThis.WebSocket = class extends NativeWebSocket {
+      constructor(url, protocols) { websockets.push(String(url)); super(url, protocols); }
+    };
     (async () => {
       const kp = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
       const raw = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
@@ -70,12 +104,16 @@ test("本物の Safari で手元の relay につながり、60 秒ごとの接�
         body: JSON.stringify({ name: 'Safari CI', pubkey, locale: 'en' }) });
       if (!r.ok) throw new Error('create room: ' + r.status);
       const { moqUrl } = await r.json();
-      stages.push({ stage: 'room', userAgent: navigator.userAgent });
+      stages.push({ stage: 'room', userAgent: navigator.userAgent, moqUrl });
       const { MoqSession, createMoqNetConnector, keepSubscribed } = await import('/src/client/moq/session.ts');
       const connector = createMoqNetConnector();
-      if (connector.maxSessionAgeMs !== 60000) throw new Error('WebKit rotation not enabled');
+      stages.push({ stage: 'connector', maxSessionAgeMs: connector.maxSessionAgeMs });
       let connections = 0;
-      const counted = { ...connector, connect: async (u) => { const c = await connector.connect(u); connections++; return c; } };
+      const counted = {
+        ...connector,
+        ...(rotate ? {} : { maxSessionAgeMs: undefined }),
+        connect: async (u) => { const c = await connector.connect(u); connections++; return c; },
+      };
       const a = new MoqSession(moqUrl, counted), b = new MoqSession(moqUrl, counted);
       let timer, stop;
       try {
@@ -85,22 +123,68 @@ test("本物の Safari で手元の relay につながり、60 秒ごとの接�
         let received = 0, last = -1, sent = 0;
         stop = keepSubscribed(b, 'safari-ci', 'state', (bytes) => { last = Number(new TextDecoder().decode(bytes)); received++; });
         timer = setInterval(() => writer.snapshot(new TextEncoder().encode(String(++sent))), 1000);
-        const samples = [];
-        for (let i = 0; i < 13; i++) {
+        for (let t = 10; t <= seconds; t += 10) {
           await new Promise((r) => setTimeout(r, 10000));
-          if (last < sent - 5) throw new Error('delivery stalled at ' + (i + 1) * 10 + 's (last ' + last + ', sent ' + sent + ')');
-          samples.push({ seconds: (i + 1) * 10, received, last, connections });
+          samples.push({ seconds: t, received, last, connections });
+          if (last < sent - 5) throw new Error('delivery stalled at ' + t + 's (last ' + last + ', sent ' + sent + ')');
         }
-        if (connections < 6) throw new Error('two rotations per peer not observed: ' + connections);
-        return { stages, samples };
       } finally { clearInterval(timer); stop?.(); a.close(); b.close(); }
-    })().then(done, (e) => done({ error: String(e), stages }));
-  `);
-  await test.info().attach("result.json", {
+    })().then(
+      () => done({ stages, samples, transports, websockets }),
+      (e) => done({ error: String(e), stages, samples, transports, websockets }),
+    );
+  `,
+    rotate,
+    seconds,
+  );
+}
+
+async function attachProbe(name: string, result: ProbeResult): Promise<void> {
+  console.log(`[safari] ${name}: ${JSON.stringify(result)}`);
+  await test.info().attach(`${name}.json`, {
     body: JSON.stringify(result, null, 2),
     contentType: "application/json",
   });
+}
+
+// これまで Safari で踏んだ WebTransport の問題を、アプリの回避策が今も避けられているかを確かめる。
+// - @moq/net が WebKit を一律に拒否する → 自分で作った WebTransport を渡してつながる
+// - サブプロトコルを提示しないと draft-14 の互換になり Cloudflare Relay に拒否される → moq のサブプロトコルで合意する
+// - 長くつなぐとフロー制御が枯渇して止まる（WebKit 319818）→ 60 秒ごとに交換し、交換をまたいで届き続ける
+// - 双方向ストリームの作成が止まる（WebKit 312697）→ 交換のたびに新しい接続でストリームを作り直せている
+// - WebSocket へは落とさない（WebTransport の失敗を隠さない）
+test("本物の Safari で、これまでの WebTransport の不具合を踏まずに 60 秒ごとの交換をまたいで届き続ける", async ({
+  baseURL,
+}) => {
+  test.setTimeout(300_000);
+  const result = await deliveryProbe(safari!, baseURL!, { rotate: true, seconds: 130 });
+  await attachProbe("rotation", result);
   expect(result.error, JSON.stringify(result.stages)).toBeUndefined();
+  // 2 本 × （最初 + 2 回の交換）以上
+  expect(result.samples.at(-1)?.connections).toBeGreaterThanOrEqual(6);
+  expect(result.transports.length).toBeGreaterThanOrEqual(6);
+  for (const t of result.transports) {
+    // 手元の relay（http:）は https: に直し、自己署名の証明書を固定してつなぐ
+    expect(t.url).toMatch(/^https:/);
+    expect(t.pinned).toBe(true);
+    expect(t.offered).toContain("moq-lite-03");
+    expect(t.error).toBeUndefined();
+    expect(t.protocol, "negotiated WebTransport subprotocol").toMatch(/^(moq|moqt-)/);
+  }
+  expect(result.websockets).toEqual([]);
+});
+
+// 回避策を外してよいかを知るための見張り。失敗にはせず、結果を注記に残す。
+// 交換を止めても 150 秒届き続けるようになったら、WebKit 側が直った可能性がある（session.ts の TODO を参照）。
+test("見張り：交換を止めると Safari の WebTransport はまだ止まるか", async ({ baseURL }) => {
+  test.setTimeout(300_000);
+  const result = await deliveryProbe(safari!, baseURL!, { rotate: false, seconds: 150 });
+  await attachProbe("no-rotation", result);
+  const description = result.error
+    ? `交換なしでは止まった: ${result.error}（回避策はまだ必要）`
+    : "交換なしでも 150 秒届き続けた（WebKit 側が直った可能性。実機と本番の Relay で確かめてから回避策を外す）";
+  test.info().annotations.push({ type: "WebKit 319818", description });
+  console.log(`[safari] WebKit 319818: ${description}`);
 });
 
 test("本物の Safari の 3 つのウィンドウで部屋を作って入り、3 ラウンド遊んで最終結果まで進む", async ({
@@ -116,7 +200,7 @@ test("本物の Safari の 3 つのウィンドウで部屋を作って入り、
   await s.goto(baseURL!);
   const gm = await s.currentWindow();
   await s.clickButton("部屋を作る");
-  await s.fill('input[placeholder="名前"]', "サファリGM");
+  await s.fill('input[placeholder*="名前"]', "サファリGM");
   await s.clickButton("部屋を作る");
   const roleLabel = await s.waitFor("role button", async () => {
     for (const label of ["管理者になる（ゲーム参加不可）", "ゲームマスターになる"])
@@ -133,7 +217,7 @@ test("本物の Safari の 3 つのウィンドウで部屋を作って入り、
   for (const name of ["サファリA", "サファリB"]) {
     players.push(await s.newWindow());
     await s.goto(`${baseURL}/r/${code}`);
-    await s.fill('input[placeholder="名前"]', name);
+    await s.fill('input[placeholder*="名前"]', name);
     await s.clickButton("部屋に入る");
     await s.waitText("GM の開始を待っています");
     await camera();
