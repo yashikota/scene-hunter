@@ -1,3 +1,4 @@
+import { fakeCameraEnabled, fakeCameraStream } from "../dev/fakeCamera";
 import { fitWithin } from "./encode";
 
 export type CameraError = "denied" | "unavailable";
@@ -18,10 +19,13 @@ export async function startCamera(
 ): Promise<{ stop(): void } | { error: CameraError }> {
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" } },
-      audio: false,
-    });
+    stream =
+      import.meta.env.DEV && fakeCameraEnabled()
+        ? fakeCameraStream()
+        : await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" } },
+            audio: false,
+          });
   } catch (e) {
     return { error: toCameraError(e) };
   }

@@ -9,42 +9,6 @@ import { SafariSession } from "./webdriver";
 
 const ROUNDS = 3;
 
-/** 物理カメラだけを差し替える。video / canvas / JPEG の処理は Safari のものをそのまま通す。 */
-const FAKE_CAMERA = `
-  if (window.__safariCamera) return;
-  const log = (window.__cameraLog = window.__cameraLog || []);
-  // getUserMedia のたびに別の canvas から流す。同じ canvas の 2 本目のトラックを止めると（StrictMode で
-  // 取りやめた起動の後始末）、Safari ではもう 1 本の video.play() まで AbortError になることがあるため。
-  const fakeStream = () => {
-    const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 480;
-    const ctx = canvas.getContext('2d');
-    const draw = () => {
-      ctx.fillStyle = '#00a040'; ctx.fillRect(0, 0, 640, 480);
-      ctx.fillStyle = '#fff'; ctx.fillText(String(Date.now()), 20, 30);
-    };
-    draw();
-    setInterval(draw, 100);
-    return canvas.captureStream(10);
-  };
-  Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
-    value: async () => { log.push('getUserMedia'); return fakeStream(); },
-    configurable: true,
-  });
-  // カメラが使えないときの原因（getUserMedia か video.play か）を失敗時に読めるよう記録する
-  const play = HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play = function () {
-    const p = play.call(this);
-    p.then(() => log.push('play ok'), (e) => log.push('play ' + e.name + ': ' + e.message));
-    return p;
-  };
-  const toBlob = HTMLCanvasElement.prototype.toBlob;
-  HTMLCanvasElement.prototype.toBlob = function (cb, ...rest) {
-    const size = this.width + 'x' + this.height;
-    return toBlob.call(this, (b) => { log.push('toBlob ' + size + ' -> ' + (b ? b.size : 'null')); cb(b); }, ...rest);
-  };
-  window.__safariCamera = true;
-`;
-
 let safari: SafariSession | undefined;
 
 test.beforeEach(async () => {
@@ -63,10 +27,7 @@ test.afterEach(async () => {
           body: await safari.screenshot(),
           contentType: "image/png",
         });
-        const cameraLog = await safari
-          .exec("return JSON.stringify(window.__cameraLog || null)")
-          .catch(() => null);
-        const text = `${await safari.url()}\ncamera: ${cameraLog}\n\n${await safari.bodyText()}`;
+        const text = `${await safari.url()}\n\n${await safari.bodyText()}`;
         // CI の成果物を開かなくても分かるよう、ログにも出す
         console.log(`[safari] window ${i}: ${text.slice(0, 2000)}`);
         await info.attach(`window-${i}.txt`, { body: text, contentType: "text/plain" });
@@ -216,9 +177,7 @@ test("本物の Safari の 3 つのタブで部屋を作って入り、3 ラウ�
 }) => {
   test.setTimeout(600_000);
   const s = safari!;
-  const camera = () => s.exec(FAKE_CAMERA);
-  // 撮影のボタンは video.play() の成功で押せるようになるが、最初のフレームが届く前に押すと
-  // 0×0 の画像になり「カメラが使えません」になる。映像の大きさが分かるまで待つ。
+  // 撮影のボタンは video.play() の成功で押せるようになる。最初のフレームが届いて映像の大きさが分かるまで待ってから撮る。
   const videoReady = () =>
     s.waitFor("camera frames", () =>
       s.exec<boolean>(
@@ -228,7 +187,11 @@ test("本物の Safari の 3 つのタブで部屋を作って入り、3 ラウ�
 
   // GM：部屋を作り、GM として遊ぶ側にする
   await s.goto(baseURL!);
-  await s.exec("localStorage.setItem('sh:locale', 'ja')");
+  // 物理カメラだけを canvas の映像に差し替える（src/client/dev/fakeCamera.ts）。video / canvas / JPEG の処理は Safari のもの。
+  // localStorage はタブ間で共有され、ページを読み直しても残る。
+  await s.exec(
+    "localStorage.setItem('sh:locale', 'ja'); localStorage.setItem('sh:e2e:fake-camera', '1')",
+  );
   await s.goto(baseURL!);
   const gm = await s.currentWindow();
   await s.clickButton("部屋を作る");
@@ -242,7 +205,6 @@ test("本物の Safari の 3 つのタブで部屋を作って入り、3 ラウ�
   if (roleLabel === "ゲームマスターになる") await s.clickButton(roleLabel);
   await s.waitFor("GM role", () => s.findButton("管理者になる（ゲーム参加不可）"));
   const code = await s.waitFor("room url", async () => /\/r\/(\d{6})$/.exec(await s.url())?.[1]);
-  await camera();
 
   // プレイヤー：共有リンクから入る
   const players: string[] = [];
@@ -252,7 +214,6 @@ test("本物の Safari の 3 つのタブで部屋を作って入り、3 ラウ�
     await s.fill('input[placeholder*="名前"]', name);
     await s.clickButton("部屋に入る");
     await s.waitText("GM の開始を待っています");
-    await camera();
   }
 
   await s.switchTo(gm);
@@ -263,8 +224,6 @@ test("本物の Safari の 3 つのタブで部屋を作って入り、3 ラウ�
     await test.step(`ラウンド ${round}`, async () => {
       await s.switchTo(gm);
       await s.waitText(`ROUND ${round} / ${ROUNDS}`);
-      // ページを読み直していたら偽のカメラが外れているので、撮る前に入れ直す（入っていれば何もしない）
-      await camera();
       await videoReady();
       await s.clickButton("この場で撮影する");
       await s.clickButton("この写真をお題にする");
@@ -273,7 +232,6 @@ test("本物の Safari の 3 つのタブで部屋を作って入り、3 ラウ�
       for (const p of players) {
         await s.switchTo(p);
         await s.waitText("e2e hint 1");
-        await camera();
         await videoReady();
         await s.clickButton("撮影する");
         await s.clickButton("この写真で提出");
