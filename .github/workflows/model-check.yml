@@ -1,0 +1,85 @@
+name: Model check
+
+# 大きな部屋のゲームの流れを、層と分け前に分けて総当たりする（tests/model、docs/verification.md）。
+# 層ごとに分け前をジョブのマトリクスで並べ、最後に全部を突き合わせて、たどり着ける状態を覆い切ったかを確かめる。
+# 時間がかかるので普段の CI とは別にし、ゲームの流れが変わった PR と main、週に一度、手動で回す。
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 18 * * 6"
+  workflow_dispatch:
+
+concurrency:
+  group: model-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: decide
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: .github/scripts/model-needed.sh
+
+  # 小さな部屋で、状態の同一視（tests/model/graph.ts の keyOfNode）が、同一視しない総当たりとたどる状態を変えないこと。
+  # 普段の pnpm test では重い部屋を外しているので、ここで全部の部屋を回す。
+  exact:
+    name: exact
+    needs: changes
+    if: ${{ needs.changes.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Model check with exact keys
+        run: pnpm test tests/unit/gmMachine.model.test.ts
+        env:
+          SH_MODEL_EXACT: "1"
+
+  two:
+    name: two
+    needs: changes
+    if: ${{ needs.changes.outputs.run == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/model-room.yml
+    with:
+      room: two
+      jobs: 4
+
+  three:
+    name: three
+    needs: changes
+    if: ${{ needs.changes.outputs.run == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/model-room.yml
+    with:
+      room: three
+      jobs: 8

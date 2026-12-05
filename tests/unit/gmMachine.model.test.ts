@@ -11,150 +11,27 @@
 // - 行き止まりが無い：解散していないどの状態からも、最終結果（final）にたどり着ける
 // - 網羅：全フェーズ、全イベントの種類、各フェーズで効くはずのアクションをすべて踏んだ
 import { describe, expect, it } from "vite-plus/test";
+import { PHASES, EVENT_TYPES, at } from "./gameModel";
 import {
-  gmReduce,
-  initialGmState,
-  type GmAction,
-  type GmState,
-  type Phase,
-} from "../../src/client/game/gmMachine";
-import { applyEvent } from "../../src/client/game/playerView";
-import type { TransferCert } from "../../src/shared/cert";
-import { at, EVENT_TYPES, PHASES, project, snapView, violation } from "./gameModel";
+  fingerprint,
+  initialNode,
+  keyOfNode,
+  MUST,
+  successors,
+  type Config as BaseConfig,
+  type Node,
+} from "../model/graph";
+import { exploreAll, layerOf } from "../model/layers";
 
-const ROOM = "ROOM01";
-const LIMIT_SEC = 60; // 30 秒刻みで 0, 30, 60 秒のヒントが出てから時間切れ（残りのヒントは出ないまま終わる場合も踏む）
-const STEP_MS = 30_000;
-const ABILITIES = [
-  "join",
-  "rename",
-  "leave",
-  "away",
-  "back",
-  "shutter",
-  "submit",
-  "resubmit",
-  "valid",
-  "invalid",
-  "pick",
-  /** 撮ってからしばらく（30 秒刻みで）待ってから提出する。無ければ撮ったその場で提出する。 */
-  "submitLate",
-] as const;
-type Ability = (typeof ABILITIES)[number];
-const isAbility = (x: string | undefined): x is Ability => ABILITIES.some((a) => a === x);
-
-interface Config {
-  name: string;
-  /** 最初のロビーに居る人と、その人が取りうる操作（全員に全部を許すと状態が爆発するので、人ごとに絞る）。 */
-  players: Record<string, Ability[]>;
-  /** 途中から入れる人と、その人が取りうる操作。 */
-  late: Record<string, Ability[]>;
-  rounds: number;
-  /**
-   * 時刻の進め方。steps：30 秒ずつ（ヒントの出る間隔、提出待ちの 30 秒を細かく踏む）。
-   * jump：時間切れと提出待ちを過ぎた時刻へ一気に（時刻の組み合わせを増やさない）。
-   */
-  clock: "steps" | "jump";
+interface Config extends BaseConfig {
   /** 状態数の上限（超えたら抽象化を見直す）。 */
   maxStates: number;
-}
-interface Node {
-  state: GmState;
-  now: number;
-}
-
-const transfer: TransferCert = {
-  body: { room: ROOM, from: "gm", to: "a", iat: 0, exp: 0 },
-  sig: "x",
-};
-const keyOf = (s: GmState, pid: string, n: number) =>
-  `rooms/${ROOM}/${s.gameId}/${s.round}/${pid}-${n}`;
-
-/** その状態で GM が受け取りうるアクション（と、時刻を進める「待つ」）を全部。 */
-function actions(
-  n: Node,
-  can: Record<string, Ability[]>,
-  clock: Config["clock"],
-): { label: string; action: GmAction | null; dt?: number }[] {
-  const { state: s, now } = n;
-  const out: { label: string; action: GmAction | null; dt?: number }[] = [];
-  const add = (label: string, action: GmAction) => {
-    const [kind, pid] = label.split(" ");
-    if (pid === undefined || (isAbility(kind) && (can[pid] ?? []).includes(kind)))
-      out.push({ label, action });
-  };
-  for (const pid of Object.keys(can)) {
-    // 途中から来る人は、最初のロビーには居ない（いつでも入れる）
-    add(`join ${pid}`, { type: "playerJoined", pid, name: pid, at: now });
-    add(`rename ${pid}`, { type: "playerJoined", pid, name: `${pid}2`, at: now });
-    add(`leave ${pid}`, { type: "playerLeft", pid });
-    add(`away ${pid}`, { type: "presence", pid, active: false });
-    add(`back ${pid}`, { type: "presence", pid, active: true });
-    add(`shutter ${pid}`, { type: "shutter", round: s.round, pid, hash: "h", at: now });
-    const sh = s.shutters[pid];
-    const re = s.retakes?.[pid];
-    // submitLate が無い人は、撮ったその場でだけ提出する（提出の時刻の組み合わせで状態が増えすぎないように）
-    const onTime =
-      (can[pid] ?? []).includes("submitLate") ||
-      !((sh && !s.submissions[pid] && sh.at !== now) || (re && re.at !== now));
-    if (onTime) {
-      add(`submit ${pid}`, { type: "submit", round: s.round, pid, key: keyOf(s, pid, 1), at: now });
-      add(`resubmit ${pid}`, {
-        type: "submit",
-        round: s.round,
-        pid,
-        key: keyOf(s, pid, 2),
-        at: now,
-      });
-    }
-    add(`valid ${pid}`, { type: "photoChecked", pid, valid: true });
-    add(`invalid ${pid}`, { type: "photoChecked", pid, valid: false });
-    add(`pick ${pid}`, { type: "togglePick", pid });
-  }
-  add("start", { type: "start", gameId: "g" });
-  add("gmRenamed", { type: "gmRenamed" });
-  add("gmPhoto", { type: "gmPhotoUploaded", key: "gm" });
-  add("hintsReady", { type: "hintsReady", hints: ["1", "2", "3", "4", "5"], at: now });
-  add("hintsShort", { type: "hintsReady", hints: ["1"], at: now });
-  add("hintsFailed", { type: "hintsFailed" });
-  add("retryHints", { type: "retryHints" });
-  add("beginHunt", { type: "beginHunt", at: now });
-  add("tick", { type: "tick", now });
-  add("resultsReady", {
-    type: "resultsReady",
-    gmPhotoUrl: "gm",
-    photos: Object.keys(s.submissions).map((pid) => ({ pid, url: pid })),
-  });
-  add("confirmPicks", { type: "confirmPicks" });
-  add("nextRound", { type: "nextRound" });
-  add("backToLobby", { type: "backToLobby" });
-  add("transferred", { type: "transferred", transfer });
-  add("dissolve", { type: "dissolve" });
-  // 時刻は、プレイヤーのターンの間だけ（それ以外では時刻の差が効かない）30 秒進める。
-  // ターンの始まりから時間切れ＋提出待ちを過ぎた後は進めない（同じ状態が続くだけなので）。
-  const end = (s.turnStartedAt ?? 0) + LIMIT_SEC * 1000 + STEP_MS + 1;
-  if (s.phase === "playerTurn" && s.turnStartedAt !== null && now < end)
-    out.push({ label: "wait", action: null, dt: clock === "steps" ? STEP_MS : end - now });
-  return out;
-}
-
-/**
- * 状態の鍵。時刻は「いま」からの差に直し、オブジェクトのキーは並べ替える（入った順の違いだけの状態を同じに数える）。
- * 解散した状態はもう何も変わらないので、1 つにまとめる。
- */
-function keyOfNode({ state, now }: Node): string {
-  if (state.dissolved) return "dissolved";
-  return JSON.stringify(state, (k: string, v: unknown): unknown => {
-    if ((k === "at" || k === "turnStartedAt") && typeof v === "number") return v - now;
-    if (k === "seq") return 0;
-    if (v && typeof v === "object" && !Array.isArray(v))
-      return Object.fromEntries(Object.entries(v).toSorted(([a], [b]) => (a < b ? -1 : 1)));
-    return v;
-  });
 }
 
 interface Graph {
   nodes: Node[];
+  /** たどった状態の鍵（keys[i] が nodes[i] の鍵）。 */
+  keys: string[];
   transitions: number;
   phases: Set<string>;
   events: Set<string>;
@@ -162,18 +39,7 @@ interface Graph {
 }
 
 /** 幅優先でたどり着ける状態を全部たどり、各状態と各遷移で検査する。破れていたら例外を投げる。 */
-function explore(cfg: Config): Graph {
-  const can = { ...cfg.players, ...cfg.late };
-  let s0 = initialGmState({
-    room: ROOM,
-    gmPid: "gm",
-    locale: "ja",
-    rounds: cfg.rounds,
-    limitSec: LIMIT_SEC,
-  });
-  for (const pid of Object.keys(cfg.players))
-    s0 = gmReduce(s0, { type: "playerJoined", pid, name: pid, at: 0 }).state;
-
+function explore(cfg: Config, exact = false): Graph {
   const index = new Map<string, number>();
   const nodes: Node[] = [];
   const succ: number[][] = [];
@@ -183,7 +49,7 @@ function explore(cfg: Config): Graph {
   const effective = new Map<string, Set<string>>();
   let transitions = 0;
   const visit = (n: Node): number => {
-    const k = keyOfNode(n);
+    const k = keyOfNode(n, exact);
     let i = index.get(k);
     if (i === undefined) {
       i = nodes.length;
@@ -196,13 +62,10 @@ function explore(cfg: Config): Graph {
   const fail = (msg: string, path: number): never => {
     throw new Error(`[${cfg.name}] ${msg}\n状態：${JSON.stringify(at(nodes, path).state)}`);
   };
-  visit({ state: s0, now: 0 });
+  visit(initialNode(cfg));
   for (let i = 0; i < nodes.length; i++) {
     const n = at(nodes, i);
-    const { state: s, now } = n;
-    const where = `状態 #${i}（${s.phase} r${s.round}）`;
-    const bad = violation(s);
-    if (bad) fail(`${where}：${bad}`, i);
+    const s = n.state;
     phases.add(s.phase);
     if (nodes.length > cfg.maxStates) {
       const hist = new Map<string, number>();
@@ -211,43 +74,24 @@ function explore(cfg: Config): Graph {
         hist.set(k, (hist.get(k) ?? 0) + 1);
       }
       throw new Error(
-        `[${cfg.name}] 状態が ${cfg.maxStates} を超えた：${JSON.stringify([...hist])}\n${keyOfNode(at(nodes, nodes.length - 1))}\n${keyOfNode(at(nodes, nodes.length - 2))}`,
+        `[${cfg.name}] 状態が ${cfg.maxStates} を超えた：${JSON.stringify([...hist])}`,
       );
     }
-    for (const { label, action, dt } of actions(n, can, cfg.clock)) {
-      if (!action) {
-        at(succ, i).push(visit({ state: s, now: now + dt! }));
+    try {
+      for (const { label, kind, next, emit } of successors(n, cfg)) {
         transitions++;
-        continue;
+        if (label !== "wait") {
+          if (!effective.has(s.phase)) effective.set(s.phase, new Set());
+          effective.get(s.phase)!.add(kind);
+        }
+        for (const e of emit) events.add(e.type);
+        at(succ, i).push(visit(next));
       }
-      const step = gmReduce(s, action);
-      if (s.dissolved) {
-        if (step.state !== s || step.emit.length > 0)
-          fail(`${where}：解散の後に ${label} で変わった`, i);
-        continue;
-      }
-      if (step.state === s && step.emit.length === 0) continue;
-      transitions++;
-      const [kind = label] = label.split(" ");
-      if (!effective.has(s.phase)) effective.set(s.phase, new Set());
-      effective.get(s.phase)!.add(kind);
-      for (const e of step.emit) events.add(e.type);
-      // 表示の一致：前のスナップショットの画面 + 流したイベント ＝ 後のスナップショットの画面
-      let v = snapView(s, now, 0);
-      step.emit.forEach((e, j) => {
-        v = applyEvent(v, { ...e, pid: "gm", seq: j + 1, epoch: 1 }, now);
-      });
-      // 解散はスナップショットに印が無いので、前の画面のまま「解散」になることを確かめる
-      const want = step.state.dissolved
-        ? JSON.stringify(project({ ...snapView(s, now, 0), phase: "dissolved" }))
-        : JSON.stringify(project(snapView(step.state, now, 0)));
-      const got = JSON.stringify(project(v));
-      if (got !== want)
-        fail(
-          `${where} で ${label}：イベントで作った画面がスナップショットと違う\n イベント：${got}\n 期待　　：${want}`,
-          i,
-        );
-      at(succ, i).push(visit({ state: step.state, now }));
+    } catch (e) {
+      fail(
+        `状態 #${i}（${s.phase} r${s.round}）：${e instanceof Error ? e.message : String(e)}`,
+        i,
+      );
     }
   }
 
@@ -266,50 +110,8 @@ function explore(cfg: Config): Graph {
   }
   const stuck = nodes.findIndex((n, i) => !n.state.dissolved && !canFinish[i]);
   if (stuck >= 0) fail(`状態 #${stuck} から最終結果に行けない`, stuck);
-  return { nodes, transitions, phases, events, effective };
+  return { nodes, keys: [...index.keys()], transitions, phases, events, effective };
 }
-
-const MUST: Record<Phase, string[]> = {
-  lobby: [
-    "join",
-    "rename",
-    "leave",
-    "away",
-    "back",
-    "start",
-    "gmRenamed",
-    "transferred",
-    "dissolve",
-  ],
-  gmTurn: ["join", "leave", "away", "back", "gmPhoto", "backToLobby", "dissolve"],
-  hinting: ["hintsReady", "hintsShort", "hintsFailed", "backToLobby", "dissolve"],
-  hintError: ["retryHints", "backToLobby", "dissolve"],
-  hintReady: ["beginHunt", "backToLobby", "dissolve"],
-  playerTurn: [
-    "join",
-    "leave",
-    "away",
-    "back",
-    "shutter",
-    "submit",
-    "resubmit",
-    "tick",
-    "backToLobby",
-    "dissolve",
-  ],
-  picking: [
-    "leave",
-    "valid",
-    "invalid",
-    "pick",
-    "resultsReady",
-    "confirmPicks",
-    "backToLobby",
-    "dissolve",
-  ],
-  reveal: ["leave", "nextRound", "backToLobby", "dissolve"],
-  final: ["leave", "backToLobby", "dissolve"],
-};
 
 // 1 つの部屋に全部の操作を許すと状態が数百万になるので、確かめたい組み合わせごとに部屋を分ける。
 // GM の操作（開始・ヒント・選択・次へ・ロビーへ・解散・交代）はどの部屋でも全部試す。
@@ -404,4 +206,50 @@ describe("gmReduce の総当たり（モデル検査）", () => {
       ).toEqual([]);
     }
   });
+
+  // 全部入りの部屋（tests/model）で使う 2 つの仕組みを、小さな部屋で、分けずに鍵をそのまま使った総当たりと比べる。
+  // 途中参加は同一視なしだと 37 万状態（1 分ほど）になるので、普段は外す（全部入りの検査のワークフローで SH_MODEL_EXACT=1 で回す）
+  const sample = CONFIGS.filter((c) => process.env.SH_MODEL_EXACT || c.name !== "途中参加");
+
+  it.each(sample)(
+    "$name：振る舞いの変わらない違いを同一視しても、たどり着く状態は（同一視して見て）変わらない",
+    (cfg) => {
+      const exact = explore({ ...cfg, maxStates: 5_000_000 }, true);
+      console.info(
+        `[${cfg.name}] 同一視なし ${exact.nodes.length} 状態、同一視あり ${(graphs.get(cfg.name) ?? explore(cfg)).keys.length} 状態`,
+      );
+      const reduced = graphs.get(cfg.name) ?? explore(cfg);
+      const fromExact = new Set(exact.nodes.map((n) => keyOfNode(n)));
+      expect(fromExact.size).toBe(reduced.keys.length);
+      expect(reduced.keys.filter((k) => !fromExact.has(k))).toEqual([]);
+      expect(exact.nodes.length, "同一視で状態が減っている").toBeGreaterThan(reduced.keys.length);
+    },
+    600_000,
+  );
+
+  it.each(CONFIGS)(
+    "$name：層と分け前に分けてたどっても、分けずにたどった状態とちょうど同じになる",
+    (cfg) => {
+      const whole = graphs.get(cfg.name) ?? explore(cfg);
+      const results = exploreAll(cfg, 3);
+      const union = new Set(results.flatMap((r) => r.visited));
+      const want = new Set(whole.keys.map(fingerprint));
+      expect(union.size).toBe(want.size);
+      expect([...want].filter((fp) => !union.has(fp))).toEqual([]);
+      // 各層の種は分け前どうしで重ならない
+      for (let layer = 1; layer < cfg.rounds * 3; layer++) {
+        const seeds = results.filter((r) => r.layer === layer).flatMap((r) => r.seeds);
+        expect(new Set(seeds).size, `層 ${layer} の種の重なり`).toBe(seeds.length);
+      }
+      // ロビーへ戻った先は、どれも層 0 でたどった状態
+      const layer0 = new Set(results.filter((r) => r.layer === 0).flatMap((r) => r.visited));
+      const back = results.flatMap((r) => [...r.back]);
+      expect(back.filter((fp) => !layer0.has(fp))).toEqual([]);
+      // 層は、ロビーの状態と 1 ラウンド目のヒントまでが 0、あとはラウンドとフェーズで上がっていく
+      expect(
+        whole.nodes.filter((n) => n.state.phase === "lobby").every((n) => layerOf(n.state) === 0),
+      ).toBe(true);
+    },
+    600_000,
+  );
 });

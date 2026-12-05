@@ -21,3 +21,4 @@ scripts/lp-screens/samples/
 
 # paraglide-js 3 がビルドのたびに作る plugin のキャッシュ（2 系までは project.inlang/.gitignore を自分で書いて隠していた）
 project.inlang/cache/
+.model-check/

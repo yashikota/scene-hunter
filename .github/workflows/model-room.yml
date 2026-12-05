@@ -1,0 +1,121 @@
+name: Model check room
+
+# 1 つの部屋（tests/model/full.ts の ROOMS）を、層 0〜5（2 ラウンド）の順に、層ごとに分け前を並べて総当たりし、
+# 最後に突き合わせる。層 0 は種が最初の状態の 1 つだけなので分けない。
+on:
+  workflow_call:
+    inputs:
+      room:
+        type: string
+        required: true
+      jobs:
+        description: 層 1〜5 の、層ごとのジョブの数（1 つのジョブで 4 つの分け前を同時に回す）
+        type: number
+        required: true
+
+permissions: {}
+
+jobs:
+  l0:
+    name: L0
+    permissions:
+      contents: read
+    uses: ./.github/workflows/model-layer.yml
+    with:
+      room: ${{ inputs.room }}
+      layer: 0
+      jobs: 1
+      procs: 1
+
+  l1:
+    name: L1
+    needs: l0
+    permissions:
+      contents: read
+    uses: ./.github/workflows/model-layer.yml
+    with:
+      room: ${{ inputs.room }}
+      layer: 1
+      jobs: ${{ inputs.jobs }}
+
+  l2:
+    name: L2
+    needs: l1
+    permissions:
+      contents: read
+    uses: ./.github/workflows/model-layer.yml
+    with:
+      room: ${{ inputs.room }}
+      layer: 2
+      jobs: ${{ inputs.jobs }}
+
+  l3:
+    name: L3
+    needs: l2
+    permissions:
+      contents: read
+    uses: ./.github/workflows/model-layer.yml
+    with:
+      room: ${{ inputs.room }}
+      layer: 3
+      jobs: ${{ inputs.jobs }}
+
+  l4:
+    name: L4
+    needs: l3
+    permissions:
+      contents: read
+    uses: ./.github/workflows/model-layer.yml
+    with:
+      room: ${{ inputs.room }}
+      layer: 4
+      jobs: ${{ inputs.jobs }}
+
+  l5:
+    name: L5
+    needs: l4
+    permissions:
+      contents: read
+    uses: ./.github/workflows/model-layer.yml
+    with:
+      room: ${{ inputs.room }}
+      layer: 5
+      jobs: ${{ inputs.jobs }}
+
+  # 全部の分け前の書き出しを突き合わせる：各層の種をちょうど一度ずつたどった、ロビーへ戻った先は層 0 でたどった、
+  # 全フェーズ・全イベント・効くはずの操作を踏んだ。結果（状態の数など）はジョブの Summary に出す。
+  merge:
+    name: merge
+    needs: l5
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: mc-${{ inputs.room }}-m-*
+          path: .model-check
+          merge-multiple: true
+      - name: Merge
+        run: pnpm model tests/model/full.test.ts
+        env:
+          SH_MC_ROOM: ${{ inputs.room }}
+          SH_MC_MERGE: "1"
+          NODE_OPTIONS: --max-old-space-size=12000
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ always() }}
+        with:
+          name: mc-${{ inputs.room }}-summary
+          path: .model-check/summary.md
+          if-no-files-found: ignore
+          retention-days: 30
