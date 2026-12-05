@@ -3,6 +3,7 @@ import {
   closeAll,
   createRoom,
   expectLobbyCount,
+  focus,
   gmBeginHunt,
   gmShoot,
   joinByCode,
@@ -71,6 +72,7 @@ async function playRound(
   for (const p of players) await expect(p.page.getByText("みんなの写真")).toBeVisible();
 
   // GM：全員が出したので時間を待たずに選ぶ画面へ。上位を選んで決定する
+  await focus(gm);
   await expect(gm.page.getByText("お題に近い写真を選ぶ（最大 3 枚）")).toBeVisible();
   const photos = gm.page.locator("button[aria-pressed]");
   await expect(photos).toHaveCount(players.length);
@@ -136,6 +138,7 @@ for (const { name, drop } of drops) {
       for (const p of players) await playerSubmit(p);
       const submittedAt = Date.now();
       // GM の一覧ではキャロルが「通信なし」になり、残りの 2 人が出したので時間（3 分）を待たずに選ぶ画面へ
+      await focus(gm);
       await expect(gm.page.getByText("お題に近い写真を選ぶ（最大 3 枚）")).toBeVisible({
         timeout: PRESENCE_TIMEOUT_MS + 40_000,
       });
