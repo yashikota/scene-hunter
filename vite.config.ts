@@ -27,11 +27,27 @@ const prerenderLp = (): Plugin => ({
   },
 });
 
+/**
+ * 画面（client）では BudouX の HTML の読み取りにブラウザの DOMParser を使わせる。
+ * BudouX は package.json の browser で module/dom.js を dom-browser.js に差し替えるつもりだが、このビルドでは効かず、
+ * Node 向けの linkedom（CSS の解析まで入っていて gzip で 100 KB を超える）が画面の JS に入っていた。
+ */
+const budouxBrowserDom = (): Plugin => ({
+  name: "sh-budoux-browser-dom",
+  enforce: "pre",
+  resolveId(source, importer) {
+    if (this.environment?.name !== "client" || source !== "./dom.js") return null;
+    if (!importer || !/[\\/]budoux[\\/]module[\\/]html_processor\.js$/.test(importer)) return null;
+    return importer.replace(/html_processor\.js$/, "dom-browser.js");
+  },
+});
+
 export default defineConfig({
   plugins: underTest
     ? [react()]
     : [
         ...(clientOnly ? [] : [voidPlugin(), prerenderLp()]),
+        budouxBrowserDom(),
         tanstackRouter({
           target: "react",
           routesDirectory: "./src/client/routes",
