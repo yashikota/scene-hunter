@@ -68,7 +68,7 @@ jobs:
     if: ${{ needs.changes.outputs.run == 'true' }}
     permissions:
       contents: read
-    uses: ./.github/workflows/model-room.yml
+    uses: $/.github/workflows/model-room.yml
     with:
       room: two
       jobs: 4
@@ -79,7 +79,7 @@ jobs:
     if: ${{ needs.changes.outputs.run == 'true' }}
     permissions:
       contents: read
-    uses: ./.github/workflows/model-room.yml
+    uses: $/.github/workflows/model-room.yml
     with:
       room: three
       jobs: 8

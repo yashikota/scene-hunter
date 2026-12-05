@@ -20,7 +20,7 @@ jobs:
     name: L0
     permissions:
       contents: read
-    uses: ./.github/workflows/model-layer.yml
+    uses: $/.github/workflows/model-layer.yml
     with:
       room: ${{ inputs.room }}
       layer: 0
@@ -32,7 +32,7 @@ jobs:
     needs: l0
     permissions:
       contents: read
-    uses: ./.github/workflows/model-layer.yml
+    uses: $/.github/workflows/model-layer.yml
     with:
       room: ${{ inputs.room }}
       layer: 1
@@ -43,7 +43,7 @@ jobs:
     needs: l1
     permissions:
       contents: read
-    uses: ./.github/workflows/model-layer.yml
+    uses: $/.github/workflows/model-layer.yml
     with:
       room: ${{ inputs.room }}
       layer: 2
@@ -54,7 +54,7 @@ jobs:
     needs: l2
     permissions:
       contents: read
-    uses: ./.github/workflows/model-layer.yml
+    uses: $/.github/workflows/model-layer.yml
     with:
       room: ${{ inputs.room }}
       layer: 3
@@ -65,7 +65,7 @@ jobs:
     needs: l3
     permissions:
       contents: read
-    uses: ./.github/workflows/model-layer.yml
+    uses: $/.github/workflows/model-layer.yml
     with:
       room: ${{ inputs.room }}
       layer: 4
@@ -76,7 +76,7 @@ jobs:
     needs: l4
     permissions:
       contents: read
-    uses: ./.github/workflows/model-layer.yml
+    uses: $/.github/workflows/model-layer.yml
     with:
       room: ${{ inputs.room }}
       layer: 5
