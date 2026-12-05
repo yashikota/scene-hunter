@@ -10,7 +10,7 @@ import { Phrase, useBudoux } from "../ui/Phrase";
 import { SPRING } from "../ui/motion";
 import { applyLpHead, lpPath } from "../ui/seo";
 import { LP_SHOTS, type LpShotId } from "./lpShots";
-import { RULE_STEPS, RulesArt } from "./RulesArt";
+import { RulesArt } from "./RulesArt";
 
 /** 遊び方の例に使う制限時間とラウンド数（部屋を作るときの決まった値）。 */
 const LIMIT_SEC = TURN_LIMIT_SEC;
@@ -47,24 +47,6 @@ function goLocale(l: Locale): void {
 function LandingPage({ locale }: { locale: Locale }) {
   useBudoux();
   useEffect(() => applyLpHead(locale), [locale]);
-  const rules = [
-    m.rules_1(),
-    m.rules_2(),
-    m.rules_3({ min: LIMIT_SEC / 60 }),
-    m.rules_4(),
-    m.rules_5(),
-    m.rules_6(),
-    m.rules_7({ rounds: ROUNDS }),
-  ];
-  const titles = [
-    m.lp_step_1(),
-    m.lp_step_2(),
-    m.lp_step_3(),
-    m.lp_step_4(),
-    m.lp_step_5(),
-    m.lp_step_6(),
-    m.lp_step_7(),
-  ];
   return (
     <div className="lp">
       <header className="lp-header">
@@ -134,25 +116,8 @@ function LandingPage({ locale }: { locale: Locale }) {
           <Flow />
         </Section>
 
-        <Section title={m.lp_shots_title()}>
-          <Shots locale={locale} />
-        </Section>
-
         <Section title={m.lp_howto_title()}>
-          <ol className="lp-steps">
-            {Array.from({ length: RULE_STEPS }, (_, i) => (
-              <mo.li key={i} className="lp-step" {...RISE}>
-                <RulesArt step={i} />
-                <h3 className="lp-step-title">
-                  <span className="sh-rule-num">{i + 1}</span>
-                  <Phrase>{titles[i] ?? ""}</Phrase>
-                </h3>
-                <p className="lp-step-text">
-                  <Phrase>{rules[i] ?? ""}</Phrase>
-                </p>
-              </mo.li>
-            ))}
-          </ol>
+          <HowTo locale={locale} />
         </Section>
 
         <Section title={m.lp_score_title()}>
@@ -406,7 +371,7 @@ function Flow() {
   );
 }
 
-/** LP の画面ごとの説明。 */
+/** 遊び方の画面の説明（GM とプレイヤーのどちらの画面かは lpShots.ts）。 */
 const SHOT_CAPTIONS: Record<LpShotId, () => string> = {
   "lobby-gm": m.lp_shot_1,
   "gm-turn": m.lp_shot_2,
@@ -417,48 +382,96 @@ const SHOT_CAPTIONS: Record<LpShotId, () => string> = {
   "results-reveal": m.lp_shot_7,
   final: m.lp_shot_8,
 };
-/** LP に並べる実際の画面（id と並びは lpShots.ts）。 */
-const SHOTS = LP_SHOTS.map((shot) => ({ ...shot, caption: SHOT_CAPTIONS[shot.id] }));
+/** GM の端末の画面か。 */
+const isGmShot = (id: LpShotId): boolean => LP_SHOTS.some((s) => s.id === id && s.gm);
+
+/** 遊び方の 1 ステップ。shots が無いステップ（連続ボーナス）は、動く絵（RulesArt）で見せる。 */
+type Step = {
+  title: () => string;
+  text: () => string;
+  shots: readonly LpShotId[];
+  art?: number;
+};
+const STEPS: readonly Step[] = [
+  { title: m.lp_step_invite, text: m.lp_step_invite_text, shots: ["lobby-gm"] },
+  { title: m.lp_step_1, text: m.rules_1, shots: ["gm-turn"] },
+  { title: m.lp_step_2, text: m.rules_2, shots: ["hint-ready-gm"] },
+  {
+    title: m.lp_step_3,
+    text: () => m.rules_3({ min: LIMIT_SEC / 60 }),
+    shots: ["player-turn", "player-submitted"],
+  },
+  { title: m.lp_step_4, text: m.rules_4, shots: ["results-pick"] },
+  { title: m.lp_step_5, text: m.rules_5, shots: ["results-reveal"] },
+  { title: m.lp_step_6, text: m.rules_6, shots: [], art: 5 },
+  { title: m.lp_step_7, text: () => m.rules_7({ rounds: ROUNDS }), shots: ["final"] },
+];
 
 /** 撮った画像の大きさ（390 × 844 の画面を幅 480 に縮めたもの）。 */
 const SHOT_W = 480;
 const SHOT_H = 1039;
 
-/** 実際の画面を、ゲームの順にスマホの枠で並べる。狭い画面では横にすべらせて見る。 */
-function Shots({ locale }: { locale: Locale }) {
+/**
+ * 遊び方：ステップごとに、そのとき実際にスマホに出る画面（scripts/lp-screens/capture.ts で撮ったもの）を
+ * スマホの枠に入れて見せる。
+ */
+function HowTo({ locale }: { locale: Locale }) {
   return (
-    <div className="lp-shots-wrap">
+    <div className="lp-howto">
       <p className="lp-note">
         <Phrase>{m.lp_shots_lead()}</Phrase>
       </p>
-      <mo.ol className="lp-shots" tabIndex={0} aria-label={m.lp_shots_title()} {...RISE}>
-        {SHOTS.map(({ id, gm, caption }, i) => (
-          <li key={id} className="lp-shot">
-            <figure>
-              <div className="lp-shot-phone">
-                <img
-                  src={`/lp/screens/${locale}/${id}.webp`}
-                  alt={caption()}
-                  width={SHOT_W}
-                  height={SHOT_H}
-                  loading="lazy"
-                  decoding="async"
-                />
+      <ol className="lp-steps">
+        {STEPS.map(({ title, text, shots, art }, i) => (
+          <mo.li key={i} className="lp-step" {...RISE}>
+            {shots.length > 0 ? (
+              <div className={`lp-step-shots lp-step-shots--${shots.length}`}>
+                {shots.map((id) => (
+                  <Shot key={id} id={id} locale={locale} />
+                ))}
               </div>
-              <figcaption>
-                <span className={`lp-shot-who lp-shot-who--${gm ? "gm" : "player"}`}>
-                  {gm ? m.lp_shot_gm() : m.lp_shot_player()}
-                </span>
-                <span className="lp-shot-caption">
-                  <span className="sh-rule-num">{i + 1}</span>
-                  <Phrase>{caption()}</Phrase>
-                </span>
-              </figcaption>
-            </figure>
-          </li>
+            ) : (
+              <RulesArt step={art ?? 0} />
+            )}
+            <h3 className="lp-step-title">
+              <span className="sh-rule-num">{i + 1}</span>
+              <Phrase>{title()}</Phrase>
+            </h3>
+            <p className="lp-step-text">
+              <Phrase>{text()}</Phrase>
+            </p>
+          </mo.li>
         ))}
-      </mo.ol>
+      </ol>
     </div>
+  );
+}
+
+/** 実際の画面 1 枚。スマホの枠に入れ、GM とプレイヤーのどちらの画面かと、何の画面かを添える。 */
+function Shot({ id, locale }: { id: LpShotId; locale: Locale }) {
+  const caption = SHOT_CAPTIONS[id]();
+  const gm = isGmShot(id);
+  return (
+    <figure className="lp-shot">
+      <div className="lp-shot-phone">
+        <img
+          src={`/lp/screens/${locale}/${id}.webp`}
+          alt={caption}
+          width={SHOT_W}
+          height={SHOT_H}
+          loading="lazy"
+          decoding="async"
+        />
+      </div>
+      <figcaption>
+        <span className={`lp-shot-who lp-shot-who--${gm ? "gm" : "player"}`}>
+          {gm ? m.lp_shot_gm() : m.lp_shot_player()}
+        </span>
+        <span className="lp-shot-caption">
+          <Phrase>{caption}</Phrase>
+        </span>
+      </figcaption>
+    </figure>
   );
 }
 
