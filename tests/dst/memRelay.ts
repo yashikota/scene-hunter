@@ -1,6 +1,6 @@
 import * as Moq from "@moq/net";
 import { createMoqNetConnector, type MoqConnector } from "../../src/client/moq/session";
-import { memTransportPair, type Deliver, type MemTransport } from "./memTransport";
+import { memTransportPair, type Deliver, type MemTransport, type Meter } from "./memTransport";
 
 // メモリの中の MoQ Relay。@moq/net の accept（サーバー側のハンドシェイク）で各接続を受ける。
 // - ingress：全接続が announce したものが入る経路表（accept の consume）
@@ -17,9 +17,11 @@ export class MemRelay {
   #stopped = false;
 
   readonly #deliver: Deliver;
+  readonly #meter: Meter | undefined;
 
-  constructor(deliver: Deliver) {
+  constructor(deliver: Deliver, meter?: Meter) {
     this.#deliver = deliver;
+    this.#meter = meter;
     void this.#mirror();
   }
 
@@ -53,8 +55,13 @@ export class MemRelay {
   }
 
   /** createMoqNetConnector に渡す transport を作り、サーバー側で accept する。 */
-  #open = (url: string): WebTransport => {
-    const { client, server } = memTransportPair(`c${this.#n++}`, this.#deliver);
+  #open = (url: string, label?: string): WebTransport => {
+    const { client, server } = memTransportPair(
+      label === undefined ? `c${this.#n++}` : `${label}#${this.#n++}`,
+      this.#deliver,
+      undefined,
+      this.#meter,
+    );
     this.links.push(client);
     void Moq.Connection.accept({
       transport: server,
@@ -68,7 +75,12 @@ export class MemRelay {
     return client;
   };
 
-  readonly connector: MoqConnector = createMoqNetConnector({ transport: this.#open });
+  readonly connector: MoqConnector = createMoqNetConnector({ transport: (url) => this.#open(url) });
+
+  /** 接続の名前を label から始める connector（負荷テストで、どの端末の接続かをバイト数の集計に使う）。 */
+  connectorFor(label: string): MoqConnector {
+    return createMoqNetConnector({ transport: (url) => this.#open(url, label) });
+  }
 
   close(): void {
     this.#stopped = true;

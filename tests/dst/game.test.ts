@@ -43,6 +43,8 @@ describe("DST そのもの", () => {
       } finally {
         run.dispose();
       }
+      // 前の回の後始末（閉じたストリームの残り）が次の回の偽の時計に入り込まないよう、本物の時計で流し切る
+      await new Promise((r) => setTimeout(r, 100));
     }
     // 食い違ったら、最初に違った所の前後を見せる
     const [a = [], b = []] = traces;

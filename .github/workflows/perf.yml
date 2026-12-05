@@ -1,0 +1,50 @@
+name: perf
+
+# 大人数の部屋の負荷テスト（tests/perf、docs/perf.md）。本物の GmEngine と PlayerEngine と @moq/net を、メモリの Relay で
+# 実時間につないで 1 ゲーム通し、段階ごとの揃うまでの時間・1 人に届いたバイト数・スナップショットの大きさが上限を超えたら落とす。
+# PR と main では 100 人、週に 1 回と手動では人数を増やして回す。結果の表はジョブのまとめ（Summary）に出す。
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 18 * * 0" # 毎週月曜 3:17（日本時間）
+  workflow_dispatch:
+    inputs:
+      players:
+        description: 部屋の人数
+        required: false
+        default: "100"
+
+concurrency:
+  group: perf-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  perf:
+    name: perf (${{ matrix.players }} 人)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # 定期の回では、人数を増やした部屋も回す（上限は人数に比例させる）
+        players: ${{ github.event_name == 'schedule' && fromJSON('[100, 200]') || fromJSON('[100]') }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Load test
+        run: pnpm perf
+        env:
+          SH_PERF_PLAYERS: ${{ github.event_name == 'workflow_dispatch' && inputs.players || matrix.players }}

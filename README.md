@@ -143,6 +143,7 @@ src/client/screens 画面
 messages/          11 言語の文言（Paraglide）
 tests/unit/        unit テスト（vite-plus test、happy-dom）
 tests/dst/         決定的シミュレーションテスト（メモリの Relay で GM とプレイヤーを回す。docs/dst.md）
+tests/perf/        大人数（既定 100 人）の部屋の負荷テスト（docs/perf.md）
 spec/              TLA+ のモデル（GM の交代の手順。scripts/tlc.sh で検査。docs/verification.md）
 tests/e2e/         手元の moq-relay を使う e2e テストと、axe によるアクセシビリティの点検
 tests/prod/        本番に向けた e2e テスト
@@ -155,6 +156,7 @@ pnpm install
 pnpm dev          # 手元で起動
 pnpm test         # unit テスト（状態機械の総当たりと PBT を含む。docs/verification.md）
 pnpm dst          # 決定的シミュレーションテスト（SH_DST_RUNS=回数、SH_DST_SEED=再現するシード）
+pnpm perf         # 大人数の部屋の負荷テスト（SH_PERF_PLAYERS=人数、既定 100）
 pnpm e2e          # e2e テスト（moq-relay を落として起動する）
 pnpm lint && pnpm fmt:check
 ```

@@ -9,6 +9,7 @@
     "pretest": "pnpm i18n:compile",
     "test": "vp test run",
     "dst": "SH_TEST=dst vp test run",
+    "perf": "SH_TEST=perf vp test run",
     "pree2e": "pnpm i18n:compile",
     "e2e": "playwright test",
     "e2e:prod": "playwright test -c playwright.prod.config.ts",

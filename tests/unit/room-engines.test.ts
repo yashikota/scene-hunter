@@ -1,9 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
+  COALESCE_MS,
   GM_GROUP_MAX_FRAMES,
   GmEngine,
   PRESENCE_FLIP_MIN_MS,
+  SNAPSHOT_IDLE_MS,
+  SNAPSHOT_MIN_MS,
 } from "../../src/client/game/gmEngine";
 import { GM_EVENTS_MAX_AGE_MS } from "../../src/client/moq/follow";
 import { claimUntilDone, loadMe, rejoinUntilDone, type Me } from "../../src/client/game/membership";
@@ -83,6 +86,49 @@ beforeEach(() => localStorage.clear());
 afterEach(() => vi.useRealTimers());
 
 describe("GmEngine", () => {
+  it("大勢が続けて入っても、lobby とスナップショットは間隔ごとに 1 つにまとめる", async () => {
+    const { relay, startGm } = await setup();
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+    });
+    const gm = startGm();
+    const s0 = savedLink().snapshotSeq; // つないだときに 1 つ書いている
+    const e0 = savedLink().eventSeq;
+    for (let i = 0; i < 50; i++)
+      gm.dispatch({ type: "playerJoined", pid: `x${i}`, name: "x", at: 0 });
+    // lobby の最初の 1 つはすぐ書き、残りは待たせる。スナップショットはつないだときのものから SNAPSHOT_MIN_MS 待つ
+    expect(savedLink().eventSeq - e0).toBe(1);
+    expect(savedLink().snapshotSeq - s0).toBe(0);
+    vi.advanceTimersByTime(COALESCE_MS);
+    expect(savedLink().eventSeq - e0).toBe(2);
+    vi.advanceTimersByTime(SNAPSHOT_MIN_MS - COALESCE_MS);
+    expect(savedLink().snapshotSeq - s0).toBe(1);
+    await gm.flush();
+    // まとめて書いた lobby は最新の一覧（50 人）を持つ
+    const groups = relay.tracks.get("gm/1#events")!.groups;
+    const last = frameBody(groups.at(-1)![0]!);
+    expect(Array.isArray(last["players"]) && last["players"].length).toBe(50);
+    // 変わらない間は、定期のスナップショットを書き直さない（誰かが away になる 20 秒より前まで）
+    vi.advanceTimersByTime(15_000);
+    expect(savedLink().snapshotSeq - s0).toBe(1);
+    gm.close();
+  });
+
+  it("状態が変わらなければ、スナップショットは SNAPSHOT_IDLE_MS ごとにだけ書き直す", async () => {
+    const { startGm } = await setup();
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+    });
+    const gm = startGm();
+    const s0 = savedLink().snapshotSeq;
+    vi.advanceTimersByTime(SNAPSHOT_IDLE_MS - 1);
+    expect(savedLink().snapshotSeq).toBe(s0);
+    // 定期の見直し（5 秒ごと）のうち、前に書いてから SNAPSHOT_IDLE_MS 経った最初の回で書く
+    vi.advanceTimersByTime(5000);
+    expect(savedLink().snapshotSeq).toBe(s0 + 1);
+    gm.close();
+  });
+
   it("epoch は 1 から始まり、再開のたびに 1 つ上がり、イベントの seq は続きから数える", async () => {
     const { startGm } = await setup();
     const a = startGm();
@@ -201,7 +247,8 @@ describe("GM とプレイヤー（偽の Relay）", () => {
     const gm = startGm();
     const { p } = startPlayer();
     await vi.waitFor(() => expect(p.view.players).toHaveLength(1));
-    // ロビーの出入りのたびの lobby は、1 つずつ新しいグループになる（届き直すのは最新の 1 つだけ）
+    // ロビーの出入りの lobby は、1 つずつ新しいグループになる（届き直すのは最新の 1 つだけ）。
+    // 続けて入った分は COALESCE_MS の間に 1 つにまとまり、gm_turn の前に最新の一覧だけが書かれる
     for (let i = 0; i < 5; i++)
       gm.dispatch({ type: "playerJoined", pid: `x${i}`, name: "x", at: 0 });
     gm.dispatch({ type: "start", gameId: "g1" });
@@ -217,17 +264,20 @@ describe("GM とプレイヤー（偽の Relay）", () => {
     const toggles = Array.from({ length: 2 * GM_GROUP_MAX_FRAMES }, (_, i) =>
       i % 2 ? "hinting" : "hint_error",
     );
-    expect(types.slice(0, 7)).toEqual([
-      ["lobby"], // alice
-      ["lobby"],
-      ["lobby"],
-      ["lobby"],
-      ["lobby"],
-      ["lobby"],
-      ["gm_turn", "hinting", ...toggles.slice(0, GM_GROUP_MAX_FRAMES - 2)],
+    const lobbies = types.findIndex((t) => t[0] !== "lobby");
+    // alice の分と、まとめた分（alice から COALESCE_MS 経っていれば x0 はすぐ書くので 1 つ多い）
+    expect(lobbies).toBeGreaterThanOrEqual(2);
+    expect(lobbies).toBeLessThanOrEqual(3);
+    expect(types.slice(0, lobbies)).toEqual(Array.from({ length: lobbies }, () => ["lobby"]));
+    const last = frameBody(groups[lobbies - 1]![0]!);
+    expect(Array.isArray(last["players"]) && last["players"].length).toBe(6);
+    expect(types[lobbies]).toEqual([
+      "gm_turn",
+      "hinting",
+      ...toggles.slice(0, GM_GROUP_MAX_FRAMES - 2),
     ]);
     expect(Math.max(...groups.map((g) => g.length))).toBe(GM_GROUP_MAX_FRAMES);
-    expect(groups.flat()).toHaveLength(6 + 2 + 2 * GM_GROUP_MAX_FRAMES);
+    expect(groups.flat()).toHaveLength(lobbies + 2 + 2 * GM_GROUP_MAX_FRAMES);
     // プレイヤーは区切りをまたいで全部受け取り、resync を送らない
     await vi.waitFor(() => expect(p.view.lastSeq).toBe(savedLink().eventSeq));
     expect(p.view.phase).toBe("hinting");
