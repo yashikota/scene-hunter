@@ -121,6 +121,7 @@ jobs:
           path: .model-check/L0-s*/exits-L*.jsonl.gz
           if-no-files-found: ignore
           retention-days: 3
+          include-hidden-files: true
           compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -129,6 +130,7 @@ jobs:
             .model-check/L0-s*/
             !.model-check/L0-s*/exits-L*.jsonl.gz
           retention-days: 3
+          include-hidden-files: true
 
   l1:
     name: L1 ${{ matrix.room }} ${{ matrix.job }}
@@ -174,6 +176,7 @@ jobs:
           path: .model-check/L1-s*/exits-L*.jsonl.gz
           if-no-files-found: ignore
           retention-days: 3
+          include-hidden-files: true
           compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -182,6 +185,7 @@ jobs:
             .model-check/L1-s*/
             !.model-check/L1-s*/exits-L*.jsonl.gz
           retention-days: 3
+          include-hidden-files: true
 
   l2:
     name: L2 ${{ matrix.room }} ${{ matrix.job }}
@@ -227,6 +231,7 @@ jobs:
           path: .model-check/L2-s*/exits-L*.jsonl.gz
           if-no-files-found: ignore
           retention-days: 3
+          include-hidden-files: true
           compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -235,6 +240,7 @@ jobs:
             .model-check/L2-s*/
             !.model-check/L2-s*/exits-L*.jsonl.gz
           retention-days: 3
+          include-hidden-files: true
 
   l3:
     name: L3 ${{ matrix.room }} ${{ matrix.job }}
@@ -280,6 +286,7 @@ jobs:
           path: .model-check/L3-s*/exits-L*.jsonl.gz
           if-no-files-found: ignore
           retention-days: 3
+          include-hidden-files: true
           compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -288,6 +295,7 @@ jobs:
             .model-check/L3-s*/
             !.model-check/L3-s*/exits-L*.jsonl.gz
           retention-days: 3
+          include-hidden-files: true
 
   l4:
     name: L4 ${{ matrix.room }} ${{ matrix.job }}
@@ -333,6 +341,7 @@ jobs:
           path: .model-check/L4-s*/exits-L*.jsonl.gz
           if-no-files-found: ignore
           retention-days: 3
+          include-hidden-files: true
           compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -341,6 +350,7 @@ jobs:
             .model-check/L4-s*/
             !.model-check/L4-s*/exits-L*.jsonl.gz
           retention-days: 3
+          include-hidden-files: true
 
   l5:
     name: L5 ${{ matrix.room }} ${{ matrix.job }}
@@ -386,6 +396,7 @@ jobs:
           path: .model-check/L5-s*/exits-L*.jsonl.gz
           if-no-files-found: ignore
           retention-days: 3
+          include-hidden-files: true
           compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -394,6 +405,7 @@ jobs:
             .model-check/L5-s*/
             !.model-check/L5-s*/exits-L*.jsonl.gz
           retention-days: 3
+          include-hidden-files: true
 
   # 全部の分け前の書き出しを突き合わせる：各層の種をちょうど一度ずつたどった、ロビーへ戻った先は層 0 でたどった、
   # 全フェーズ・全イベント・効くはずの操作を踏んだ。結果（状態の数など）はジョブの Summary に出す。
@@ -438,3 +450,4 @@ jobs:
           path: .model-check/summary.md
           if-no-files-found: ignore
           retention-days: 30
+          include-hidden-files: true
