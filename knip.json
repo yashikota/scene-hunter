@@ -8,6 +8,7 @@
     "scripts/**/*.ts",
     "src/client/prerender.tsx",
     "tests/unit/**/*.test.{ts,tsx}",
+    "tests/model/**/*.test.ts",
     "tests/e2e/**/*.spec.ts",
     "tests/prod/**/*.spec.ts",
     "playwright*.config.ts"

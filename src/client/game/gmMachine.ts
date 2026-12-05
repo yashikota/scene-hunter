@@ -233,7 +233,7 @@ export function gameLocalesOf(s: GmState, hostLocales: readonly Locale[] | undef
 }
 
 /** プレイヤーのターンが始まる前に入った人だけが、そのラウンドに提出できる。 */
-function isEligible(p: GmPlayer, round: number): boolean {
+export function isEligible(p: Pick<GmPlayer, "joinedAt">, round: number): boolean {
   const { joinedAt } = p;
   if (joinedAt.round !== round) return joinedAt.round < round;
   return PHASE_ORDER.indexOf(joinedAt.phase) < PHASE_ORDER.indexOf("playerTurn");

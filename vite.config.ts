@@ -172,6 +172,7 @@ export default defineConfig({
         // 条件つきの expect とテストの外の expect を許す。expect(値, 失敗の説明) の 2 引数も使う。
         files: [
           "tests/dst/**",
+          "tests/model/**",
           "tests/perf/**",
           "tests/unit/gameModel.ts",
           "tests/unit/gmMachine.model.test.ts",
@@ -191,6 +192,7 @@ export default defineConfig({
                 "runCamera",
                 "room.playAll",
                 "playOneGame",
+                "check",
                 "phase",
               ],
             },
@@ -214,13 +216,16 @@ export default defineConfig({
   },
   test: {
     // SH_TEST=dst のときは決定的シミュレーションテスト（tests/dst。pnpm dst）だけを、
-    // SH_TEST=perf のときは大人数の負荷テスト（tests/perf。pnpm perf）だけを回す
+    // SH_TEST=perf のときは大人数の負荷テスト（tests/perf。pnpm perf）だけを、
+    // SH_TEST=model のときは大きな部屋の分けた総当たり（tests/model。pnpm model）だけを回す
     include:
       process.env.SH_TEST === "dst"
         ? ["tests/dst/**/*.test.ts"]
         : process.env.SH_TEST === "perf"
           ? ["tests/perf/**/*.test.ts"]
-          : ["tests/unit/**/*.test.{ts,tsx}"],
+          : process.env.SH_TEST === "model"
+            ? ["tests/model/**/*.test.ts"]
+            : ["tests/unit/**/*.test.{ts,tsx}"],
     // DST のメモリの Relay は @moq/net の publisher で中継するので、@moq/net どうしの組み合わせでだけ、
     // 購読のストリームが SUBSCRIBE_END なしに閉じたと @moq/net の中で投げられる（本番の Relay は Rust 製で起きない）。
     // ゲームの進み方には関わらないので、これだけは見逃す。ほかの未処理の例外はテストの失敗にする。

@@ -1,0 +1,453 @@
+name: Model check
+
+# 大きな部屋のゲームの流れを、層と分け前に分けて総当たりする（tests/model、docs/verification.md）。
+# 層ごとに分け前をジョブのマトリクスで並べ、最後に全部を突き合わせて、たどり着ける状態を覆い切ったかを確かめる。
+# 時間がかかるので普段の CI とは別にし、ゲームの流れが変わった PR と main、週に一度、手動で回す。
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 18 * * 6"
+  workflow_dispatch:
+
+concurrency:
+  group: model-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: decide
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: .github/scripts/model-needed.sh
+
+  # 小さな部屋で、状態の同一視（tests/model/graph.ts の keyOfNode）が、同一視しない総当たりとたどる状態を変えないこと。
+  # 普段の pnpm test では重い部屋を外しているので、ここで全部の部屋を回す。
+  exact:
+    name: exact
+    needs: changes
+    if: ${{ needs.changes.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Model check with exact keys
+        run: pnpm test tests/unit/gmMachine.model.test.ts
+        env:
+          SH_MODEL_EXACT: "1"
+
+  # 層 1〜5 のマトリクス：部屋ごとのジョブの数（1 つのジョブで 4 つの分け前を同時に回す）を、{room, job, jobs} の並びにする
+  plan:
+    name: plan
+    needs: changes
+    if: ${{ needs.changes.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - id: plan
+        env:
+          ROOM_JOBS: '{"two": 4, "three": 8}'
+        run: |
+          shards=$(jq -c '[to_entries[] | .key as $room | .value as $jobs | range($jobs) | {room: $room, job: ., jobs: $jobs}]' <<<"$ROOM_JOBS")
+          echo "shards=$shards" >>"$GITHUB_OUTPUT"
+
+  # 層 L（0〜5、2 ラウンド）は、部屋ごとに分け前をマトリクスで並べる。手前の層が書き出した種（mc-<部屋>-x<層>-*）を読み、
+  # 次の層の種（mc-<部屋>-x<次の層>-*）と突き合わせ用の結果（mc-<部屋>-m-*）を書き出す。層 0 は種が 1 つなので分けない。
+  l0:
+    name: L0 ${{ matrix.room }} ${{ matrix.job }}
+    needs: [plan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: true
+      matrix:
+        room: [two, three]
+        job: [0]
+        jobs: [1]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Explore
+        run: .github/scripts/model-shards.sh
+        env:
+          SH_MC_ROOM: ${{ matrix.room }}
+          SH_MC_LAYER: "0"
+          JOB: ${{ matrix.job }}
+          JOBS: ${{ matrix.jobs }}
+          PROCS: "1"
+          NODE_OPTIONS: --max-old-space-size=3500
+      # 次の層の種（手前の層の種は入れない）と、突き合わせに使う結果
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mc-${{ matrix.room }}-x1-L0-j${{ matrix.job }}
+          path: .model-check/L0-s*/exits-L*.jsonl.gz
+          if-no-files-found: ignore
+          retention-days: 3
+          include-hidden-files: true
+          compression-level: 0
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mc-${{ matrix.room }}-m-L0-j${{ matrix.job }}
+          path: |
+            .model-check/L0-s*/
+            !.model-check/L0-s*/exits-L*.jsonl.gz
+          retention-days: 3
+          include-hidden-files: true
+
+  l1:
+    name: L1 ${{ matrix.room }} ${{ matrix.job }}
+    needs: [plan, l0]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 同じ実行の成果物を gh で取ってくる（成果物ごとに .model-check/<成果物の名前>/ に入る）
+      - name: Download artifacts
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern "$PATTERN" --dir .model-check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PATTERN: mc-${{ matrix.room }}-x1-*
+      - name: Explore
+        run: .github/scripts/model-shards.sh
+        env:
+          SH_MC_ROOM: ${{ matrix.room }}
+          SH_MC_LAYER: "1"
+          JOB: ${{ matrix.job }}
+          JOBS: ${{ matrix.jobs }}
+          PROCS: "4"
+          NODE_OPTIONS: --max-old-space-size=3500
+      # 次の層の種（手前の層の種は入れない）と、突き合わせに使う結果
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mc-${{ matrix.room }}-x2-L1-j${{ matrix.job }}
+          path: .model-check/L1-s*/exits-L*.jsonl.gz
+          if-no-files-found: ignore
+          retention-days: 3
+          include-hidden-files: true
+          compression-level: 0
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mc-${{ matrix.room }}-m-L1-j${{ matrix.job }}
+          path: |
+            .model-check/L1-s*/
+            !.model-check/L1-s*/exits-L*.jsonl.gz
+          retention-days: 3
+          include-hidden-files: true
+
+  l2:
+    name: L2 ${{ matrix.room }} ${{ matrix.job }}
+    needs: [plan, l1]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 同じ実行の成果物を gh で取ってくる（成果物ごとに .model-check/<成果物の名前>/ に入る）
+      - name: Download artifacts
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern "$PATTERN" --dir .model-check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PATTERN: mc-${{ matrix.room }}-x2-*
+      - name: Explore
+        run: .github/scripts/model-shards.sh
+        env:
+          SH_MC_ROOM: ${{ matrix.room }}
+          SH_MC_LAYER: "2"
+          JOB: ${{ matrix.job }}
+          JOBS: ${{ matrix.jobs }}
+          PROCS: "4"
+          NODE_OPTIONS: --max-old-space-size=3500
+      # 次の層の種（手前の層の種は入れない）と、突き合わせに使う結果
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mc-${{ matrix.room }}-x3-L2-j${{ matrix.job }}
+          path: .model-check/L2-s*/exits-L*.jsonl.gz
+          if-no-files-found: ignore
+          retention-days: 3
+          include-hidden-files: true
+          compression-level: 0
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mc-${{ matrix.room }}-m-L2-j${{ matrix.job }}
+          path: |
+            .model-check/L2-s*/
+            !.model-check/L2-s*/exits-L*.jsonl.gz
+          retention-days: 3
+          include-hidden-files: true
+
+  l3:
+    name: L3 ${{ matrix.room }} ${{ matrix.job }}
+    needs: [plan, l2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 同じ実行の成果物を gh で取ってくる（成果物ごとに .model-check/<成果物の名前>/ に入る）
+      - name: Download artifacts
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern "$PATTERN" --dir .model-check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PATTERN: mc-${{ matrix.room }}-x3-*
+      - name: Explore
+        run: .github/scripts/model-shards.sh
+        env:
+          SH_MC_ROOM: ${{ matrix.room }}
+          SH_MC_LAYER: "3"
+          JOB: ${{ matrix.job }}
+          JOBS: ${{ matrix.jobs }}
+          PROCS: "4"
+          NODE_OPTIONS: --max-old-space-size=3500
+      # 次の層の種（手前の層の種は入れない）と、突き合わせに使う結果
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mc-${{ matrix.room }}-x4-L3-j${{ matrix.job }}
+          path: .model-check/L3-s*/exits-L*.jsonl.gz
+          if-no-files-found: ignore
+          retention-days: 3
+          include-hidden-files: true
+          compression-level: 0
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mc-${{ matrix.room }}-m-L3-j${{ matrix.job }}
+          path: |
+            .model-check/L3-s*/
+            !.model-check/L3-s*/exits-L*.jsonl.gz
+          retention-days: 3
+          include-hidden-files: true
+
+  l4:
+    name: L4 ${{ matrix.room }} ${{ matrix.job }}
+    needs: [plan, l3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 同じ実行の成果物を gh で取ってくる（成果物ごとに .model-check/<成果物の名前>/ に入る）
+      - name: Download artifacts
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern "$PATTERN" --dir .model-check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PATTERN: mc-${{ matrix.room }}-x4-*
+      - name: Explore
+        run: .github/scripts/model-shards.sh
+        env:
+          SH_MC_ROOM: ${{ matrix.room }}
+          SH_MC_LAYER: "4"
+          JOB: ${{ matrix.job }}
+          JOBS: ${{ matrix.jobs }}
+          PROCS: "4"
+          NODE_OPTIONS: --max-old-space-size=3500
+      # 次の層の種（手前の層の種は入れない）と、突き合わせに使う結果
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mc-${{ matrix.room }}-x5-L4-j${{ matrix.job }}
+          path: .model-check/L4-s*/exits-L*.jsonl.gz
+          if-no-files-found: ignore
+          retention-days: 3
+          include-hidden-files: true
+          compression-level: 0
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mc-${{ matrix.room }}-m-L4-j${{ matrix.job }}
+          path: |
+            .model-check/L4-s*/
+            !.model-check/L4-s*/exits-L*.jsonl.gz
+          retention-days: 3
+          include-hidden-files: true
+
+  l5:
+    name: L5 ${{ matrix.room }} ${{ matrix.job }}
+    needs: [plan, l4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 同じ実行の成果物を gh で取ってくる（成果物ごとに .model-check/<成果物の名前>/ に入る）
+      - name: Download artifacts
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern "$PATTERN" --dir .model-check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PATTERN: mc-${{ matrix.room }}-x5-*
+      - name: Explore
+        run: .github/scripts/model-shards.sh
+        env:
+          SH_MC_ROOM: ${{ matrix.room }}
+          SH_MC_LAYER: "5"
+          JOB: ${{ matrix.job }}
+          JOBS: ${{ matrix.jobs }}
+          PROCS: "4"
+          NODE_OPTIONS: --max-old-space-size=3500
+      # 次の層の種（手前の層の種は入れない）と、突き合わせに使う結果
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mc-${{ matrix.room }}-x6-L5-j${{ matrix.job }}
+          path: .model-check/L5-s*/exits-L*.jsonl.gz
+          if-no-files-found: ignore
+          retention-days: 3
+          include-hidden-files: true
+          compression-level: 0
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mc-${{ matrix.room }}-m-L5-j${{ matrix.job }}
+          path: |
+            .model-check/L5-s*/
+            !.model-check/L5-s*/exits-L*.jsonl.gz
+          retention-days: 3
+          include-hidden-files: true
+
+  # 全部の分け前の書き出しを突き合わせる：各層の種をちょうど一度ずつたどった、ロビーへ戻った先は層 0 でたどった、
+  # 全フェーズ・全イベント・効くはずの操作を踏んだ。結果（状態の数など）はジョブの Summary に出す。
+  merge:
+    name: merge ${{ matrix.room }}
+    needs: l5
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        room: [two, three]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 同じ実行の成果物を gh で取ってくる（成果物ごとに .model-check/<成果物の名前>/ に入る）
+      - name: Download artifacts
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern "$PATTERN" --dir .model-check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PATTERN: mc-${{ matrix.room }}-m-*
+      - name: Merge
+        run: pnpm model tests/model/full.test.ts
+        env:
+          SH_MC_ROOM: ${{ matrix.room }}
+          SH_MC_MERGE: "1"
+          NODE_OPTIONS: --max-old-space-size=12000
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ always() }}
+        with:
+          name: mc-${{ matrix.room }}-summary
+          path: .model-check/summary.md
+          if-no-files-found: ignore
+          retention-days: 30
+          include-hidden-files: true
