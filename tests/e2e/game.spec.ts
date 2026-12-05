@@ -3,6 +3,7 @@ import {
   closeAll,
   createRoom,
   expectLobbyCount,
+  focus,
   gmBeginHunt,
   gmShoot,
   joinByCode,
@@ -11,6 +12,7 @@ import {
   playerSubmit,
   type Person,
 } from "./helpers";
+import { PRESENCE_TIMEOUT_MS } from "../../src/client/game/gmEngine";
 
 // 1 ゲーム（3 ラウンド）を最後まで遊ぶ。GM と 2 人のプレイヤーがそれぞれ別のブラウザで、
 // 手元の moq-relay を通してやり取りする。全員が提出するとターンは時間を待たずに終わる。
@@ -70,6 +72,7 @@ async function playRound(
   for (const p of players) await expect(p.page.getByText("みんなの写真")).toBeVisible();
 
   // GM：全員が出したので時間を待たずに選ぶ画面へ。上位を選んで決定する
+  await focus(gm);
   await expect(gm.page.getByText("お題に近い写真を選ぶ（最大 3 枚）")).toBeVisible();
   const photos = gm.page.locator("button[aria-pressed]");
   await expect(photos).toHaveCount(players.length);
@@ -87,6 +90,12 @@ async function playRound(
     .getByRole("button", { name: !admin && round === ROUNDS ? "最終結果へ" : "次のラウンドへ" })
     .click();
 }
+
+/**
+ * 待つ理由が無くなってから（抜けた人が通信なしになり、残りの全員が出してから）GM が選ぶ画面に進むまでの猶予。
+ * GM の判定は 1 秒ごとで、出したことは 1 往復で届くので、時間切れ（3 分）を待っていればこれを大きく超える。
+ */
+const PICK_SLACK_MS = 15_000;
 
 // 抜け方は 2 通り：タブを閉じる（pagehide で away が届く）と、黙って途切れる（ping が止まり、GM が 20 秒で away にする）。
 const drops: { name: string; drop(p: Person): Promise<void> }[] = [
@@ -121,17 +130,23 @@ for (const { name, drop } of drops) {
 
       await gmBeginHunt(gm);
       await expect(carol.page.getByText("e2e hint 1", { exact: false })).toBeVisible();
-      const turnStart = Date.now();
 
       // キャロルはプレイヤーのターンの途中で抜ける
       await drop(carol);
+      const droppedAt = Date.now();
 
       for (const p of players) await playerSubmit(p);
+      const submittedAt = Date.now();
       // GM の一覧ではキャロルが「通信なし」になり、残りの 2 人が出したので時間（3 分）を待たずに選ぶ画面へ
+      await focus(gm);
       await expect(gm.page.getByText("お題に近い写真を選ぶ（最大 3 枚）")).toBeVisible({
-        timeout: 40_000,
+        timeout: PRESENCE_TIMEOUT_MS + 40_000,
       });
-      expect(Date.now() - turnStart).toBeLessThan(55_000);
+      // 待つのは「キャロルが通信なしになる（抜けてから PRESENCE_TIMEOUT_MS）」と「残りの全員が出す」の遅い方まで。
+      // 2 人が撮って出すまでの時間はブラウザの操作の速さで決まり、負荷の高い macOS のランナーの WebKit では
+      // 1 回のクリックに 10 秒以上かかることもあるので、ターンの始まりからの時間では測らない。
+      const waitedFor = Math.max(droppedAt + PRESENCE_TIMEOUT_MS, submittedAt);
+      expect(Date.now() - waitedFor).toBeLessThan(PICK_SLACK_MS);
       await expect(gm.page.locator("button[aria-pressed]")).toHaveCount(players.length);
       // 出さなかった人の枠にもキャロルは出ない
       await expect(gm.page.getByText("キャロル")).toHaveCount(0);

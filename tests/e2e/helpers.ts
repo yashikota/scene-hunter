@@ -85,6 +85,15 @@ export async function closeAll(people: Person[]): Promise<void> {
   await Promise.all(people.map((p) => p.context.close().catch(() => {})));
 }
 
+/**
+ * その人の画面を前に出す（本物の端末では、操作したり進むのを待ったりしている人は自分の画面を見ている）。
+ * Playwright の WebKit は 1 つのブラウザで人ごとの窓を開くので、後から開いた窓の裏に回った画面は
+ * タイマーが止まることがある（macOS のランナーで GM の画面の判定が数分止まった）。
+ */
+export async function focus(p: Person): Promise<void> {
+  await p.page.bringToFront();
+}
+
 /** 部屋の番号を URL（/r/{code}）から取り出す。 */
 export function roomCode(page: Page): string {
   const m = /\/r\/(\d{6})/.exec(page.url());
@@ -95,6 +104,7 @@ export function roomCode(page: Page): string {
 /** トップから部屋を作り、GM のロビーまで進む。部屋の番号を返す。 */
 export async function createRoom(gm: Person, role: HostRole = "gm"): Promise<string> {
   const { page } = gm;
+  await focus(gm);
   await page.goto("/");
   await page.getByRole("button", { name: "部屋を作る" }).click();
   await page.getByPlaceholder("名前").fill(gm.name);
@@ -119,6 +129,7 @@ async function enterName(p: Person): Promise<void> {
 
 /** トップで番号を打って入る。 */
 export async function joinByCode(p: Person, code: string): Promise<void> {
+  await focus(p);
   await p.page.goto("/");
   await p.page.getByPlaceholder("部屋の番号").fill(code);
   await p.page.getByRole("button", { name: "部屋に入る" }).click();
@@ -127,17 +138,20 @@ export async function joinByCode(p: Person, code: string): Promise<void> {
 
 /** 共有リンク（/r/{code}）から入る。番号の確かめは自動で進む。 */
 export async function joinByLink(p: Person, code: string): Promise<void> {
+  await focus(p);
   await p.page.goto(`/r/${code}`);
   await enterName(p);
 }
 
 /** GM のロビーの参加者の人数（GM を含む）が n になるまで待つ。 */
 export async function expectLobbyCount(gm: Person, n: number): Promise<void> {
+  await focus(gm);
   await expect(gm.page.getByText(`${n} 人`, { exact: true })).toBeVisible();
 }
 
 /** GM：偽のカメラでお題を撮り、確かめてお題にする。 */
 export async function gmShoot(gm: Person): Promise<void> {
+  await focus(gm);
   const shoot = gm.page.getByRole("button", { name: "この場で撮影する" });
   await expect(shoot).toBeEnabled();
   await shoot.click();
@@ -146,11 +160,13 @@ export async function gmShoot(gm: Person): Promise<void> {
 
 /** GM：ヒントができたら「探しに行く」を押して、プレイヤーのターンを始める。 */
 export async function gmBeginHunt(gm: Person): Promise<void> {
+  await focus(gm);
   await gm.page.getByRole("button", { name: "探しに行く！" }).click();
 }
 
 /** プレイヤー：撮って、確かめて提出する。撮影の画面を離れるまで待つ。 */
 export async function playerSubmit(p: Person): Promise<void> {
+  await focus(p);
   const shutter = p.page.getByRole("button", { name: "撮影する", exact: true });
   await expect(shutter).toBeEnabled();
   await shutter.click();

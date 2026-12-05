@@ -47,7 +47,7 @@ const COALESCED = new Set<GmEventBody["type"]>(["lobby", "submitted"]);
 /** resync の要求に応えてスナップショットを書く最短の間隔。 */
 const RESYNC_MIN_MS = 1000;
 /** この時間、何のメッセージも届かなかったプレイヤーを away にする（プレイヤーは PING_EVERY_MS ごとに ping を送る）。 */
-const PRESENCE_TIMEOUT_MS = 20_000;
+export const PRESENCE_TIMEOUT_MS = 20_000;
 /** away の判定を見直す間隔。 */
 const PRESENCE_CHECK_MS = 1000;
 /**
