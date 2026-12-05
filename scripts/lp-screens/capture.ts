@@ -80,8 +80,23 @@ page.on("pageerror", (e) => console.error("pageerror:", e.message));
 for (const locale of LOCALES) {
   mkdirSync(join(OUT, locale), { recursive: true });
   for (const id of SHOTS) {
+    const webp = await captureShot(locale, id);
+    writeFileSync(join(OUT, locale, `${id}.webp`), webp);
+    console.log(locale, id, `${Math.round(webp.length / 1024)} KB`);
+  }
+}
+await browser.close();
+
+/**
+ * 1 画面を撮る。立ち上げたばかりの dev サーバーは、最初の画面を描く前に読み込み直すことがあり、
+ * 無地の画像になることがある（ja の lobby-gm がそうなった）。画面が描かれるのを待ち、
+ * それでも無地なら撮り直す。何度撮っても無地なら止める。
+ */
+async function captureShot(locale: string, id: string): Promise<Uint8Array> {
+  for (let attempt = 1; attempt <= 3; attempt++) {
     await page.goto(`${BASE_URL}/__screens?screen=${id}&lang=${locale}&sample`);
     await page.waitForLoadState("networkidle");
+    await page.waitForFunction(() => (document.querySelector("#root")?.textContent ?? "") !== "");
     await page.evaluate(() => document.fonts.ready);
     // 映像が流れ始めるのと、出てくる動きが終わるのを待つ
     await page
@@ -95,17 +110,22 @@ for (const locale of LOCALES) {
       .catch(() => {});
     await page.waitForTimeout(id.startsWith("results") || id === "final" ? 4500 : 2000);
     const png = await page.screenshot({ type: "png" });
-    const webp = await toWebp(png);
-    writeFileSync(join(OUT, locale, `${id}.webp`), webp);
-    console.log(locale, id, `${Math.round(webp.length / 1024)} KB`);
+    const { webp, blank } = await toWebp(png);
+    if (!blank) return webp;
+    console.warn(locale, id, `無地だったので撮り直す（${attempt} 回目）`);
   }
+  throw new Error(`${locale} ${id}: 3 回撮っても無地だった`);
 }
-await browser.close();
 
-/** ブラウザの canvas で縮めて WebP にする（画像の道具を増やさないため）。 */
-async function toWebp(png: { toString(encoding: "base64"): string }): Promise<Uint8Array> {
+/**
+ * ブラウザの canvas で縮めて WebP にする（画像の道具を増やさないため）。
+ * あわせて、ほとんど 1 色だけの画像（描かれる前に撮った無地の画面）かどうかも調べる。
+ */
+async function toWebp(png: {
+  toString(encoding: "base64"): string;
+}): Promise<{ webp: Uint8Array; blank: boolean }> {
   const helper = await context.newPage();
-  const dataUrl = await helper.evaluate(
+  const { dataUrl, blank } = await helper.evaluate(
     async ({ src, width }) => {
       const img = new Image();
       img.src = src;
@@ -117,11 +137,22 @@ async function toWebp(png: { toString(encoding: "base64"): string }): Promise<Ui
       if (!ctx) throw new Error("canvas 2d is not available");
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL("image/webp", 0.82);
+      // 明るさのばらつき（標準偏差）が小さければ無地とみなす。実際の画面は 40 を超える。
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      let sum = 0;
+      let sumSq = 0;
+      for (let p = 0; p < data.length; p += 4) {
+        const y = 0.299 * (data[p] ?? 0) + 0.587 * (data[p + 1] ?? 0) + 0.114 * (data[p + 2] ?? 0);
+        sum += y;
+        sumSq += y * y;
+      }
+      const n = data.length / 4;
+      const sd = Math.sqrt(Math.max(0, sumSq / n - (sum / n) ** 2));
+      return { dataUrl: canvas.toDataURL("image/webp", 0.82), blank: sd < 10 };
     },
     { src: `data:image/png;base64,${png.toString("base64")}`, width: OUT_WIDTH },
   );
   await helper.close();
   // data: の URL は fetch でそのまま中身のバイト列にできる
-  return new Uint8Array(await (await fetch(dataUrl)).arrayBuffer());
+  return { webp: new Uint8Array(await (await fetch(dataUrl)).arrayBuffer()), blank };
 }
