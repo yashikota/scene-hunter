@@ -8,6 +8,7 @@ import {
 import {
   checkRoundPhotos,
   LIST_MAX_TRIES,
+  PHOTO_FETCH_CONCURRENCY,
   PHOTO_TIMEOUT_MS,
   type PhotoCheckDeps,
 } from "../../src/client/game/photoCheck";
@@ -165,5 +166,39 @@ describe("checkRoundPhotos", () => {
       { pid: "b", url: "u:b", valid: false },
     ]);
     expect(gmReduce(s, { type: "togglePick", pid: "b" }).state.picks).toEqual([]);
+  });
+
+  it("100 人分の写真は PHOTO_FETCH_CONCURRENCY 枚ずつ取り、全員を確かめる", async () => {
+    let st = initialGmState({ room: "482913", gmPid: "gm", locale: "ja", rounds: 1, limitSec: 60 });
+    const step = (a: GmAction) => (st = gmReduce(st, a).state);
+    const pids = Array.from({ length: 100 }, (_, i) => `p${i}`);
+    for (const pid of pids) step({ type: "playerJoined", pid, name: pid, at: 0 });
+    step({ type: "start", gameId: "g1" });
+    step({ type: "gmPhotoUploaded", key: "rooms/482913/g1/1/gm-0" });
+    step({ type: "hintsReady", hints: ["1", "2", "3", "4", "5"], at: 1000 });
+    step({ type: "beginHunt", at: 1000 });
+    for (const pid of pids) {
+      step({ type: "shutter", round: 1, pid, hash: await sha256Hex(enc(pid)), at: 2000 });
+      step({ type: "submit", round: 1, pid, key: `rooms/482913/g1/1/${pid}-1`, at: 3000 });
+    }
+    expect(st.phase).toBe("picking");
+    let inFlight = 0;
+    let most = 0;
+    const { d, dispatched } = deps({
+      listPhotos: async () =>
+        pids.map((pid) => ({ pid, key: `rooms/482913/g1/1/${pid}-1`, url: pid })),
+      fetchBytes: async (url) => {
+        most = Math.max(most, ++inFlight);
+        await new Promise((r) => setTimeout(r, 1));
+        inFlight--;
+        return enc(url);
+      },
+    });
+    await checkRoundPhotos(st, d);
+    expect(most).toBe(PHOTO_FETCH_CONCURRENCY);
+    const checked = dispatched.filter((a) => a.type === "photoChecked");
+    expect(checked).toHaveLength(100);
+    expect(checked.every((a) => a.type === "photoChecked" && a.valid)).toBe(true);
+    expect(dispatched.at(-1)?.type).toBe("resultsReady");
   });
 });

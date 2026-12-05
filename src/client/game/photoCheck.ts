@@ -24,6 +24,12 @@ const LIST_RETRY_MS = [1000, 2000, 4000];
  */
 export const LIST_MAX_TRIES = 10;
 const FETCH_RETRIES = 2;
+/**
+ * 写真を同時に取りに行く数。100 人の部屋で全員分（1 枚 数百 KB、合わせて数十 MB）を一度に取りに行くと、会場の回線では
+ * 1 枚ごとの待ち時間（PHOTO_TIMEOUT_MS）に収まらず、正しく撮った人の写真まで無効になる。数枚ずつ取れば 1 枚ごとの帯域が
+ * 足り、待ち時間は 1 枚の転送だけにかかる。
+ */
+export const PHOTO_FETCH_CONCURRENCY = 6;
 const FETCH_RETRY_MS = 1000;
 
 function withTimeout<T>(p: Promise<T>): Promise<T> {
@@ -88,15 +94,21 @@ export async function checkRoundPhotos(s: GmState, d: PhotoCheckDeps): Promise<v
     return photo ? [{ pid, url: photo.url }] : [];
   });
 
-  await Promise.all(
-    submitted.map(async ({ pid, url }) => {
+  // PHOTO_FETCH_CONCURRENCY 本の取り手が、残りの写真を 1 枚ずつ取っていく
+  const queue = [...submitted];
+  const worker = async (): Promise<void> => {
+    for (let next = queue.shift(); next && !d.stopped(); next = queue.shift()) {
+      const { pid, url } = next;
       const bytes = await fetchWithRetry(url, d);
       if (d.stopped()) return;
       // 取得できない写真は見せられないので無効にする。
       const valid = bytes !== null && (await d.sha256Hex(bytes)) === s.shutters[pid]?.hash;
       if (d.stopped()) return;
       d.dispatch({ type: "photoChecked", pid, valid });
-    }),
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(PHOTO_FETCH_CONCURRENCY, queue.length) }, worker),
   );
   if (d.stopped()) return;
 
