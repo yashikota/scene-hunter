@@ -171,8 +171,36 @@ function shardWriter(dir: string, layer: number, shard: number) {
   };
 }
 
-async function readSet(paths: string[]): Promise<Set<string>> {
-  const set = new Set<string>();
+/**
+ * 指紋の集合。JavaScript の Set は 2^24（約 1,677 万）個までしか入らないので、指紋の先頭 2 文字で 256 個の Set に分ける。
+ */
+class FpSet {
+  #parts = new Map<string, Set<string>>();
+  #size = 0;
+  get size(): number {
+    return this.#size;
+  }
+  add(fp: string): void {
+    const k = fp.slice(0, 2);
+    let part = this.#parts.get(k);
+    if (!part) {
+      part = new Set();
+      this.#parts.set(k, part);
+    }
+    if (part.has(fp)) return;
+    part.add(fp);
+    this.#size++;
+  }
+  has(fp: string): boolean {
+    return this.#parts.get(fp.slice(0, 2))?.has(fp) ?? false;
+  }
+  *[Symbol.iterator](): Generator<string> {
+    for (const part of this.#parts.values()) yield* part;
+  }
+}
+
+async function readSet(paths: string[]): Promise<FpSet> {
+  const set = new FpSet();
   for (const p of paths) for await (const line of readGzLines(p)) set.add(line);
   return set;
 }
