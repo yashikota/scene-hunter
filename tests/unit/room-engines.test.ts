@@ -13,6 +13,7 @@ import {
   REJOIN_AFTER_MS,
   SEQ_BLOCK,
   TRANSFER_GRACE_MS,
+  GM_GONE_GRACE_MS,
 } from "../../src/client/game/playerEngine";
 import { newGameId } from "../../src/client/game/ids";
 import { issueCert, issueTransfer, type Cert, type Role } from "../../src/shared/cert";
@@ -514,7 +515,7 @@ describe("一覧に載らないときの publish のやり直し", () => {
 });
 
 describe("GM の接続切れ（偽の Relay）", () => {
-  it("GM の announce が消えたら接続切れ、新しい epoch に乗り換えたら戻る", async () => {
+  it("GM の announce が消えて待ち時間の内に戻らなければ接続切れ、新しい epoch に乗り換えたら戻る", async () => {
     const { relay, startGm, startPlayer } = await setup();
     const gm = startGm();
     const { p } = startPlayer();
@@ -524,10 +525,17 @@ describe("GM の接続切れ（偽の Relay）", () => {
     const changed = vi.fn();
     p.subscribe(changed);
     gm.close();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const goneAt = Date.now();
     relay.announce("gm/1", false);
-    expect(p.gmDisconnectedSince).toBeGreaterThan(0);
+    vi.advanceTimersByTime(GM_GONE_GRACE_MS - 1);
+    expect(p.gmDisconnectedSince).toBeNull();
+    vi.advanceTimersByTime(1);
+    // 切れた時刻は、announce が消えた時刻（待った分も「待っています」の時間に入れる）
+    expect(p.gmDisconnectedSince).toBe(goneAt);
     expect(changed).toHaveBeenCalled();
     expect(p.view.phase).toBe("lobby"); // 画面の段階は変えない
+    vi.useRealTimers();
 
     const back = startGm(); // epoch 2 で戻る
     await vi.waitFor(() => expect(p.epoch).toBe(2));
@@ -541,13 +549,34 @@ describe("GM の接続切れ（偽の Relay）", () => {
     const gm = startGm();
     const { p } = startPlayer();
     await vi.waitFor(() => expect(p.epoch).toBe(1));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     relay.announce("gm/0", false);
     relay.announce("p/alice", false);
+    vi.advanceTimersByTime(GM_GONE_GRACE_MS);
     expect(p.gmDisconnectedSince).toBeNull();
     relay.announce("gm/1", false);
+    vi.advanceTimersByTime(GM_GONE_GRACE_MS);
     expect(p.gmDisconnectedSince).not.toBeNull();
     relay.announce("gm/1", true);
     expect(p.gmDisconnectedSince).toBeNull();
+    p.close();
+    gm.close();
+  });
+
+  it("GM がすぐつなぎ直した（WebKit の 60 秒ごとの張り直しなど）ときは、接続切れの画面を出さない", async () => {
+    const { relay, startGm, startPlayer } = await setup();
+    const gm = startGm();
+    const { p } = startPlayer();
+    await vi.waitFor(() => expect(p.epoch).toBe(1));
+    const changed = vi.fn();
+    p.subscribe(changed);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    relay.announce("gm/1", false);
+    vi.advanceTimersByTime(GM_GONE_GRACE_MS - 1);
+    relay.announce("gm/1", true);
+    vi.advanceTimersByTime(GM_GONE_GRACE_MS * 2);
+    expect(p.gmDisconnectedSince).toBeNull();
+    expect(changed).not.toHaveBeenCalled();
     p.close();
     gm.close();
   });

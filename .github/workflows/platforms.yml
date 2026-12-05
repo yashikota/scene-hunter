@@ -28,6 +28,8 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: .github/scripts/e2e-needed.sh
+  # OS ごとに 1 台のランナーで、ブラウザを並べて流す（手元の moq-relay と SH_E2E の void dev は 1 つを共有する）。
+  # projects の名前は playwright.config.ts の PROJECTS。safari は Playwright の WebKit ではなく、本物の Safari.app。
   gameplay:
     needs: changes
     if: ${{ needs.changes.outputs.e2e == 'true' }}
@@ -37,18 +39,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, browser: chromium, device: desktop, channel: chrome }
-          - { os: ubuntu-latest, browser: firefox, device: desktop, channel: "" }
-          - { os: ubuntu-latest, browser: chromium, device: android, channel: "" }
-          - { os: windows-latest, browser: chromium, device: desktop, channel: msedge }
-          - { os: windows-latest, browser: firefox, device: desktop, channel: "" }
-          - { os: macos-26, browser: chromium, device: desktop, channel: chrome }
+          - os: ubuntu-latest
+            projects: chrome,firefox,android
+            install: chromium firefox
+          - os: windows-latest
+            projects: msedge,firefox
+            install: firefox
+          - os: macos-26
+            projects: chrome,webkit,safari
+            install: webkit
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
-      SH_E2E_BROWSER: ${{ matrix.browser }}
-      SH_E2E_DEVICE: ${{ matrix.device }}
-      SH_E2E_CHANNEL: ${{ matrix.channel }}
+      SH_E2E_PROJECTS: ${{ matrix.projects }}
+      PLAYWRIGHT_INSTALL: ${{ matrix.install }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -59,12 +63,19 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps "$SH_E2E_BROWSER"
-      - run: pnpm e2e -- tests/e2e/game.spec.ts
+      # 空白区切りのブラウザ名を別々の引数として渡す
+      - run: |
+          read -ra browsers <<<"$PLAYWRIGHT_INSTALL"
+          pnpm exec playwright install --with-deps "${browsers[@]}"
+        shell: bash
+      - if: runner.os == 'macOS'
+        run: sudo safaridriver --enable
+      # tests/e2e/game.spec.ts と tests/safari/game.spec.ts（safari のプロジェクトだけが持つ）
+      - run: pnpm e2e game.spec.ts
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: gameplay-${{ matrix.os }}-${{ matrix.browser }}-${{ matrix.device }}
+          name: gameplay-${{ matrix.os }}
           path: |
             test-results/
             playwright-report/

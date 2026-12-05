@@ -33,7 +33,8 @@ export async function encodeJpeg(
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext("2d");
+  // 読み戻す canvas は CPU に置く（camera.ts の READBACK_CANVAS を参照）
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("2d context unavailable");
   ctx.drawImage(src, 0, 0, w, h);
   let q = quality;

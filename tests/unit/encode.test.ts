@@ -22,7 +22,9 @@ describe("encodeJpeg", () => {
     const canvas = {
       width: 0,
       height: 0,
-      getContext: () => ({ drawImage: vi.fn() }),
+      getContext: vi.fn((_type: string, _opts?: CanvasRenderingContext2DSettings) => ({
+        drawImage: vi.fn(),
+      })),
       toBlob: (cb: (b: Blob) => void, type: string, q: number) => {
         qualities.push(q);
         expect(type).toBe("image/jpeg");
@@ -39,6 +41,8 @@ describe("encodeJpeg", () => {
     expect(blob.size).toBe(1000);
     expect(qualities).toEqual([0.8]);
     expect([canvas.width, canvas.height]).toEqual([1280, 960]);
+    // 読み戻す（toBlob）ので、CPU に置く canvas にする
+    expect(canvas.getContext).toHaveBeenCalledWith("2d", { willReadFrequently: true });
   });
 
   it("1 MiB を超えるときは品質を下げて作り直す", async () => {

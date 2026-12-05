@@ -480,18 +480,6 @@ export function createMoqNetConnector(
       // WebKit では、作成済みの transport を渡す公開 API で @moq/net の UA 判定を通り抜ける（needsWebKitWorkaround）。
       // WebKit では双方向ストリームの作成が止まる報告もある（https://bugs.webkit.org/show_bug.cgi?id=312697）ので、
       // ready の成功だけで良しとせず、下の期限つき MoQ handshake でストリームの作成まで確かめる。
-      // テスト（DST）では opts.transport でメモリの WebTransport を渡す。
-      const transport = opts.transport
-        ? opts.transport(url)
-        : appleWebKit
-          ? new WebTransport(url, {
-              protocols: [...MOQ_SUBPROTOCOLS],
-              allowPooling: false,
-              congestionControl: "low-latency",
-            })
-          : undefined;
-      // QUIC の失敗では ready と closed の両方が reject するので、closed の方は未処理にしない。
-      void transport?.closed.catch(() => {});
       const controller = new AbortController();
       const timer = setTimeout(
         () =>
@@ -500,7 +488,16 @@ export function createMoqNetConnector(
           ),
         CONNECT_TIMEOUT_MS,
       );
+      let transport: WebTransport | undefined;
       try {
+        // テスト（DST）では opts.transport でメモリの WebTransport を渡す。
+        transport = opts.transport
+          ? opts.transport(url)
+          : appleWebKit
+            ? await openWebKitTransport(url, controller.signal)
+            : undefined;
+        // QUIC の失敗では ready と closed の両方が reject するので、closed の方は未処理にしない。
+        void transport?.closed.catch(() => {});
         // 作成済み transport の API は ready を待たない。QUIC 接続の成立前に
         // ストリームを開かないよう、同じ接続期限の中で待つ。
         if (transport) {
@@ -536,6 +533,36 @@ export function createMoqNetConnector(
       }
     },
   };
+}
+
+/**
+ * WebKit 向けに WebTransport を自分で作る（理由は needsWebKitWorkaround を参照）。
+ * http: の URL（e2e の手元の moq-relay）は、@moq/net の通常接続と同じく /certificate.sha256 から
+ * 自己署名の証明書のハッシュを取り、serverCertificateHashes で固定して https: でつなぐ。
+ * Safari は 26.4 から serverCertificateHashes に対応している。本番の https: の URL はそのまま使う。
+ */
+async function openWebKitTransport(url: string, signal: AbortSignal): Promise<WebTransport> {
+  let target = new URL(url);
+  let serverCertificateHashes: WebTransportHash[] | undefined;
+  if (target.protocol === "http:") {
+    const fingerprint = new URL(target);
+    fingerprint.pathname = "/certificate.sha256";
+    fingerprint.search = "";
+    const res = await fetch(fingerprint, { signal });
+    if (!res.ok) throw new Error(`certificate fingerprint: ${res.status}`);
+    const hex = (await res.text()).trim();
+    const value = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < value.length; i++) value[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    serverCertificateHashes = [{ algorithm: "sha-256", value }];
+    target = new URL(target);
+    target.protocol = "https:";
+  }
+  return new WebTransport(target, {
+    protocols: [...MOQ_SUBPROTOCOLS],
+    allowPooling: false,
+    congestionControl: "low-latency",
+    ...(serverCertificateHashes ? { serverCertificateHashes } : {}),
+  });
 }
 
 class MoqNetConnection implements MoqConnection {

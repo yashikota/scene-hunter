@@ -46,6 +46,13 @@ export async function startCamera(
   return { stop };
 }
 
+/**
+ * 写した画素は JPEG にするために読み戻す（encodeJpeg）。読み戻す canvas は willReadFrequently で CPU に置く。
+ * GPU の canvas から読み戻す処理を避けられるうえ、GitHub Actions の macOS（Safari 27.2）では GPU の canvas を
+ * 読み戻せない（getImageData / toBlob / toDataURL が失敗する）ため、e2e でも本番と同じ経路を通せる。
+ */
+const READBACK_CANVAS: CanvasRenderingContext2DSettings = { willReadFrequently: true };
+
 /** いまの映像を、長辺 1280 px に収めた canvas に写し取る。 */
 export function captureFrame(video: HTMLVideoElement): {
   canvas: HTMLCanvasElement;
@@ -56,6 +63,6 @@ export function captureFrame(video: HTMLVideoElement): {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  canvas.getContext("2d")?.drawImage(video, 0, 0, w, h);
+  canvas.getContext("2d", READBACK_CANVAS)?.drawImage(video, 0, 0, w, h);
   return { canvas, w, h };
 }
