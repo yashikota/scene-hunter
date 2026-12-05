@@ -21,11 +21,29 @@ import { applySnapshot, initialView, type PlayerView } from "./playerView";
 import { encodeFrame, keepStarting } from "./wire";
 
 // GM のブラウザでゲームを回す：gmReduce に入れたアクションのイベントを封筒に入れて gm/{epoch} の events に書き、
-// 状態が変わるたびと 5 秒ごとに state にスナップショットを書き、localStorage に保存する。
+// 状態が変わったら（SNAPSHOT_MIN_MS に 1 回まで）state にスナップショットを書き、localStorage に保存する。
 // プレイヤーの p/{pid} は announce で見つけて GmInbox で受ける。
 
 const TICK_MS = 250;
+/** 定期のスナップショットを見直す間隔。前に書いた後に状態が変わっていれば書く。 */
 const SNAPSHOT_EVERY_MS = 5000;
+/**
+ * 状態が変わらなくても、この間隔ではスナップショットを書き直す。スナップショットは全員の一覧や写真の URL を持ち、
+ * 100 人の部屋では 100 KB 近くになるので、変わらないものを 5 秒ごとに全員へ配り直さない
+ * （後から購読した人には、Relay が最新のスナップショットを渡す）。
+ */
+export const SNAPSHOT_IDLE_MS = 30_000;
+/**
+ * 状態が変わったときのスナップショットは、この間隔に 1 回までにまとめる（最初の変化はすぐ書き、続く変化は間隔の終わりに
+ * まとめて 1 回）。大勢が続けて入る・出すと、変化のたびに全員の一覧を全員へ配ることになり、届くバイト数が人数の 2 乗で増えるため。
+ */
+export const SNAPSHOT_MIN_MS = 1000;
+/**
+ * lobby（一覧の全体）と submitted（出した人の全体）は、後のものが前のものを丸ごと置き換えるので、この間隔に 1 回までにまとめる
+ * （最初はすぐ書き、続くものは間隔の終わりに最新の 1 つだけを書く）。ほかのイベントを書く前には、待たせているものを先に書く。
+ */
+export const COALESCE_MS = 500;
+const COALESCED = new Set<GmEventBody["type"]>(["lobby", "submitted"]);
 /** resync の要求に応えてスナップショットを書く最短の間隔。 */
 const RESYNC_MIN_MS = 1000;
 /** この時間、何のメッセージも届かなかったプレイヤーを away にする（プレイヤーは PING_EVERY_MS ごとに ping を送る）。 */
@@ -123,6 +141,14 @@ export class GmEngine {
   /** いまの events のグループに書いたフレームの数と、グループを始めた時刻。 */
   #groupFrames = 0;
   #groupStartedAt = 0;
+  /** 最後にスナップショットを書いた時刻と、そのときの状態。 */
+  #snapshotAt = -Infinity;
+  #snapshotState: GmState | undefined;
+  #snapshotTimer: ReturnType<typeof setTimeout> | undefined;
+  /** まとめて書くために待たせているイベント（COALESCED の種類のもの）と、種類ごとの最後に書いた時刻。 */
+  #pendingEvent: GmEventBody | undefined;
+  #pendingTimer: ReturnType<typeof setTimeout> | undefined;
+  readonly #coalescedAt = new Map<string, number>();
 
   constructor(me: Me, deps: GmEngineDeps) {
     this.#me = me;
@@ -165,7 +191,13 @@ export class GmEngine {
     this.#open(minEpoch, 0);
     this.#timers.push(
       setInterval(() => this.dispatch({ type: "tick", now: this.#deps.now() }), TICK_MS),
-      setInterval(() => this.#writeSnapshot(), SNAPSHOT_EVERY_MS),
+      setInterval(() => {
+        if (
+          this.state !== this.#snapshotState ||
+          this.#deps.now() - this.#snapshotAt >= SNAPSHOT_IDLE_MS
+        )
+          this.#writeSnapshot();
+      }, SNAPSHOT_EVERY_MS),
       setInterval(() => this.#checkPresence(), PRESENCE_CHECK_MS),
     );
     // タブが見えるようになったら、止まっていた間の分で誰かを away にしないよう数え直す。
@@ -261,7 +293,7 @@ export class GmEngine {
       this.#writeEvent(e);
     }
     saveGm(this.#me.code, this.state, this.#deps.storage);
-    this.#writeSnapshot();
+    this.#requestSnapshot();
     this.#notify();
   }
 
@@ -295,6 +327,7 @@ export class GmEngine {
 
   /** ここまでに書いたフレームを渡し終えるまで待つ。 */
   flush(): Promise<void> {
+    this.#flushPending();
     return this.#queue;
   }
 
@@ -305,6 +338,7 @@ export class GmEngine {
   close(lingerMs = 0): void {
     // 2 回目以降は何もしない（先に決めた待ち時間を短くしない）
     if (this.#stopped) return;
+    this.#flushPending();
     this.#stop();
     if (lingerMs > 0) setTimeout(() => void this.#queue.then(() => this.#shut()), lingerMs);
     else this.#shut();
@@ -318,6 +352,7 @@ export class GmEngine {
    */
   handOver(minMs: number, maxMs: number): void {
     if (this.#stopped) return;
+    this.#flushPending();
     this.#stop();
     let seen = false;
     let lingered = false;
@@ -357,6 +392,8 @@ export class GmEngine {
     this.#closed = true;
     for (const t of this.#handOverTimers.splice(0)) clearTimeout(t);
     clearTimeout(this.#reconnectTimer);
+    clearTimeout(this.#snapshotTimer);
+    clearTimeout(this.#pendingTimer);
     this.#onGmAnnounce = undefined;
     this.#inbox?.close();
     this.#session?.close();
@@ -469,7 +506,34 @@ export class GmEngine {
     }
   }
 
+  /** イベントを書く。COALESCED の種類は、前に書いてから COALESCE_MS 経つまで待たせ、最新の 1 つだけを書く。 */
   #writeEvent(e: GmEventBody): void {
+    if (COALESCED.has(e.type)) {
+      // 種類の違うものを待たせていたら、順番を保つために先に書く
+      if (this.#pendingEvent && this.#pendingEvent.type !== e.type) this.#flushPending();
+      const wait = (this.#coalescedAt.get(e.type) ?? -Infinity) + COALESCE_MS - this.#deps.now();
+      if (wait > 0 || this.#pendingEvent) {
+        this.#pendingEvent = e;
+        this.#pendingTimer ??= setTimeout(() => this.#flushPending(), Math.max(0, wait));
+        return;
+      }
+      this.#coalescedAt.set(e.type, this.#deps.now());
+    } else this.#flushPending();
+    this.#writeEventNow(e);
+  }
+
+  /** 待たせているイベントがあれば、いま書く。 */
+  #flushPending(): void {
+    clearTimeout(this.#pendingTimer);
+    this.#pendingTimer = undefined;
+    const e = this.#pendingEvent;
+    if (!e) return;
+    this.#pendingEvent = undefined;
+    this.#coalescedAt.set(e.type, this.#deps.now());
+    this.#writeEventNow(e);
+  }
+
+  #writeEventNow(e: GmEventBody): void {
     const now = this.#deps.now();
     if (
       this.#groupFrames > 0 &&
@@ -499,12 +563,27 @@ export class GmEngine {
     );
   }
 
+  /** 状態が変わった。前のスナップショットから SNAPSHOT_MIN_MS 経っていればすぐ、まだなら間隔の終わりに書く。 */
+  #requestSnapshot(): void {
+    if (this.#snapshotTimer !== undefined) return;
+    const wait = this.#snapshotAt + SNAPSHOT_MIN_MS - this.#deps.now();
+    if (wait <= 0) return this.#writeSnapshot();
+    this.#snapshotTimer = setTimeout(() => {
+      this.#snapshotTimer = undefined;
+      this.#writeSnapshot();
+    }, wait);
+  }
+
   #writeSnapshot(): void {
+    clearTimeout(this.#snapshotTimer);
+    this.#snapshotTimer = undefined;
     // スナップショットには解散の印が無いので、解散の後に書くと受け手がロビーに戻ってしまう。
     if (this.state.dissolved) return;
     // 止めた後は書かない。ただし GM を渡した後につなぎ直したときは書く（受け手は state Track の最初の
     // フレームで新しい gm/{epoch} に乗り換えるので、無いと流し直した交代の知らせを誰も読まない）。
     if (this.#stopped && this.#lastWord?.type !== "transfer") return;
+    this.#snapshotAt = this.#deps.now();
+    this.#snapshotState = this.state;
     const seq = ++this.#link.snapshotSeq;
     saveLink(this.#me.code, this.#link, this.#deps.storage);
     const body: Omit<GmSnapshot, "epoch"> = {

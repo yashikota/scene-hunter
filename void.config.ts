@@ -73,8 +73,9 @@ export default defineConfig({
     },
     ratelimits: [
       rateLimit("RL_CREATE", "1001", 2), // IP
-      // 会場の Wi-Fi では全員が 1 つの IP に見える。数十人が 1 分のうちに入れるよう広げる（GM の交代の入り直しも数える）。
-      rateLimit("RL_JOIN", "1002", 60), // IP
+      // 会場の Wi-Fi では全員が 1 つの IP に見える。100 人が 1 分のうちに入り、名前の打ち直しや GM の交代の入り直しが
+      // 重なっても通るよう、人数の 2 倍にする（部屋があるかの確かめは別のキーで同じ数まで）。
+      rateLimit("RL_JOIN", "1002", 200), // IP
       rateLimit("RL_HINTS", "1003", 3), // 部屋と IP
       rateLimit("RL_UPLOAD", "1004", 5), // 部屋とプレイヤー
     ],
