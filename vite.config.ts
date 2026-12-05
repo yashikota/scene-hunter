@@ -168,10 +168,11 @@ export default defineConfig({
         },
       },
       {
-        // DST・モデル検査・PBT の土台（docs/verification.md）。不変条件は状態に応じて、ハーネスの関数の中で確かめるので、
+        // DST・負荷テスト・モデル検査・PBT の土台（docs/verification.md、docs/perf.md）。不変条件は状態に応じて、ハーネスの関数の中で確かめるので、
         // 条件つきの expect とテストの外の expect を許す。expect(値, 失敗の説明) の 2 引数も使う。
         files: [
           "tests/dst/**",
+          "tests/perf/**",
           "tests/unit/gameModel.ts",
           "tests/unit/gmMachine.model.test.ts",
           "tests/unit/game.pbt.test.ts",
@@ -190,6 +191,7 @@ export default defineConfig({
                 "runCamera",
                 "room.playAll",
                 "playOneGame",
+                "phase",
               ],
             },
           ],
@@ -211,17 +213,20 @@ export default defineConfig({
     ],
   },
   test: {
-    // SH_TEST=dst のときは決定的シミュレーションテスト（tests/dst。pnpm dst）だけを回す
+    // SH_TEST=dst のときは決定的シミュレーションテスト（tests/dst。pnpm dst）だけを、
+    // SH_TEST=perf のときは大人数の負荷テスト（tests/perf。pnpm perf）だけを回す
     include:
       process.env.SH_TEST === "dst"
         ? ["tests/dst/**/*.test.ts"]
-        : ["tests/unit/**/*.test.{ts,tsx}"],
+        : process.env.SH_TEST === "perf"
+          ? ["tests/perf/**/*.test.ts"]
+          : ["tests/unit/**/*.test.{ts,tsx}"],
     // DST のメモリの Relay は @moq/net の publisher で中継するので、@moq/net どうしの組み合わせでだけ、
     // 購読のストリームが SUBSCRIBE_END なしに閉じたと @moq/net の中で投げられる（本番の Relay は Rust 製で起きない）。
     // ゲームの進み方には関わらないので、これだけは見逃す。ほかの未処理の例外はテストの失敗にする。
     onUnhandledError: (e) =>
       !(
-        process.env.SH_TEST === "dst" &&
+        (process.env.SH_TEST === "dst" || process.env.SH_TEST === "perf") &&
         e.message.includes("subscribe stream ended without SUBSCRIBE_END")
       ),
     setupFiles: ["tests/unit/setup.ts"],
