@@ -6,7 +6,7 @@
     "studio": "remotion studio src/index.ts",
     "clips": "node scripts/capture-clips.ts",
     "render": "node scripts/render-all.ts",
-    "tts:ja": "node scripts/tts-irodori.ts"
+    "tts:ja": "node scripts/tts-aoikane.ts"
   },
   "dependencies": {
     "@remotion/bundler": "4.0.548",
