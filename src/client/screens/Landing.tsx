@@ -9,6 +9,7 @@ import { saveLocale, switchLocale, useBrowserLocale } from "../ui/locale";
 import { Phrase, useBudoux } from "../ui/Phrase";
 import { SPRING } from "../ui/motion";
 import { applyLpHead, lpPath } from "../ui/seo";
+import { HowToVideo } from "./HowToVideo";
 import { LP_SHOTS, type LpShotId } from "./lpShots";
 import { RulesArt } from "./RulesArt";
 
@@ -409,38 +410,6 @@ const STEPS: readonly Step[] = [
 
 /** 遊び方を動画（YouTube）で見せる言語。いまは日本語の紹介動画（video/src/Pv.tsx）だけがある。 */
 const HOWTO_VIDEO_LOCALE: Locale = "ja";
-/** 日本語の遊び方の動画（YouTube）。 */
-const HOWTO_VIDEO_URL = "https://youtu.be/GTsIUNsPerc";
-/** 動画のサムネイル（video/src/Pv.tsx の pv-thumb を縮めたもの）。 */
-const HOWTO_VIDEO_THUMB = "/lp/howto-video-ja.webp";
-
-/**
- * 遊び方（日本語）：部屋で遊ぶ様子とスマホの画面を合わせた紹介動画を、サムネイルから YouTube で開く。
- * iframe で埋め込むと、YouTube のプレイヤーに要る sandbox（allow-scripts と allow-same-origin の両方）を
- * lint が認めず、CSP にも穴を開けることになるので、別のタブで開く。
- */
-function HowToVideo() {
-  return (
-    <mo.a
-      className="lp-howto-video"
-      href={HOWTO_VIDEO_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={m.lp_howto_video_title()}
-      {...RISE}
-    >
-      <img
-        src={HOWTO_VIDEO_THUMB}
-        alt=""
-        width={1280}
-        height={720}
-        loading="lazy"
-        decoding="async"
-      />
-    </mo.a>
-  );
-}
-
 /** 撮った画像の大きさ（390 × 844 の画面を幅 480 に縮めたもの）。 */
 const SHOT_W = 480;
 const SHOT_H = 1039;

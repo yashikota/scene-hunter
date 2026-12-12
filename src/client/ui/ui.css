@@ -1652,10 +1652,8 @@ body {
   font-weight: 800;
 }
 
-/* 遊び方の動画（日本語）：サムネイルに再生ボタンを重ね、押すと YouTube を開く。 */
+/* 遊び方の動画（日本語）：16:9。はじめはサムネイルに再生ボタンを重ね、押すとその場で再生する。 */
 .lp-howto-video {
-  position: relative;
-  display: block;
   width: 100%;
   max-width: 960px;
   margin-inline: auto;
@@ -1664,15 +1662,29 @@ body {
   border-radius: 20px;
   box-shadow: 6px 6px 0 var(--color-ink);
   overflow: hidden;
+  background: #000;
 }
-.lp-howto-video img {
+.lp-howto-video iframe,
+.lp-howto-video-play {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+}
+.lp-howto-video-play {
+  position: relative;
+  cursor: pointer;
+  background: none;
+}
+.lp-howto-video-play img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 /* 再生ボタン：丸の中に三角 */
-.lp-howto-video::after {
+.lp-howto-video-play::after {
   content: "";
   position: absolute;
   inset: 50% auto auto 50%;
@@ -1685,7 +1697,7 @@ body {
   box-shadow: 4px 4px 0 var(--color-ink);
   transition: scale 0.15s;
 }
-.lp-howto-video::before {
+.lp-howto-video-play::before {
   content: "";
   position: absolute;
   z-index: 1;
@@ -1696,8 +1708,8 @@ body {
   background: #fff;
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
-.lp-howto-video:hover::after,
-.lp-howto-video:focus-visible::after {
+.lp-howto-video-play:hover::after,
+.lp-howto-video-play:focus-visible::after {
   scale: 1.08;
 }
 

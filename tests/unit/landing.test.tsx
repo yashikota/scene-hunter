@@ -30,11 +30,15 @@ describe("紹介のページ（/lp）", () => {
     expect(screen.getByText(m.rules_7({ rounds: 3 }))).toBeTruthy();
   });
 
-  it("日本語のページでは、遊び方を紹介動画（YouTube）へのリンクで見せる", async () => {
+  it("日本語のページでは、遊び方を紹介動画で見せ、押すとその場で YouTube を再生する", async () => {
     await open("/lp/ja");
-    const link = screen.getByRole("link", { name: m.lp_howto_video_title() });
-    expect(link.getAttribute("href")).toMatch(/^https:\/\/youtu\.be\//);
-    expect(link.getAttribute("rel")).toContain("noopener");
+    // 押すまでは YouTube を読み込まない
+    expect(screen.queryByTitle(m.lp_howto_video_title())).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: m.lp_howto_video_title() }));
+    const video = screen.getByTitle(m.lp_howto_video_title());
+    expect(video.getAttribute("src")).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\//);
+    // ページの Referrer-Policy（same-origin）のままだと YouTube が再生を断るので、この iframe だけ緩める
+    expect(video.getAttribute("referrerpolicy")).toBe("strict-origin-when-cross-origin");
     expect(screen.queryByRole("heading", { name: new RegExp(`${m.lp_step_1()}$`) })).toBeNull();
   });
 
