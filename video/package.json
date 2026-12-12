@@ -5,7 +5,9 @@
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "clips": "node scripts/capture-clips.ts",
-    "render": "node scripts/render-all.ts"
+    "render": "node scripts/render-all.ts",
+    "tts:ja": "node scripts/tts-aoikane.ts",
+    "render:pv": "remotion render src/index.ts pv-ja-wide out/pv-ja-wide.mp4 --codec h264 --crf 20"
   },
   "dependencies": {
     "@remotion/bundler": "4.0.548",

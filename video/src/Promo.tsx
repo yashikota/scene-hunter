@@ -28,7 +28,7 @@ export type PromoProps = {
   voice: VoiceManifest | null;
 };
 
-const C = {
+export const C = {
   bg: "#e8f4fd",
   ink: "#1a1a1a",
   sub: "#56606b",
@@ -36,7 +36,7 @@ const C = {
   timer: "#3d6bf0",
   gold: "#ffe36b",
 };
-const URL_TEXT = "game.scene-hunter.workers.dev";
+export const URL_TEXT = "game.scene-hunter.workers.dev";
 /** スマホ画面の撮影サイズ（CSS ピクセル）。 */
 const SCREEN = { w: 390, h: 844 };
 
@@ -117,7 +117,7 @@ const SceneView = ({
 
 /* ---------- 背景 ---------- */
 
-const Backdrop = () => {
+export const Backdrop = () => {
   const frame = useCurrentFrame();
   const shift = (frame * 0.4) % 48;
   return (
@@ -427,7 +427,7 @@ const phoneWidth = (h: number) => {
 };
 
 /** スマホの枠。中身は 390×844 の画面を縮めて入れる。 */
-const Phone = ({ height, children }: { height: number; children: ReactNode }) => {
+export const Phone = ({ height, children }: { height: number; children: ReactNode }) => {
   const b = height * BEZEL;
   const innerH = height - 2 * b;
   const innerW = (innerH * SCREEN.w) / SCREEN.h;
@@ -461,19 +461,22 @@ const Phone = ({ height, children }: { height: number; children: ReactNode }) =>
 };
 
 /** スマホの中：撮っておいた画面の動画、指で押すところ、シャッターの光。 */
-const PhoneContent = ({
+export const PhoneContent = ({
   scene,
   locale,
   frames,
+  clipDir = locale,
 }: {
   scene: Scene;
   locale: Locale;
   frames: number;
+  /** public/clips/ の下のどのフォルダの画面を使うか（既定は言語名）。 */
+  clipDir?: string;
 }) => {
   const tapFrame = scene.tap ? Math.round(scene.tap.at * FPS) : null;
   const cut = scene.after && tapFrame !== null ? tapFrame + 6 : null;
   const clipFrames = 11.5 * FPS; // 撮った長さ（12 秒）より少し短く
-  const first = clipView(locale, scene.clip!, scene.from ?? 0, cut ?? frames, clipFrames);
+  const first = clipView(clipDir, scene.clip!, scene.from ?? 0, cut ?? frames, clipFrames);
   return (
     <AbsoluteFill>
       {cut === null ? (
@@ -484,7 +487,7 @@ const PhoneContent = ({
             {first}
           </Sequence>
           <Sequence from={cut} layout="none">
-            {clipView(locale, scene.after!.clip, scene.after!.from, frames - cut, clipFrames)}
+            {clipView(clipDir, scene.after!.clip, scene.after!.from, frames - cut, clipFrames)}
           </Sequence>
         </>
       )}
@@ -496,16 +499,10 @@ const PhoneContent = ({
 };
 
 /** 画面の動画。撮った長さを超える場面では最後のフレームで止める。 */
-function clipView(
-  locale: Locale,
-  clip: string,
-  fromSec: number,
-  needed: number,
-  available: number,
-) {
+function clipView(dir: string, clip: string, fromSec: number, needed: number, available: number) {
   const startFrom = Math.round(fromSec * FPS);
   const playable = Math.max(1, available - startFrom);
-  const src = staticFile(`clips/${locale}/${clip}.mp4`);
+  const src = staticFile(`clips/${dir}/${clip}.mp4`);
   const style: CSSProperties = { width: "100%", height: "100%", objectFit: "cover" };
   return (
     <AbsoluteFill>
@@ -577,7 +574,7 @@ const TapMark = ({ tap }: { tap: { at: number; x: number; y: number } }) => {
   );
 };
 
-const Flash = ({ at }: { at: number }) => {
+export const Flash = ({ at }: { at: number }) => {
   const frame = useCurrentFrame();
   const o = interpolate(frame, [at, at + 2, at + 12], [0, 0.95, 0], {
     extrapolateLeft: "clamp",
@@ -622,7 +619,7 @@ const TopicPolaroid = ({ at }: { at: number }) => {
 
 /* ---------- 字幕 ---------- */
 
-const Caption = ({
+export const Caption = ({
   text,
   locale,
   delay,
@@ -659,11 +656,11 @@ const Caption = ({
   );
 };
 
-const display: CSSProperties = {
+export const display: CSSProperties = {
   fontFamily: "var(--display)",
   fontWeight: "var(--display-weight)",
 };
-const card: CSSProperties = {
+export const card: CSSProperties = {
   background: "#fff",
   border: `4px solid ${C.ink}`,
   boxShadow: `8px 8px 0 ${C.ink}`,
@@ -671,7 +668,7 @@ const card: CSSProperties = {
 };
 
 /** Google Fonts をその言語のぶんだけ読み、使う文字が届くまで描くのを待つ。 */
-function useFonts(locale: Locale, text: string) {
+export function useFonts(locale: Locale, text: string) {
   const [handle] = useState(() => delayRender(`fonts ${locale}`));
   useEffect(() => {
     const f = FONTS[locale];

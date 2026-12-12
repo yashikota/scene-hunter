@@ -16,7 +16,11 @@ import { LOCALES as ALL_LOCALES } from "../src/locales.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
-const SAMPLES = join(ROOT, "scripts", "lp-screens", "samples");
+// SH_SAMPLES で写真の置き場所を、SH_SAMPLE_SET=room で PV 用の見本（ScreenGallery の set=room）を、
+// SH_CLIP_DIR で書き出す先（public/clips/{SH_CLIP_DIR}、既定は言語名）を変えられる（scripts/pv-photos.ts）。
+const SAMPLES = process.env.SH_SAMPLES ?? join(ROOT, "scripts", "lp-screens", "samples");
+const SAMPLE_SET = process.env.SH_SAMPLE_SET ?? "";
+const CLIP_DIR = process.env.SH_CLIP_DIR ?? "";
 const PUBLIC = join(HERE, "..", "public");
 const BASE_URL = process.env.SH_BASE_URL ?? "http://localhost:5173";
 const LOCALES: readonly string[] = process.env.SH_LOCALES?.split(",") ?? ALL_LOCALES;
@@ -28,10 +32,12 @@ if (!existsSync(join(SAMPLES, "camera.jpg"))) {
   process.exit(1);
 }
 
-// 動画の背景などに使う風景も public/ に置く
-mkdirSync(join(PUBLIC, "samples"), { recursive: true });
-for (const name of ["topic", "camera", "p1", "p6"]) {
-  copyFileSync(join(SAMPLES, `${name}.jpg`), join(PUBLIC, "samples", `${name}.jpg`));
+// 動画の背景などに使う風景も public/ に置く（PV 用の見本のときは要らない）
+if (SAMPLE_SET === "") {
+  mkdirSync(join(PUBLIC, "samples"), { recursive: true });
+  for (const name of ["topic", "camera", "p1", "p6"]) {
+    copyFileSync(join(SAMPLES, `${name}.jpg`), join(PUBLIC, "samples", `${name}.jpg`));
+  }
 }
 copyFileSync(join(ROOT, "public", "camera.webp"), join(PUBLIC, "camera.webp"));
 
@@ -63,9 +69,10 @@ await context.route("**/__sample/*", (route) => {
 });
 
 for (const locale of LOCALES) {
-  mkdirSync(join(PUBLIC, "clips", locale), { recursive: true });
+  const dir = join(PUBLIC, "clips", CLIP_DIR || locale);
+  mkdirSync(dir, { recursive: true });
   for (const clip of CLIPS) {
-    const out = join(PUBLIC, "clips", locale, `${clip.id}.mp4`);
+    const out = join(dir, `${clip.id}.mp4`);
     await record(locale, clip, out);
     console.log(locale, clip.id);
   }
@@ -76,7 +83,8 @@ await browser.close();
 async function record(locale: string, clip: Clip, out: string): Promise<void> {
   const page = await context.newPage();
   page.on("pageerror", (e) => console.error("pageerror:", e.message));
-  const url = `${BASE_URL}/__screens?screen=${clip.screen}&lang=${locale}&sample`;
+  const set = SAMPLE_SET ? `&set=${SAMPLE_SET}` : "";
+  const url = `${BASE_URL}/__screens?screen=${clip.screen}&lang=${locale}&sample${set}`;
   // 1 回目でモジュールとフォントと写真を温めておく
   await page.goto(url);
   await page.waitForLoadState("networkidle");
