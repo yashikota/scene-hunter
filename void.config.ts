@@ -21,7 +21,7 @@ const e2eDev = process.env.SH_E2E === "1" && command === "dev";
 /**
  * 本番の画面と静的ファイルに付けるセキュリティのヘッダー。
  * - CSP：スクリプトは自分のオリジンだけ。写真は R2、通信は R2 と MoQ Relay、フォントは Google Fonts に限る。
- *   iframe は日本語の LP の遊び方の動画（youtube-nocookie、src/client/screens/HowToVideo.tsx）だけ。
+ *   iframe は日本語の LP の紹介動画（youtube-nocookie、src/client/screens/IntroVideo.tsx）だけ。
  *   style の 'unsafe-inline' は React の style 属性と Motion が差し込む <style>、worker の blob: は canvas-confetti のため。
  * - iframe に入れさせない。部屋の番号が入った URL を、ほかのサイトへ Referer で渡さない。
  * dev では付けない。Vite が差し込むインラインのスクリプト（React の HMR の準備）を CSP が止め、画面が出なくなるため。

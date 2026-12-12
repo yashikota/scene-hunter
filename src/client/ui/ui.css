@@ -1652,8 +1652,8 @@ body {
   font-weight: 800;
 }
 
-/* 遊び方の動画（日本語）：16:9。はじめはサムネイルに再生ボタンを重ね、押すとその場で再生する。 */
-.lp-howto-video {
+/* 「どんなゲーム？」の紹介動画（日本語）：16:9。はじめはサムネイルに再生ボタンを重ね、押すとその場で再生する。 */
+.lp-video {
   width: 100%;
   max-width: 960px;
   margin-inline: auto;
@@ -1663,28 +1663,29 @@ body {
   box-shadow: 6px 6px 0 var(--color-ink);
   overflow: hidden;
   background: #000;
+  margin-bottom: 24px;
 }
-.lp-howto-video iframe,
-.lp-howto-video-play {
+.lp-video iframe,
+.lp-video-play {
   display: block;
   width: 100%;
   height: 100%;
   border: 0;
   padding: 0;
 }
-.lp-howto-video-play {
+.lp-video-play {
   position: relative;
   cursor: pointer;
   background: none;
 }
-.lp-howto-video-play img {
+.lp-video-play img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 /* 再生ボタン：丸の中に三角 */
-.lp-howto-video-play::after {
+.lp-video-play::after {
   content: "";
   position: absolute;
   inset: 50% auto auto 50%;
@@ -1697,7 +1698,7 @@ body {
   box-shadow: 4px 4px 0 var(--color-ink);
   transition: scale 0.15s;
 }
-.lp-howto-video-play::before {
+.lp-video-play::before {
   content: "";
   position: absolute;
   z-index: 1;
@@ -1708,8 +1709,8 @@ body {
   background: #fff;
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
-.lp-howto-video-play:hover::after,
-.lp-howto-video-play:focus-visible::after {
+.lp-video-play:hover::after,
+.lp-video-play:focus-visible::after {
   scale: 1.08;
 }
 

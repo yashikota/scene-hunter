@@ -158,9 +158,9 @@ export default defineConfig({
         },
       },
       {
-        // LP の遊び方の動画（YouTube の埋め込み）。プレイヤーに allow-scripts と allow-same-origin の両方が要る
+        // LP の紹介動画（YouTube の埋め込み）。プレイヤーに allow-scripts と allow-same-origin の両方が要る
         // （別オリジンなのでこのページには入れない）。このファイルだけ外す
-        files: ["src/client/screens/HowToVideo.tsx"],
+        files: ["src/client/screens/IntroVideo.tsx"],
         rules: {
           "react/iframe-missing-sandbox": "off",
         },
