@@ -28,7 +28,7 @@ const WORK = join(tmpdir(), "scene-hunter-irodori");
 
 /** 字幕の英字は読み方がぶれるので、読み上げるときだけカタカナにする。 */
 const READINGS: readonly (readonly [from: RegExp, to: string])[] = [
-  [/GM/g, "ジーエム"],
+  [/GM/g, "ゲームマスター"],
   [/QR/g, "キューアール"],
   [/AI/g, "エーアイ"],
 ];
