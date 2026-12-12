@@ -1,6 +1,6 @@
-// 日本語の台本（src/script.ts の line）を Aoikane（https://github.com/a-kaibu/aoikane、API キー不要）で読み上げ、
-// public/voice/ja/{場面}.mp3 と、その長さの manifest.json を作る。
-// 動画（src/Root.tsx）は manifest.json があれば、声を入れて場面の長さを声に合わせる。
+// 日本語の PV の台本（src/pvScript.ts）を Aoikane（https://github.com/a-kaibu/aoikane、API キー不要）で読み上げ、
+// public/voice/ja-pv/{場面}.mp3 と、その長さの manifest.json を作る。
+// PV（src/Pv.tsx）は manifest.json があれば、声を入れて場面の長さを声に合わせる。
 //
 //   node scripts/tts-aoikane.ts
 //
@@ -11,27 +11,13 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SCENE_IDS, SCRIPTS, type SceneId } from "../src/script.ts";
+import { PV_BEATS, spokenLine, type PvBeatId } from "../src/pvScript.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const DIR = join(HERE, "..", "public", "voice", "ja");
+const DIR = join(HERE, "..", "public", "voice", "ja-pv");
 const BIN = process.env.SH_AOIKANE ?? "aoikane";
 const VOICE = process.env.SH_AOIKANE_VOICE ?? "akane";
 const RATE = process.env.SH_AOIKANE_RATE ?? "1";
-
-/** 字幕の英字は読み方がぶれるので、読み上げるときだけカタカナにする。 */
-const READINGS: readonly (readonly [from: RegExp, to: string])[] = [
-  [/GM/g, "ゲームマスター"],
-  [/QR/g, "キューアール"],
-  [/AI/g, "エーアイ"],
-];
-
-/** 字幕の文を読み上げ用にする（英字の読みを決め、和文と英数字のあいだの空白を消す）。 */
-function toSpoken(line: string): string {
-  let text = line;
-  for (const [from, to] of READINGS) text = text.replaceAll(from, to);
-  return text.replaceAll(/ +/g, "");
-}
 
 function seconds(file: string): number {
   const raw = execFileSync("ffprobe", [
@@ -47,9 +33,10 @@ function seconds(file: string): number {
 }
 
 mkdirSync(DIR, { recursive: true });
-const manifest: Partial<Record<SceneId, number>> = {};
-for (const scene of SCENE_IDS) {
-  const text = toSpoken(SCRIPTS.ja[scene].line);
+const manifest: Partial<Record<PvBeatId, number>> = {};
+for (const beat of PV_BEATS) {
+  const scene = beat.id;
+  const text = spokenLine(beat);
   const mp3 = join(DIR, `${scene}.mp3`);
   execFileSync(BIN, ["synth", "--voice", VOICE, "--rate", RATE, "--text", text, "-o", mp3], {
     stdio: ["ignore", "ignore", "inherit"],

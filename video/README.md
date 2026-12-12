@@ -26,6 +26,9 @@ node video/scripts/tts-aoikane.ts
 #   ほかの言語は Google Cloud Text-to-Speech
 GOOGLE_TTS_API_KEY=... node video/scripts/tts.ts
 
+# 日本語の PV（部屋のイラストで遊ぶ様子を見せる横長、src/Pv.tsx・src/pvScript.ts）は
+#   node video/scripts/tts-aoikane.ts で声を作り、cd video && pnpm render:pv で書き出す（out/pv-ja-wide.mp4）
+
 # 4. 書き出す（video/out/promo-{言語}-{wide|tall}.mp4）
 node video/scripts/render-all.ts              # SH_LOCALES=ja SH_SHAPES=wide でしぼれる
 ```
