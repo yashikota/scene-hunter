@@ -7,10 +7,10 @@ import { routeTree } from "../../src/client/routeTree.gen";
 
 afterEach(cleanup);
 
-const open = async () => {
+const open = async (path = "/lp") => {
   const router = createRouter({
     routeTree,
-    history: createMemoryHistory({ initialEntries: ["/lp"] }),
+    history: createMemoryHistory({ initialEntries: [path] }),
   });
   render(<RouterProvider router={router} />);
   // ページはブラウザの言語に切り替えるので、文言は描いたあとに引く
@@ -28,6 +28,14 @@ describe("紹介のページ（/lp）", () => {
     }
     expect(screen.getByText(m.rules_3({ min: 3 }))).toBeTruthy();
     expect(screen.getByText(m.rules_7({ rounds: 3 }))).toBeTruthy();
+  });
+
+  it("日本語のページでは、遊び方を紹介動画（YouTube）へのリンクで見せる", async () => {
+    await open("/lp/ja");
+    const link = screen.getByRole("link", { name: m.lp_howto_video_title() });
+    expect(link.getAttribute("href")).toMatch(/^https:\/\/youtu\.be\//);
+    expect(link.getAttribute("rel")).toContain("noopener");
+    expect(screen.queryByRole("heading", { name: new RegExp(`${m.lp_step_1()}$`) })).toBeNull();
   });
 
   it("提出までの秒数を動かすと、ゲームと同じ式で点が変わる", async () => {

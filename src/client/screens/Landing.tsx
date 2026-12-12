@@ -117,7 +117,7 @@ function LandingPage({ locale }: { locale: Locale }) {
         </Section>
 
         <Section title={m.lp_howto_title()}>
-          <HowTo locale={locale} />
+          {locale === HOWTO_VIDEO_LOCALE ? <HowToVideo /> : <HowTo locale={locale} />}
         </Section>
 
         <Section title={m.lp_score_title()}>
@@ -406,6 +406,40 @@ const STEPS: readonly Step[] = [
   { title: m.lp_step_6, text: m.rules_6, shots: [], art: 5 },
   { title: m.lp_step_7, text: () => m.rules_7({ rounds: ROUNDS }), shots: ["final"] },
 ];
+
+/** 遊び方を動画（YouTube）で見せる言語。いまは日本語の紹介動画（video/src/Pv.tsx）だけがある。 */
+const HOWTO_VIDEO_LOCALE: Locale = "ja";
+/** 日本語の遊び方の動画（YouTube）。 */
+const HOWTO_VIDEO_URL = "https://youtu.be/GTsIUNsPerc";
+/** 動画のサムネイル（video/src/Pv.tsx の pv-thumb を縮めたもの）。 */
+const HOWTO_VIDEO_THUMB = "/lp/howto-video-ja.webp";
+
+/**
+ * 遊び方（日本語）：部屋で遊ぶ様子とスマホの画面を合わせた紹介動画を、サムネイルから YouTube で開く。
+ * iframe で埋め込むと、YouTube のプレイヤーに要る sandbox（allow-scripts と allow-same-origin の両方）を
+ * lint が認めず、CSP にも穴を開けることになるので、別のタブで開く。
+ */
+function HowToVideo() {
+  return (
+    <mo.a
+      className="lp-howto-video"
+      href={HOWTO_VIDEO_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={m.lp_howto_video_title()}
+      {...RISE}
+    >
+      <img
+        src={HOWTO_VIDEO_THUMB}
+        alt=""
+        width={1280}
+        height={720}
+        loading="lazy"
+        decoding="async"
+      />
+    </mo.a>
+  );
+}
 
 /** 撮った画像の大きさ（390 × 844 の画面を幅 480 に縮めたもの）。 */
 const SHOT_W = 480;
