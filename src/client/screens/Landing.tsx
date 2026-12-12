@@ -9,6 +9,7 @@ import { saveLocale, switchLocale, useBrowserLocale } from "../ui/locale";
 import { Phrase, useBudoux } from "../ui/Phrase";
 import { SPRING } from "../ui/motion";
 import { applyLpHead, lpPath } from "../ui/seo";
+import { IntroVideo } from "./IntroVideo";
 import { LP_SHOTS, type LpShotId } from "./lpShots";
 import { RulesArt } from "./RulesArt";
 
@@ -105,6 +106,7 @@ function LandingPage({ locale }: { locale: Locale }) {
         </section>
 
         <Section title={m.lp_about_title()}>
+          {locale === VIDEO_LOCALE ? <IntroVideo /> : null}
           <About />
         </Section>
 
@@ -407,6 +409,8 @@ const STEPS: readonly Step[] = [
   { title: m.lp_step_7, text: () => m.rules_7({ rounds: ROUNDS }), shots: ["final"] },
 ];
 
+/** 「どんなゲーム？」に紹介動画（YouTube）を出す言語。いまは日本語の動画（video/src/Pv.tsx）だけがある。 */
+const VIDEO_LOCALE: Locale = "ja";
 /** 撮った画像の大きさ（390 × 844 の画面を幅 480 に縮めたもの）。 */
 const SHOT_W = 480;
 const SHOT_H = 1039;
