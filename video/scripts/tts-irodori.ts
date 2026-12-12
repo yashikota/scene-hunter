@@ -37,8 +37,8 @@ const READINGS: readonly (readonly [from: RegExp, to: string])[] = [
 /** 字幕の文を読み上げ用にする（英字の読みを決め、和文と英数字のあいだの空白を消す）。 */
 function toSpoken(line: string): string {
   let text = line;
-  for (const [from, to] of READINGS) text = text.replace(from, to);
-  return text.replace(/ +/g, "");
+  for (const [from, to] of READINGS) text = text.replaceAll(from, to);
+  return text.replaceAll(/ +/g, "");
 }
 
 function say(text: string, voice: string, out: string): void {
