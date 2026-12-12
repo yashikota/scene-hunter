@@ -21,6 +21,9 @@ SH_CLIENT_ONLY=1 pnpm dev
 node video/scripts/capture-clips.ts           # SH_LOCALES=ja で言語をしぼれる
 
 # 3.（声を入れるとき）台本を読み上げる（video/public/voice/{言語}/）
+#   日本語は irodori-cpu（CPU だけで動く Irodori-TTS、キー不要）で読む。https://github.com/nyosegawa/irodori-cpu を入れておく
+node video/scripts/tts-irodori.ts
+#   ほかの言語は Google Cloud Text-to-Speech
 GOOGLE_TTS_API_KEY=... node video/scripts/tts.ts
 
 # 4. 書き出す（video/out/promo-{言語}-{wide|tall}.mp4）
@@ -29,6 +32,7 @@ node video/scripts/render-all.ts              # SH_LOCALES=ja SH_SHAPES=wide で
 
 見た目を調整するときは `cd video && pnpm studio` で Remotion Studio を開く。
 
+- irodori-cpu は初回にモデル（約 1.7 GB）を Hugging Face から取ってくる。声は `SH_IRODORI_VOICE`（voice file）で選べ、無ければ最初の場面の声を voice file にして全場面をその声で読む。話し方は `SH_IRODORI_INSTRUCTIONS`、別のテイクは `SH_IRODORI_SEED` で変えられる。
 - 声が無いときは字幕だけの動画になる。`public/voice/{言語}/manifest.json` があれば声を入れ、場面の長さを声に合わせて延ばす。
 - Remotion の Chrome を落とせない環境（クラウドの作業環境など）では `REMOTION_CHROME` と `SH_CHROMIUM` に手元の Chromium の場所を入れる。
 - 場面の並びと長さ、指で押す位置は `src/timeline.ts`、撮る画面は `src/clips.ts`。
