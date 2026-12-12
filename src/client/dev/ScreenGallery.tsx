@@ -48,6 +48,11 @@ const GALLERY_TITLE = "Screens";
 const SAMPLE = params.has("sample");
 const SAMPLE_LANG = params.get("lang");
 const SAMPLE_LOCALE: Locale = isLocale(SAMPLE_LANG) ? SAMPLE_LANG : "ja";
+/**
+ * ?sample&set=room：日本語の PV（video/src/Pv.tsx）の撮影用。部屋の中で遊ぶ動画の話に合わせ、
+ * プレイヤーを 3 人にし、ヒントと点数を部屋のお題（本棚の上の観葉植物）に合わせる。
+ */
+const ROOM = SAMPLE && params.get("set") === "room";
 /** GM のお題の写真。 */
 const gmPhoto = () => (SAMPLE ? "/__sample/topic.jpg" : svgPhoto(200));
 /** プレイヤー i の写真（自分の写真は i = 1）。 */
@@ -69,7 +74,7 @@ const SAMPLE_NAMES: Record<Locale, string[]> = {
 };
 
 const NAMES = SAMPLE
-  ? SAMPLE_NAMES[SAMPLE_LOCALE].slice(1)
+  ? SAMPLE_NAMES[SAMPLE_LOCALE].slice(1, ROOM ? 4 : undefined)
   : [
       "はるか",
       "そうた",
@@ -84,7 +89,7 @@ const GM_NAME = SAMPLE ? SAMPLE_NAMES[SAMPLE_LOCALE][0]! : "ゆうき";
 const LONG_NAME = SAMPLE ? GM_NAME : "ながいなまえのプレイヤー";
 const LONG_GM_NAME = SAMPLE ? GM_NAME : "Maximilianus";
 const members = (n: number) =>
-  Array.from({ length: n }, (_, i) => ({
+  Array.from({ length: ROOM ? Math.min(n, NAMES.length) : n }, (_, i) => ({
     pid: `p${i}`,
     label:
       i < NAMES.length
@@ -174,24 +179,47 @@ const HINTS: Record<Locale, string[]> = {
     "Chụp từ bờ hồ phía gần, có cả căn chòi đỏ và dãy núi trong khung hình",
   ],
 };
-const hints = (locale: Locale) => HINTS[locale];
+/** 部屋のお題（本棚の上の観葉植物）に合わせた 5 つのヒント（video/src/pvScript.ts の PV_HINTS と同じ）。 */
+const ROOM_HINTS = [
+  "緑色のものが写っている",
+  "窓からの光が当たっている",
+  "目線より高いところにある",
+  "本がたくさん並んでいる近く",
+  "本棚の上の観葉植物",
+];
+const hints = (locale: Locale) => (ROOM ? ROOM_HINTS : HINTS[locale]);
 
 const photos = (n: number): ResultPhotoView[] =>
-  members(n).map((p, i) => ({ ...p, url: playerPhoto(i), valid: i !== 2 }));
+  members(n).map((p, i) => ({ ...p, url: playerPhoto(i), valid: ROOM || i !== 2 }));
 
-const scores: RoundScore[] = [
+/** 部屋の PV の点数（そうた 1 位、はるか 2 位、みお 3 位。Pv.tsx の ScorePops と同じ）。 */
+const ROOM_SCORES: RoundScore[] = [
+  { pid: "p1", rank: 1, tMs: 40_000, multiplier: 0.95, points: 950, bonus: 0, streak: 1 },
+  { pid: "p0", rank: 2, tMs: 70_000, multiplier: 0.9, points: 630, bonus: 0, streak: 1 },
+  { pid: "p2", rank: 3, tMs: 110_000, multiplier: 0.8, points: 320, bonus: 0, streak: 1 },
+];
+const ROOM_TOTALS: Total[] = [
+  { pid: "p1", total: 2450, rank: 1, delta: 1 },
+  { pid: "p0", total: 2100, rank: 2, delta: -1 },
+  { pid: "p2", total: 1720, rank: 3, delta: 0 },
+];
+const ROOM_PICKS = ["p1", "p0", "p2"];
+const SAMPLE_SCORES: RoundScore[] = [
   { pid: "p1", rank: 1, tMs: 12_000, multiplier: 0.9, points: 900, bonus: 200, streak: 3 },
   { pid: "p6", rank: 2, tMs: 6_000, multiplier: 0.95, points: 665, bonus: 0, streak: 1 },
   { pid: "p0", rank: 3, tMs: 31_000, multiplier: 0.74, points: 370, bonus: 0, streak: 1 },
   { pid: "p3", rank: null, tMs: 20_000, multiplier: null, points: 0, bonus: 0, streak: 0 },
 ];
+const scores = ROOM ? ROOM_SCORES : SAMPLE_SCORES;
 const totals = (n: number): Total[] =>
-  members(n).map((p, i) => ({
-    pid: p.pid,
-    total: Math.max(0, 2650 - i * 310),
-    rank: i + 1,
-    delta: [1, -1, 0, 2, -2][i % 5]!,
-  }));
+  ROOM
+    ? ROOM_TOTALS
+    : members(n).map((p, i) => ({
+        pid: p.pid,
+        total: Math.max(0, 2650 - i * 310),
+        rank: i + 1,
+        delta: [1, -1, 0, 2, -2][i % 5]!,
+      }));
 
 type Entry = { id: string; render(locale: Locale): ReactNode };
 
@@ -400,8 +428,8 @@ const ENTRIES: Entry[] = [
         rounds={3}
         gmPhotoUrl={gmPhoto()}
         photos={photos(7)}
-        missing={[NAMES[7]!]}
-        picks={["p1", "p6"]}
+        missing={ROOM ? [] : [NAMES[7]!]}
+        picks={ROOM ? ROOM_PICKS : ["p1", "p6"]}
         onToggle={noop}
         onConfirm={noop}
       />
@@ -467,7 +495,7 @@ const ENTRIES: Entry[] = [
         totals={totals(8)}
         players={members(8)}
         photoUrls={Object.fromEntries(photos(8).map((p) => [p.pid, p.url]))}
-        mePid="p3"
+        mePid={ROOM ? "p1" : "p3"}
         isGm={isGm}
         onNext={noop}
       />
@@ -481,7 +509,7 @@ const ENTRIES: Entry[] = [
         rounds={3}
         totals={totals(8)}
         players={members(8)}
-        mePid="p6"
+        mePid={ROOM ? "p1" : "p6"}
         isGm={isGm}
         onBackToLobby={noop}
         onLeave={noop}

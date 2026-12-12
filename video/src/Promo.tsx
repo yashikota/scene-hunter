@@ -465,15 +465,18 @@ export const PhoneContent = ({
   scene,
   locale,
   frames,
+  clipDir = locale,
 }: {
   scene: Scene;
   locale: Locale;
   frames: number;
+  /** public/clips/ の下のどのフォルダの画面を使うか（既定は言語名）。 */
+  clipDir?: string;
 }) => {
   const tapFrame = scene.tap ? Math.round(scene.tap.at * FPS) : null;
   const cut = scene.after && tapFrame !== null ? tapFrame + 6 : null;
   const clipFrames = 11.5 * FPS; // 撮った長さ（12 秒）より少し短く
-  const first = clipView(locale, scene.clip!, scene.from ?? 0, cut ?? frames, clipFrames);
+  const first = clipView(clipDir, scene.clip!, scene.from ?? 0, cut ?? frames, clipFrames);
   return (
     <AbsoluteFill>
       {cut === null ? (
@@ -484,7 +487,7 @@ export const PhoneContent = ({
             {first}
           </Sequence>
           <Sequence from={cut} layout="none">
-            {clipView(locale, scene.after!.clip, scene.after!.from, frames - cut, clipFrames)}
+            {clipView(clipDir, scene.after!.clip, scene.after!.from, frames - cut, clipFrames)}
           </Sequence>
         </>
       )}
@@ -496,16 +499,10 @@ export const PhoneContent = ({
 };
 
 /** 画面の動画。撮った長さを超える場面では最後のフレームで止める。 */
-function clipView(
-  locale: Locale,
-  clip: string,
-  fromSec: number,
-  needed: number,
-  available: number,
-) {
+function clipView(dir: string, clip: string, fromSec: number, needed: number, available: number) {
   const startFrom = Math.round(fromSec * FPS);
   const playable = Math.max(1, available - startFrom);
-  const src = staticFile(`clips/${locale}/${clip}.mp4`);
+  const src = staticFile(`clips/${dir}/${clip}.mp4`);
   const style: CSSProperties = { width: "100%", height: "100%", objectFit: "cover" };
   return (
     <AbsoluteFill>

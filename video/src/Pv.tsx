@@ -15,7 +15,16 @@ import {
 } from "remotion";
 import { FONTS } from "./locales";
 import { C, Caption, Flash, Phone, PhoneContent, URL_TEXT, card, display, useFonts } from "./Promo";
-import { PV_BEATS, PV_HINTS, PV_TEXT, type PvBeatId } from "./pvScript";
+import {
+  PV_BEATS,
+  PV_HINTS,
+  PV_NAMES,
+  PV_PHOTOS,
+  PV_TEXT,
+  type PvBeatId,
+  type PvPhotoName,
+  type View,
+} from "./pvScript";
 import { FPS, SCENES, type Scene } from "./timeline";
 
 export type PvProps = {
@@ -57,8 +66,6 @@ function spans(voice: PvProps["voice"]): Spans {
 /* ---------- 部屋 ---------- */
 
 const ROOM = { w: 1920, h: 1080, floor: 700 };
-/** お題の場所（本棚の上の観葉植物）。 */
-const SPOT = { x: 1290, y: 215 };
 
 /** 部屋のイラスト。viewBox を変えれば一部を切り出した「写真」にもなる。 */
 const Room = ({
@@ -267,7 +274,7 @@ type Pose =
   | "cheer"
   | "look";
 type Key = { at: number; x: number; y: number; pose: Pose; face: 1 | -1 };
-type Actor = { id: string; color: string; hair: string; gm?: boolean; keys: Key[] };
+type Actor = { id: string; name: string; color: string; hair: string; gm?: boolean; keys: Key[] };
 
 /** 時刻 frame の位置と姿勢。キーとキーのあいだは歩いて移動する。 */
 function actorState(keys: Key[], frame: number) {
@@ -351,125 +358,142 @@ const Person = ({ actor, frame }: { actor: Actor; frame: number }) => {
   const phoneHand = s.pose === "shoot" ? [62, -240] : rh;
   const legL = walking ? swing * 22 : 0;
   return (
-    <g transform={`translate(${s.x} ${s.y + bob + jump}) scale(${s.face} 1)`}>
-      <ellipse cx={0} cy={4 - jump - bob} rx={60} ry={12} fill="rgba(0,0,0,0.15)" />
-      {/* 足 */}
-      <line
-        x1={-18}
-        y1={-90}
-        x2={-18 + legL}
-        y2={0}
-        stroke={C.ink}
-        strokeWidth={22}
-        strokeLinecap="round"
-      />
-      <line
-        x1={18}
-        y1={-90}
-        x2={18 - legL}
-        y2={0}
-        stroke={C.ink}
-        strokeWidth={22}
-        strokeLinecap="round"
-      />
-      {/* からだ */}
-      <rect
-        x={-50}
-        y={-215 + breathe}
-        width={100}
-        height={135 - breathe}
-        rx={38}
-        fill={actor.color}
-        stroke={C.ink}
-        strokeWidth={7}
-      />
-      {/* 腕 */}
-      <line
-        x1={-38}
-        y1={shoulderY}
-        x2={lh[0]}
-        y2={lh[1]}
-        stroke={C.ink}
-        strokeWidth={26}
-        strokeLinecap="round"
-      />
-      <line
-        x1={-38}
-        y1={shoulderY}
-        x2={lh[0]}
-        y2={lh[1]}
-        stroke={actor.color}
-        strokeWidth={14}
-        strokeLinecap="round"
-      />
-      {/* 頭 */}
-      <circle cx={0} cy={-262} r={50} fill="#ffd9b8" stroke={C.ink} strokeWidth={7} />
-      {back ? (
-        <path
-          d="M-50 -262 A50 50 0 0 1 50 -262 L50 -240 A50 50 0 0 1 -50 -240 Z"
-          fill={actor.hair}
+    <g>
+      <g transform={`translate(${s.x} ${s.y + bob + jump}) scale(${s.face} 1)`}>
+        <ellipse cx={0} cy={4 - jump - bob} rx={60} ry={12} fill="rgba(0,0,0,0.15)" />
+        {/* 足 */}
+        <line
+          x1={-18}
+          y1={-90}
+          x2={-18 + legL}
+          y2={0}
+          stroke={C.ink}
+          strokeWidth={22}
+          strokeLinecap="round"
         />
-      ) : (
-        <>
+        <line
+          x1={18}
+          y1={-90}
+          x2={18 - legL}
+          y2={0}
+          stroke={C.ink}
+          strokeWidth={22}
+          strokeLinecap="round"
+        />
+        {/* からだ */}
+        <rect
+          x={-50}
+          y={-215 + breathe}
+          width={100}
+          height={135 - breathe}
+          rx={38}
+          fill={actor.color}
+          stroke={C.ink}
+          strokeWidth={7}
+        />
+        {/* 腕 */}
+        <line
+          x1={-38}
+          y1={shoulderY}
+          x2={lh[0]}
+          y2={lh[1]}
+          stroke={C.ink}
+          strokeWidth={26}
+          strokeLinecap="round"
+        />
+        <line
+          x1={-38}
+          y1={shoulderY}
+          x2={lh[0]}
+          y2={lh[1]}
+          stroke={actor.color}
+          strokeWidth={14}
+          strokeLinecap="round"
+        />
+        {/* 頭 */}
+        <circle cx={0} cy={-262} r={50} fill="#ffd9b8" stroke={C.ink} strokeWidth={7} />
+        {back ? (
           <path
-            d="M-52 -266 A52 52 0 0 1 52 -266 Q20 -280 -10 -258 Q-30 -270 -52 -266 Z"
+            d="M-50 -262 A50 50 0 0 1 50 -262 L50 -240 A50 50 0 0 1 -50 -240 Z"
             fill={actor.hair}
+          />
+        ) : (
+          <>
+            <path
+              d="M-52 -266 A52 52 0 0 1 52 -266 Q20 -280 -10 -258 Q-30 -270 -52 -266 Z"
+              fill={actor.hair}
+              stroke={C.ink}
+              strokeWidth={6}
+            />
+            <circle cx={20} cy={-254} r={6} fill={C.ink} />
+            <circle cx={-8} cy={-254} r={6} fill={C.ink} />
+            <path
+              d={s.pose === "cheer" ? "M-4 -236 Q8 -222 22 -236" : "M0 -234 Q8 -228 16 -234"}
+              stroke={C.ink}
+              strokeWidth={5}
+              fill="none"
+              strokeLinecap="round"
+            />
+          </>
+        )}
+        {actor.gm ? (
+          <path
+            d="M-32 -302 L-36 -340 L-14 -322 L0 -350 L14 -322 L36 -340 L32 -302 Z"
+            fill={C.gold}
             stroke={C.ink}
             strokeWidth={6}
+            strokeLinejoin="round"
           />
-          <circle cx={20} cy={-254} r={6} fill={C.ink} />
-          <circle cx={-8} cy={-254} r={6} fill={C.ink} />
-          <path
-            d={s.pose === "cheer" ? "M-4 -236 Q8 -222 22 -236" : "M0 -234 Q8 -228 16 -234"}
+        ) : null}
+        {/* 手前の腕とスマホ */}
+        {holdsPhone ? (
+          <rect
+            x={phoneHand[0] - 16}
+            y={phoneHand[1] - 30}
+            width={32}
+            height={56}
+            rx={6}
+            fill="#222"
             stroke={C.ink}
-            strokeWidth={5}
-            fill="none"
-            strokeLinecap="round"
+            strokeWidth={4}
           />
-        </>
-      )}
-      {actor.gm ? (
-        <path
-          d="M-32 -302 L-36 -340 L-14 -322 L0 -350 L14 -322 L36 -340 L32 -302 Z"
-          fill={C.gold}
+        ) : null}
+        <line
+          x1={38}
+          y1={shoulderY}
+          x2={rh[0]}
+          y2={rh[1]}
           stroke={C.ink}
-          strokeWidth={6}
-          strokeLinejoin="round"
+          strokeWidth={26}
+          strokeLinecap="round"
         />
-      ) : null}
-      {/* 手前の腕とスマホ */}
-      {holdsPhone ? (
+        <line
+          x1={38}
+          y1={shoulderY}
+          x2={rh[0]}
+          y2={rh[1]}
+          stroke={actor.color}
+          strokeWidth={14}
+          strokeLinecap="round"
+        />
+        <circle cx={rh[0]} cy={rh[1]} r={13} fill="#ffd9b8" stroke={C.ink} strokeWidth={5} />
+        <circle cx={lh[0]} cy={lh[1]} r={13} fill="#ffd9b8" stroke={C.ink} strokeWidth={5} />
+      </g>
+      <g transform={`translate(${s.x} ${s.y + bob + jump - (actor.gm ? 400 : 370)})`}>
         <rect
-          x={phoneHand[0] - 16}
-          y={phoneHand[1] - 30}
-          width={32}
-          height={56}
-          rx={6}
-          fill="#222"
+          x={-70}
+          y={-26}
+          width={140}
+          height={46}
+          rx={23}
+          fill="#fff"
           stroke={C.ink}
           strokeWidth={4}
         />
-      ) : null}
-      <line
-        x1={38}
-        y1={shoulderY}
-        x2={rh[0]}
-        y2={rh[1]}
-        stroke={C.ink}
-        strokeWidth={26}
-        strokeLinecap="round"
-      />
-      <line
-        x1={38}
-        y1={shoulderY}
-        x2={rh[0]}
-        y2={rh[1]}
-        stroke={actor.color}
-        strokeWidth={14}
-        strokeLinecap="round"
-      />
-      <circle cx={rh[0]} cy={rh[1]} r={13} fill="#ffd9b8" stroke={C.ink} strokeWidth={5} />
-      <circle cx={lh[0]} cy={lh[1]} r={13} fill="#ffd9b8" stroke={C.ink} strokeWidth={5} />
+        <text x={0} y={9} textAnchor="middle" fontSize={28} fontWeight={800} fill={C.ink}>
+          {actor.name}
+        </text>
+      </g>
     </g>
   );
 };
@@ -613,10 +637,11 @@ const BLOCKING: Blocking = {
 };
 
 const CAST: Omit<Actor, "keys">[] = [
-  { id: "gm", color: C.accent, hair: "#3b2a20", gm: true },
-  { id: "a", color: C.timer, hair: "#1a1a1a" },
-  { id: "b", color: "#2bb673", hair: "#6b3f22" },
-  { id: "c", color: "#f06292", hair: "#2a2a2a" },
+  // 名前とスマホの画面（ScreenGallery の set=room）の名前をそろえる
+  { id: "gm", name: PV_NAMES.gm, color: C.accent, hair: "#3b2a20", gm: true },
+  { id: "a", name: PV_NAMES.a, color: C.timer, hair: "#1a1a1a" },
+  { id: "b", name: PV_NAMES.b, color: "#2bb673", hair: "#6b3f22" },
+  { id: "c", name: PV_NAMES.c, color: "#f06292", hair: "#2a2a2a" },
 ];
 
 function buildActors(sp: Spans): Actor[] {
@@ -745,7 +770,7 @@ const Beat = ({ id, frames }: { id: PvBeatId; frames: number }) => {
       return (
         <>
           <PhonePanel scene="hunt" frames={frames} />
-          <Timer frames={frames} />
+          <Timer />
         </>
       );
     case "shoot":
@@ -844,7 +869,7 @@ const PhonePanel = ({ scene, frames }: { scene: PanelScene; frames: number }) =>
       }}
     >
       <Phone height={h}>
-        <PhoneContent scene={found} locale="ja" frames={frames} />
+        <PhoneContent scene={found} locale="ja" frames={frames} clipDir="ja-room" />
       </Phone>
     </div>
   );
@@ -914,7 +939,12 @@ const ShotPhoto = ({
   );
 };
 
-const SPOT_VIEW: [number, number, number, number] = [SPOT.x - 200, SPOT.y - 130, 400, 300];
+const SPOT_VIEW: View = [...PV_PHOTOS.topic];
+
+/** 写真 1 枚ぶんの絵（pv-photo）。 */
+export const PvPhoto = ({ name }: { name: PvPhotoName }) => (
+  <Room view={[...PV_PHOTOS[name]]} style={{ width: "100%", height: "100%" }} />
+);
 
 const Polaroid = ({
   label,
@@ -959,7 +989,7 @@ const Blindfold = () => {
       style={{
         position: "absolute",
         left: 330,
-        top: 380,
+        top: 250,
         ...card,
         padding: "10px 26px",
         fontSize: 34,
@@ -990,7 +1020,7 @@ const GoalCompare = () => {
       <div
         style={{ position: "absolute", left: 1120, top: 70, transform: `scale(${b}) rotate(4deg)` }}
       >
-        <Polaroid label={null} width={300} view={[SPOT.x - 190, SPOT.y - 120, 400, 300]} />
+        <Polaroid label={null} width={300} view={[...PV_PHOTOS.p1]} />
       </div>
       <div
         style={{
@@ -1161,15 +1191,9 @@ const HintStack = ({ frames }: { frames: number }) => {
   );
 };
 
-/** 3 分のタイマー（早回し）。 */
-const Timer = ({ frames }: { frames: number }) => {
-  const frame = useCurrentFrame();
+/** 制限時間の札（時間はスマホの画面が刻む）。 */
+const Timer = () => {
   const s = usePop(0, 14);
-  const left = Math.max(
-    0,
-    Math.round(interpolate(frame, [10, frames], [180, 95], { extrapolateLeft: "clamp" })),
-  );
-  const text = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   return (
     <div
       style={{
@@ -1177,17 +1201,17 @@ const Timer = ({ frames }: { frames: number }) => {
         left: 640,
         top: 70,
         ...display,
-        fontSize: 110,
+        fontSize: 80,
         color: C.timer,
         background: "#fff",
         border: `6px solid ${C.ink}`,
         boxShadow: `8px 8px 0 ${C.ink}`,
         borderRadius: 30,
-        padding: "6px 40px",
+        padding: "10px 40px",
         transform: `scale(${s})`,
       }}
     >
-      ⏱ {text}
+      {PV_TEXT.timer}
     </div>
   );
 };
@@ -1195,9 +1219,9 @@ const Timer = ({ frames }: { frames: number }) => {
 /** ゲームマスターが、届いた写真をお題に近い順に選ぶ。 */
 const PickRow = () => {
   const photos: { view: [number, number, number, number]; rank: number }[] = [
-    { view: [SPOT.x - 180, SPOT.y - 110, 400, 300], rank: 1 },
-    { view: [1080, 300, 400, 300], rank: 2 },
-    { view: [250, 150, 400, 300], rank: 3 },
+    { view: [...PV_PHOTOS.p0], rank: 2 },
+    { view: [...PV_PHOTOS.p1], rank: 1 },
+    { view: [...PV_PHOTOS.p2], rank: 3 },
   ];
   return (
     <AbsoluteFill>
@@ -1257,9 +1281,9 @@ const PickPhoto = ({
 /** 点数が頭の上に出る。 */
 const ScorePops = () => (
   <>
-    <ScorePop sec={0.3} x={960} y={430} text="+1000" big />
-    <ScorePop sec={0.9} x={700} y={470} text="+700" />
-    <ScorePop sec={1.4} x={1220} y={490} text="+400" />
+    <ScorePop sec={0.3} x={960} y={380} text="+950" big />
+    <ScorePop sec={0.9} x={700} y={420} text="+630" />
+    <ScorePop sec={1.4} x={1220} y={440} text="+320" />
   </>
 );
 

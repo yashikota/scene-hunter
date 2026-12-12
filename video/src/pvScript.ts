@@ -49,8 +49,30 @@ export const PV_TEXT = {
   hidden: "見られない",
   noPeek: "見ないでね！",
   ai: "AI",
-  timer: "3:00",
+  timer: "制限時間 3 分",
   round: "ラウンド",
   cta: "今すぐ遊ぶ",
   note: "登録なし・無料・ブラウザだけで遊べます",
 } as const;
+
+/** 部屋の絵（1920×1080）の一部を切り出す範囲（x, y, 幅, 高さ）。 */
+export type View = [number, number, number, number];
+/** お題の場所（本棚の上の観葉植物）。 */
+const SPOT = { x: 1290, y: 215 };
+
+/**
+ * スマホの画面に入れる写真（部屋の一部を切り出したもの）。scripts/pv-photos.ts が書き出し、
+ * scripts/capture-clips.ts が SH_SAMPLE_SET=room のときにアプリの見本の写真として使う。
+ * p1 はそうた（1 位）、p0 ははるか（2 位）、p2 はみお（3 位）の写真。
+ */
+export const PV_PHOTOS = {
+  topic: [SPOT.x - 200, SPOT.y - 130, 400, 300],
+  camera: [SPOT.x - 260, SPOT.y - 170, 520, 390],
+  p1: [SPOT.x - 190, SPOT.y - 120, 400, 300],
+  p0: [1080, 300, 400, 300],
+  p2: [250, 150, 400, 300],
+} as const satisfies Record<string, View>;
+export type PvPhotoName = keyof typeof PV_PHOTOS;
+
+/** 登場人物の名前（アプリの撮影用の名前 SAMPLE_NAMES.ja の先頭 4 人と同じ。gm がゲームマスター）。 */
+export const PV_NAMES = { gm: "ゆうき", a: "はるか", b: "そうた", c: "みお" } as const;

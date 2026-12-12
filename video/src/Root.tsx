@@ -1,7 +1,7 @@
 import { Composition, staticFile, type CalculateMetadataFunction } from "remotion";
 import { LOCALES } from "./locales";
 import { Promo, type PromoProps } from "./Promo";
-import { Pv, pvTotalFrames, type PvProps } from "./Pv";
+import { Pv, PvPhoto, pvTotalFrames, type PvProps } from "./Pv";
 import { PV_BEATS } from "./pvScript";
 import { SCENE_IDS } from "./script";
 import { FPS, totalFrames, type VoiceManifest } from "./timeline";
@@ -64,6 +64,16 @@ export const Root = () => (
       durationInFrames={pvTotalFrames(null)}
       defaultProps={{ voice: null }}
       calculateMetadata={withPvVoice}
+    />
+    {/* PV のスマホ画面に入れる写真（scripts/pv-photos.ts が 1 枚ずつ書き出す） */}
+    <Composition
+      id="pv-photo"
+      component={PvPhoto}
+      width={1200}
+      height={900}
+      fps={FPS}
+      durationInFrames={1}
+      defaultProps={{ name: "topic" as const }}
     />
     {LOCALES.flatMap((locale) =>
       (
