@@ -22,7 +22,8 @@ const DIR = join(HERE, "..", "public", "voice", "ja");
 const BIN = process.env.SH_IRODORI ?? join(homedir(), ".local", "bin", "irodori-cpu");
 const MODEL = process.env.SH_IRODORI_MODEL ?? "irodori-tts-v5-mf";
 const SEED = process.env.SH_IRODORI_SEED ?? "1";
-const INSTRUCTIONS = process.env.SH_IRODORI_INSTRUCTIONS ?? "明るく親しみやすい、はきはきした話し方";
+const INSTRUCTIONS =
+  process.env.SH_IRODORI_INSTRUCTIONS ?? "明るく親しみやすい、はきはきした話し方";
 const PRECISION = process.env.SH_IRODORI_PRECISION ?? "f32";
 const WORK = join(tmpdir(), "scene-hunter-irodori");
 
