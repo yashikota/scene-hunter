@@ -6,7 +6,7 @@
 //
 // aoikane は `go install github.com/a-kaibu/aoikane/cmd/aoikane@latest` で入れておく
 // （既定は PATH の aoikane、SH_AOIKANE で別の場所を指せる）。
-// 声は SH_AOIKANE_VOICE（aoi / akane、既定は aoi）、速さは SH_AOIKANE_RATE で変えられる。
+// 声は SH_AOIKANE_VOICE（aoi / akane、既定は akane）、速さは SH_AOIKANE_RATE で変えられる。
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -16,7 +16,7 @@ import { SCENE_IDS, SCRIPTS, type SceneId } from "../src/script.ts";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DIR = join(HERE, "..", "public", "voice", "ja");
 const BIN = process.env.SH_AOIKANE ?? "aoikane";
-const VOICE = process.env.SH_AOIKANE_VOICE ?? "aoi";
+const VOICE = process.env.SH_AOIKANE_VOICE ?? "akane";
 const RATE = process.env.SH_AOIKANE_RATE ?? "1";
 
 /** 字幕の英字は読み方がぶれるので、読み上げるときだけカタカナにする。 */

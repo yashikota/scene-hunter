@@ -32,7 +32,7 @@ node video/scripts/render-all.ts              # SH_LOCALES=ja SH_SHAPES=wide で
 
 見た目を調整するときは `cd video && pnpm studio` で Remotion Studio を開く。
 
-- Aoikane の声は `SH_AOIKANE_VOICE`（aoi / akane、既定は aoi）、速さは `SH_AOIKANE_RATE` で変えられる。字幕の GM・QR・AI は読み上げるときだけカタカナにする。
+- Aoikane の声は `SH_AOIKANE_VOICE`（aoi / akane、既定は akane）、速さは `SH_AOIKANE_RATE` で変えられる。字幕の GM・QR・AI は読み上げるときだけカタカナにする。
 - 声が無いときは字幕だけの動画になる。`public/voice/{言語}/manifest.json` があれば声を入れ、場面の長さを声に合わせて延ばす。
 - Remotion の Chrome を落とせない環境（クラウドの作業環境など）では `REMOTION_CHROME` と `SH_CHROMIUM` に手元の Chromium の場所を入れる。
 - 場面の並びと長さ、指で押す位置は `src/timeline.ts`、撮る画面は `src/clips.ts`。
