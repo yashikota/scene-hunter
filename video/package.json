@@ -12,7 +12,7 @@
   "dependencies": {
     "@remotion/bundler": "4.0.548",
     "@remotion/cli": "4.0.548",
-    "@remotion/google-fonts": "4.0.548",
+    "@remotion/google-fonts": "4.0.551",
     "@remotion/renderer": "4.0.548",
     "budoux": "0.9.3",
     "react": "^19.3.1",
