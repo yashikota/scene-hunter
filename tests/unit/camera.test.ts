@@ -63,6 +63,52 @@ describe("startCamera", () => {
     expect(video.srcObject).toBe(other);
     expect(play).not.toHaveBeenCalled();
   });
+
+  it("play が終わらない起動を取りやめるとすぐトラックを解放する", async () => {
+    const track = { stop: vi.fn() };
+    const stream = { getTracks: () => [track] };
+    stubUserMedia(() => Promise.resolve(stream));
+    const controller = new AbortController();
+    let finish!: () => void;
+    const video: VideoSink = {
+      srcObject: null,
+      play: () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    };
+    const result = startCamera(video, controller.signal);
+    await Promise.resolve();
+    expect(video.srcObject).toBe(stream);
+    const other = new MediaStream();
+    video.srcObject = other;
+    controller.abort();
+    expect(await result).toEqual({ error: "unavailable" });
+    expect(track.stop).toHaveBeenCalledTimes(1);
+    expect(video.srcObject).toBe(other);
+    finish();
+    await Promise.resolve();
+    expect(video.srcObject).toBe(other);
+  });
+
+  it("play が止まったら再試行できるようにエラーを返してトラックを解放する", async () => {
+    vi.useFakeTimers();
+    try {
+      const track = { stop: vi.fn() };
+      stubUserMedia(() => Promise.resolve({ getTracks: () => [track] }));
+      const video: VideoSink = { srcObject: null, play: () => new Promise(() => {}) };
+      const result = startCamera(video);
+      await Promise.resolve();
+      expect(video.srcObject).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(await result).toEqual({ error: "unavailable" });
+      expect(track.stop).toHaveBeenCalledTimes(1);
+      expect(video.srcObject).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("captureFrame", () => {
