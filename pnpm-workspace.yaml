@@ -7,3 +7,7 @@ allowBuilds:
 overrides:
   # miniflare（void → @cloudflare/vite-plugin 経由）が ws 8.21.0 に固定している（GHSA: ws < 8.23.0）
   "ws@>=8.0.0 <8.23.0": "^8.23.1"
+  # linkedom の htmlparser2 10 は修正版の domutils 4.1 を使えないため、
+  # 同じ domhandler 6 系を使う htmlparser2 12 にそろえる。
+  "linkedom>htmlparser2": "^12.0.0"
+  "domutils@>=1.3.0 <=4.0.2": "^4.1.2"
