@@ -2,7 +2,9 @@ import type { Total } from "../../shared/protocol";
 import * as mo from "motion/react-m";
 import { useEffect } from "react";
 import { m } from "../paraglide/messages";
+import type { RoomPhotos } from "../photo/useRoomPhotos";
 import { LeaveButton } from "./LeaveButton";
+import { SavePhotosButton } from "./SavePhotos";
 import { Button } from "../ui/Button";
 import { formatNumber } from "../ui/format";
 import { Screen } from "../ui/Screen";
@@ -20,6 +22,8 @@ export interface FinalProps {
   players: readonly RevealPlayer[];
   mePid: string;
   isGm: boolean;
+  /** このゲームの写真。無ければ保存のボタンを出さない。 */
+  roomPhotos?: RoomPhotos | null;
   onBackToLobby(): void;
   onLeave(): void;
 }
@@ -45,6 +49,7 @@ export function Final({
   players,
   mePid,
   isGm,
+  roomPhotos = null,
   onBackToLobby,
   onLeave,
 }: FinalProps) {
@@ -222,6 +227,7 @@ export function Final({
         animate={{ opacity: 1, y: 0 }}
         transition={{ ...SMOOTH, delay: at(CHAMPION_AT + 0.6) }}
       >
+        <SavePhotosButton photos={roomPhotos} name={code} />
         {isGm ? (
           <Button variant="primary" onClick={onBackToLobby}>
             {m.back_to_lobby()}

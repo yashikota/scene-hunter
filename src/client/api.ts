@@ -1,5 +1,12 @@
 import * as v from "valibot";
 import { fetch } from "void/client";
+import {
+  AlbumPageRefSchema,
+  AlbumPageSchema,
+  type AlbumPage,
+  type AlbumPageRef,
+  type PublishAlbum,
+} from "../shared/album";
 import type { Cert, TransferCert, HostRole } from "../shared/cert";
 import { httpStatusOf, isRecord } from "../shared/guards";
 import type { HintTexts, Locale } from "../shared/locales";
@@ -243,4 +250,39 @@ export function switchHostRole(
     body: input,
     retry: 0,
   });
+}
+
+/** GM：写真のページを公開する。同じゲームで公開し直すと、同じ番号のページを作り直す。 */
+export async function publishAlbum(
+  code: string,
+  token: string,
+  input: PublishAlbum,
+): Promise<AlbumPageRef> {
+  const res: unknown = await fetch("/api/rooms/:code/album", {
+    method: "POST",
+    params: { code },
+    headers: auth(token),
+    body: input,
+    retry: 0,
+  });
+  return v.parse(AlbumPageRefSchema, res);
+}
+
+/** GM：公開した写真のページを消す。 */
+export async function unpublishAlbum(code: string, token: string, gameId: string): Promise<void> {
+  await fetch("/api/rooms/:code/album", {
+    method: "DELETE",
+    params: { code },
+    headers: auth(token),
+    body: { gameId },
+    retry: 0,
+  });
+}
+
+const AlbumResponseSchema = v.object({ album: v.nullable(AlbumPageSchema) });
+
+/** 公開された写真のページの中身。無い、または期限が切れていれば null。 */
+export async function readAlbum(id: string): Promise<AlbumPage | null> {
+  const res: unknown = await fetch("/api/albums/:id", { params: { id }, retry: 0 });
+  return v.parse(AlbumResponseSchema, res).album;
 }

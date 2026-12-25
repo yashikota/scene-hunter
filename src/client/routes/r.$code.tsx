@@ -3,6 +3,7 @@ import { useState } from "react";
 import { m } from "../paraglide/messages";
 import { isRoomFound, joinAndSave, loadMe } from "../game/membership";
 import { useRoom } from "../game/useRoom";
+import { useRoomPhotos, type RoomPhotos } from "../photo/useRoomPhotos";
 import { Connecting } from "../screens/Connecting";
 import { Disconnected } from "../screens/Disconnected";
 import { Dissolved } from "../screens/Dissolved";
@@ -74,9 +75,10 @@ function UnsupportedRoute() {
 
 function RoomScreen({ code }: { code: string }) {
   const room = useRoom(code);
+  const roomPhotos = useRoomPhotos(code, room);
   return (
     <>
-      <RoomView room={room} code={code} />
+      <RoomView room={room} code={code} roomPhotos={roomPhotos} />
       {room.reconnecting && (
         <div role="status" className="sh-reconnecting">
           {m.reconnecting()}
@@ -86,7 +88,15 @@ function RoomScreen({ code }: { code: string }) {
   );
 }
 
-function RoomView({ room, code }: { room: ReturnType<typeof useRoom>; code: string }) {
+function RoomView({
+  room,
+  code,
+  roomPhotos,
+}: {
+  room: ReturnType<typeof useRoom>;
+  code: string;
+  roomPhotos: RoomPhotos | null;
+}) {
   const { view, actions } = room;
   if (room.status) {
     return (
@@ -120,7 +130,7 @@ function RoomView({ room, code }: { room: ReturnType<typeof useRoom>; code: stri
     view.phase !== "connecting" &&
     view.phase !== "dissolved"
   )
-    return <Admin room={room} code={code} />;
+    return <Admin room={room} code={code} roomPhotos={roomPhotos} />;
   switch (view.phase) {
     case "connecting":
       return <Connecting />;
@@ -139,6 +149,7 @@ function RoomView({ room, code }: { room: ReturnType<typeof useRoom>; code: stri
           onDissolve={() => void actions.dissolve()}
           onRename={actions.rename}
           language={{ locale: room.locale, onLocale: actions.setLocale }}
+          roomPhotos={roomPhotos}
         />
       ) : (
         <LobbyPlayer
@@ -152,6 +163,7 @@ function RoomView({ room, code }: { room: ReturnType<typeof useRoom>; code: stri
           onLeave={() => void actions.leave()}
           onRename={actions.rename}
           language={{ locale: room.locale, onLocale: actions.setLocale }}
+          roomPhotos={roomPhotos}
         />
       );
     case "dissolved":
@@ -165,7 +177,7 @@ function RoomView({ room, code }: { room: ReturnType<typeof useRoom>; code: stri
     case "picking":
     case "reveal":
     case "final":
-      return <ResultsScreen room={room} code={code} />;
+      return <ResultsScreen room={room} code={code} roomPhotos={roomPhotos} />;
     default:
       return <Connecting />;
   }

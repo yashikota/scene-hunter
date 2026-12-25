@@ -5,10 +5,12 @@ import { isLocale, LOCALE_NAMES, LOCALES, type Locale } from "../../shared/local
 import type { Total } from "../../shared/protocol";
 import type { RoundScore } from "../../shared/scoring";
 import { switchLocale } from "../ui/locale";
+import { AlbumPage } from "../screens/AlbumPage";
 import { CameraBlocked } from "../screens/CameraBlocked";
 import { Connecting } from "../screens/Connecting";
 import { Disconnected } from "../screens/Disconnected";
 import { Dissolved } from "../screens/Dissolved";
+import type { Album } from "../photo/album";
 import { Final } from "../screens/Final";
 import { GmTurn } from "../screens/GmTurn";
 import { GmTurnPlayer } from "../screens/GmTurnPlayer";
@@ -98,6 +100,28 @@ const members = (n: number) =>
   }));
 const FEW = members(4);
 const MANY = members(59); // GM と合わせて 60 人
+const ALBUM: Album = {
+  gameId: "g",
+  rounds: [1, 2, 3].map((round) => ({
+    round,
+    topicUrl: gmPhoto(),
+    photos: FEW.map((p, i) => ({
+      label: p.label,
+      url: playerPhoto(i),
+      rank: i < 3 ? i + 1 : null,
+      mine: i === 1,
+    })),
+  })),
+};
+const samplePage = () =>
+  Promise.resolve({
+    expiresAt: Date.now() + 7 * 24 * 3600 * 1000,
+    rounds: ALBUM.rounds.map((r) => ({
+      round: r.round,
+      topicUrl: r.topicUrl,
+      photos: r.photos.map((p) => ({ url: p.url, name: p.label, rank: p.rank })),
+    })),
+  });
 
 /** お題（夕方の湖と山、水辺の赤い小屋）に合わせた 5 つのヒント。下ほどくわしい。 */
 const HINTS: Record<Locale, string[]> = {
@@ -511,6 +535,14 @@ const ENTRIES: Entry[] = [
         players={members(8)}
         mePid={ROOM ? "p1" : "p6"}
         isGm={isGm}
+        // LP と PV の撮影では出さない（公開している画像と揃えておく）
+        roomPhotos={
+          SAMPLE
+            ? null
+            : isGm
+              ? { album: ALBUM, publishing: { publish: never, unpublish: never } }
+              : { album: ALBUM }
+        }
         onBackToLobby={noop}
         onLeave={noop}
       />
@@ -528,6 +560,12 @@ const ENTRIES: Entry[] = [
         me={{ rank: 2, total: 1520 }}
         onLeave={noop}
       />
+    ),
+  },
+  {
+    id: "album",
+    render: () => (
+      <AlbumPage id="0123456789abcdef0123456789abcdef" load={samplePage} onTop={noop} />
     ),
   },
   { id: "dissolved", render: () => <Dissolved code={CODE} onLeave={noop} /> },
