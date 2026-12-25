@@ -49,7 +49,7 @@ const SAFARIDRIVER_PORT = 4444;
 
 /**
  * 選べるブラウザ。SH_E2E_PROJECTS にカンマ区切りで名前を並べると、1 回の実行で同じ relay と dev サーバーを
- * 共有して、ブラウザごとに 1 つのワーカーで並べて流す（部屋が別なので互いに干渉しない）。省略すると chromium だけ。
+ * 共有して、ブラウザごとに 1 つのワーカーで並べて流す（部屋が別なので互いに干渉しない。RUN_AFTER にあるものは順に流す）。省略すると chromium だけ。
  * metadata.device が android のプロジェクトでは、プレイヤーをスマホとして開く（tests/e2e/helpers.ts）。
  */
 const PROJECTS: Record<string, Project> = {
@@ -77,6 +77,12 @@ const PROJECTS: Record<string, Project> = {
   // safaridriver（W3C WebDriver）で操作する。前もって `sudo safaridriver --enable` が要る。
   safari: { testDir: "tests/safari", testMatch: "*.spec.ts" },
 };
+
+/**
+ * 一緒に選んだときに、終わるのを待ってから始めるプロジェクト。3 コアの macOS ランナーで Safari の重いテスト（長時間の通信と
+ * 3 つのタブのゲーム）と WebKit のゲームを同時に動かすと、WebKit の MoQ も HTTP もまとめて時間切れになる。
+ */
+const RUN_AFTER: Record<string, string[]> = { webkit: ["safari"] };
 
 const selected = (process.env.SH_E2E_PROJECTS ?? "chromium")
   .split(",")
@@ -106,7 +112,11 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: selected.map((name) => ({ name, ...PROJECTS[name] })),
+  projects: selected.map((name) => ({
+    name,
+    ...PROJECTS[name],
+    dependencies: (RUN_AFTER[name] ?? []).filter((d) => selected.includes(d)),
+  })),
   webServer: [
     {
       command: "node scripts/e2e-relay.ts",

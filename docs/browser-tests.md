@@ -14,6 +14,7 @@ OS ごとに 1 台のランナーを使い、手元の Relay と dev サーバ�
 カメラ入力と Cloudflare 専用 API は E2E 用の依存へ置き換える。
 Relay は固定バージョンの OS 別バイナリを SHA-256 で検証する。
 
+macOS では 3 コアを取り合って WebKit の通信が時間切れになるので、`webkit` は `safari` が終わってから流す（`playwright.config.ts` の `RUN_AFTER`）。
 `safari` は Playwright の WebKit ではなく、macOS runner の Safari 本体を safaridriver（W3C WebDriver）で操作する（`tests/safari/*.spec.ts`）。
 Playwright は Safari 本体を動かせないため、テストの実行・サーバー起動・やり直し・レポートは Playwright Test に任せ、ブラウザ操作だけを `tests/safari/webdriver.ts` から WebDriver に送る。
 手元の Relay の自己署名証明書は `serverCertificateHashes`（Safari 26.4 以降）で固定する。
