@@ -147,7 +147,9 @@ for (const { name, drop } of drops) {
       // 1 回のクリックに 10 秒以上かかることもあるので、ターンの始まりからの時間では測らない。
       const waitedFor = Math.max(droppedAt + PRESENCE_TIMEOUT_MS, submittedAt);
       expect(Date.now() - waitedFor).toBeLessThan(PICK_SLACK_MS);
-      await expect(gm.page.locator("button[aria-pressed]:not(.sh-tie)")).toHaveCount(players.length);
+      await expect(gm.page.locator("button[aria-pressed]:not(.sh-tie)")).toHaveCount(
+        players.length,
+      );
       // 出さなかった人の枠にもキャロルは出ない
       await expect(gm.page.getByText("キャロル")).toHaveCount(0);
       for (const p of players) await expect(p.page.getByText("みんなの写真")).toBeVisible();
