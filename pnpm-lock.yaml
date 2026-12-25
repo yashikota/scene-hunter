@@ -245,8 +245,8 @@ importers:
         specifier: ^6.51.0
         version: 6.51.0
       modern-web-guidance:
-        specifier: 1.0.3
-        version: 1.0.3
+        specifier: 1.0.5
+        version: 1.0.5
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -3484,8 +3484,8 @@ packages:
     resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
     engines: {node: 20 || >=22}
 
-  modern-web-guidance@1.0.3:
-    resolution: {integrity: sha512-X9X/4ML15R05w8kYqc29x8h2ctlKqczLQOeTULnPIM5gTpvuYi0shE4jq1NAsMgJmQaZNX/2HAgXpjcjafIOrg==}
+  modern-web-guidance@1.0.5:
+    resolution: {integrity: sha512-/v3qjzCq5qJJT2WfILhMpBGwmkcYTYPW7RiXvdasHzjaAOZyhzdy7aVUb3/PxL43AcT8VJEIDnG1WE6YSyxqfQ==}
     engines: {node: '>=22.0.0', vscode: ^1.90.0}
     hasBin: true
 
@@ -6445,7 +6445,7 @@ snapshots:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
 
-  modern-web-guidance@1.0.3: {}
+  modern-web-guidance@1.0.5: {}
 
   motion-dom@13.5.1:
     dependencies:
