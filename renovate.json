@@ -20,6 +20,12 @@
       "groupName": "tanstack router"
     },
     {
+      "description": "紹介動画の Remotion 関連パッケージは同じ版でそろえる",
+      "matchFileNames": ["video/package.json"],
+      "matchPackageNames": ["remotion", "@remotion/**"],
+      "groupName": "remotion"
+    },
+    {
       "description": "GitHub Actions はまとめて上げる（actions.lock は Renovate が作り直す）",
       "matchManagers": ["github-actions"],
       "groupName": "github actions"

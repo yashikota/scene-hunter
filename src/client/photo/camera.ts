@@ -37,11 +37,28 @@ export async function startCamera(
     if (video.srcObject === stream) video.srcObject = null;
   };
   video.srcObject = stream;
+  // A browser can leave play() pending indefinitely (e.g. when its window
+  // went into the background). Once permission was granted and the stream
+  // acquired, bound this wait and release the track on cancellation. Do not
+  // time out the user's permission prompt above.
+  let interrupt: () => void = () => {};
+  const interrupted = new Promise<CameraError>((resolve) => {
+    interrupt = () => resolve("unavailable");
+  });
+  const timer = setTimeout(interrupt, 15_000);
+  signal?.addEventListener("abort", interrupt, { once: true });
   try {
-    await video.play();
+    const error = await Promise.race([video.play().then(() => null, toCameraError), interrupted]);
+    if (error || signal?.aborted) {
+      stop();
+      return { error: error ?? "unavailable" };
+    }
   } catch (e) {
     stop();
     return { error: toCameraError(e) };
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", interrupt);
   }
   return { stop };
 }
