@@ -1403,3 +1403,81 @@ const EndCard = () => {
     </AbsoluteFill>
   );
 };
+
+/* ---------- サムネイル（pv-thumb） ---------- */
+
+const THUMB_CAST: Actor[] = CAST.map((who) => {
+  const at: Record<string, Where> = {
+    gm: { x: 1480, y: 960, pose: "phone", face: -1 },
+    a: { x: 820, y: 940, pose: "look", face: 1 },
+    b: { x: 1120, y: 820, pose: "shoot", face: 1 },
+    c: { x: 520, y: 960, pose: "think", face: 1 },
+  };
+  const w = at[who.id] ?? { x: 0, y: 0, pose: "stand" };
+  return { ...who, keys: [{ at: 0, x: w.x, y: w.y, pose: w.pose, face: w.face ?? 1 }] };
+});
+
+/** 動画のサムネイル。部屋で写真の場所を探すみんなと、大きな見出し。 */
+export const PvThumb = () => {
+  useFonts("ja", PV_TEXT.title + PV_TEXT.thumb + PV_TEXT.topic + PV_TEXT.tagline);
+  const font = FONTS.ja;
+  const rootStyle: CSSProperties & Record<`--${string}`, string | number> = {
+    background: C.bg,
+    color: C.ink,
+    fontFamily: `'${font.body}', sans-serif`,
+    "--display": `'${font.display}', sans-serif`,
+    "--display-weight": font.displayWeight,
+  };
+  const order = THUMB_CAST.toSorted((p, q) => (p.keys[0]?.y ?? 0) - (q.keys[0]?.y ?? 0));
+  return (
+    <AbsoluteFill style={rootStyle}>
+      <AbsoluteFill style={{ transform: "scale(1.1)", transformOrigin: "60% 70%" }}>
+        <Room style={{ width: "100%", height: "100%" }} />
+        <svg viewBox={`0 0 ${ROOM.w} ${ROOM.h}`} style={{ position: "absolute", inset: 0 }}>
+          {order.map((a) => (
+            <Person key={a.id} actor={a} frame={20} />
+          ))}
+        </svg>
+      </AbsoluteFill>
+      <AbsoluteFill
+        style={{
+          background:
+            "linear-gradient(180deg, rgba(255,243,220,0.85) 0%, rgba(255,243,220,0.6) 38%, rgba(255,243,220,0) 55%)",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          left: 70,
+          top: 70,
+          display: "flex",
+          alignItems: "center",
+          gap: 22,
+        }}
+      >
+        <Img src={staticFile("camera.webp")} style={{ width: 120 }} />
+        <div style={{ ...display, fontSize: 96, lineHeight: 1 }}>{PV_TEXT.title}</div>
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          left: 70,
+          top: 230,
+          ...display,
+          fontSize: 132,
+          lineHeight: 1.18,
+          color: C.ink,
+          WebkitTextStroke: `16px #fff`,
+          paintOrder: "stroke fill",
+          filter: `drop-shadow(8px 8px 0 ${C.accent})`,
+          whiteSpace: "pre-line",
+        }}
+      >
+        {PV_TEXT.thumb}
+      </div>
+      <div style={{ position: "absolute", left: 1500, top: 40, transform: "rotate(5deg)" }}>
+        <Polaroid label={PV_TEXT.topic} width={360} />
+      </div>
+    </AbsoluteFill>
+  );
+};
