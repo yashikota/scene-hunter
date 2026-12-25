@@ -197,6 +197,52 @@ describe("プレイヤーのイベント", () => {
   });
 });
 
+describe("嘘のヒント", () => {
+  const hunting = (lie?: number) =>
+    run(
+      init(),
+      join("a", "en"),
+      { type: "start", gameId: "g", locales: ["ja"] },
+      { type: "gmPhotoUploaded", key: "gm.jpg" },
+      {
+        type: "hintsReady",
+        hints: HINTS,
+        texts: TEXTS,
+        ...(lie === undefined ? {} : { lie }),
+        at: START,
+      },
+      { type: "beginHunt", at: START },
+      { type: "tick", now: START + 61_000 },
+    );
+
+  it("結果が出るまでは、どれが嘘かをイベントにもスナップショットにも載せない", () => {
+    const { state, emit } = hunting(1);
+    expect(state.phase).toBe("picking");
+    expect(state.lie).toBe(1);
+    expect(JSON.stringify(emit)).not.toContain('"lie"');
+    expect(JSON.stringify(snapshotOf(state, START))).not.toContain('"lie"');
+  });
+
+  it("結果で、嘘だったヒントを全言語の文で明かす（まだ出していないヒントでも）", () => {
+    const { state, emit } = run(hunting(4).state, { type: "confirmPicks" });
+    const lie = { index: 4, text: "h4", texts: TEXTS[4] };
+    const ranking = emit.find((e) => e.type === "ranking");
+    expect(ranking).toMatchObject({ lie });
+    expect(state.hintsSent).toBeLessThan(5);
+    const event = v.parse(GmEventSchema, { pid: "gm", seq: 0, epoch: 1, ...ranking });
+    expect(applyEvent(initialView(), event, 0).ranking?.lie).toEqual(lie);
+    const snap = { ...snapshotOf(state, START), pid: "gm", seq: 0, epoch: 1, lastEventSeq: 0 };
+    expect(v.parse(GmSnapshotSchema, snap).ranking?.lie).toEqual(lie);
+  });
+
+  it("次のラウンドに持ち越さず、嘘の番号が無ければ何も明かさない", () => {
+    const next = run(hunting(1).state, { type: "confirmPicks" }, { type: "nextRound" });
+    expect(next.state.lie).toBeUndefined();
+    const { emit } = run(hunting().state, { type: "confirmPicks" });
+    expect(emit.find((e) => e.type === "ranking")).not.toHaveProperty("lie");
+  });
+});
+
 describe("小さな道具", () => {
   it("uniqueLocales は最初に出た順で重なりと未知の値を除く", () => {
     expect(uniqueLocales(["en", undefined, "ja", "en", "xx"])).toEqual(["en", "ja"]);

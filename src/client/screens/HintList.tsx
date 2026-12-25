@@ -8,6 +8,8 @@ export interface HintListProps {
   hints: readonly (string | undefined)[];
   /** 公開済みのヒントの数。 */
   shown: number;
+  /** 嘘のヒントの index。GM の画面にだけ渡し、印を付ける。 */
+  lie?: number | undefined;
   turnStartedLocalAt: number | null;
   /** 画面の時計（useNow）。バーはこの値から計算し、別の時計は持たない。 */
   now: number;
@@ -21,7 +23,7 @@ const at = (sec: number) => `${(sec / HINT_TIMELINE_SEC) * 100}%`;
  * 5 つのヒントの一覧。上に 1 本のバーを置き、30 秒ごとの目盛りで次のヒントが出る時刻を見せる
  * （全部出たらバーは消す）。まだ公開されていないヒントは薄く出し、GM には文言も添える。
  */
-export function HintList({ hints, shown, turnStartedLocalAt, now }: HintListProps) {
+export function HintList({ hints, shown, lie, turnStartedLocalAt, now }: HintListProps) {
   const progress = hintTimeline(turnStartedLocalAt, now);
   return (
     <div className="sh-hint-area">
@@ -76,6 +78,7 @@ export function HintList({ hints, shown, turnStartedLocalAt, now }: HintListProp
               {text !== undefined && (
                 <span className={locked ? "sh-hint-preview" : undefined}>{text}</span>
               )}
+              {i === lie && <span className="sh-hint-lie">{m.lie_badge()}</span>}
             </mo.li>
           );
         })}

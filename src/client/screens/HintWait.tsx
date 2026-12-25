@@ -47,6 +47,11 @@ export function HintWait({
             {m.hint_ready_wait_note()}
           </p>
         )}
+        {!gm && (
+          <p className="sh-sub" style={{ margin: 0, fontSize: 13, fontWeight: 800 }}>
+            {m.lie_notice()}
+          </p>
+        )}
         {gm && (
           <p className="sh-sub" style={{ margin: 0, fontSize: 13 }}>
             {m.keep_screen_on()}
