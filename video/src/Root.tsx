@@ -1,7 +1,7 @@
 import { Composition, staticFile, type CalculateMetadataFunction } from "remotion";
 import { LOCALES } from "./locales";
 import { Promo, type PromoProps } from "./Promo";
-import { Pv, PvPhoto, pvTotalFrames, type PvProps } from "./Pv";
+import { Pv, PvPhoto, PvThumb, pvTotalFrames, type PvProps } from "./Pv";
 import { PV_BEATS } from "./pvScript";
 import { SCENE_IDS } from "./script";
 import { FPS, totalFrames, type VoiceManifest } from "./timeline";
@@ -64,6 +64,15 @@ export const Root = () => (
       durationInFrames={pvTotalFrames(null)}
       defaultProps={{ voice: null }}
       calculateMetadata={withPvVoice}
+    />
+    {/* PV のサムネイル（1920×1080 の静止画） */}
+    <Composition
+      id="pv-thumb"
+      component={PvThumb}
+      width={1920}
+      height={1080}
+      fps={FPS}
+      durationInFrames={1}
     />
     {/* PV のスマホ画面に入れる写真（scripts/pv-photos.ts が 1 枚ずつ書き出す） */}
     <Composition
