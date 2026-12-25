@@ -30,6 +30,28 @@ body {
   gap: 22px;
 }
 
+/*
+ * 高さを画面にちょうど合わせる（撮影の画面）。カメラが残りの高さを使い、ヒントが長いときは一覧の中だけを
+ * スクロールさせて、撮影のボタンをいつも見えるところに残す。横向きなど極端に低い画面では、画面ごとスクロールさせる。
+ */
+.sh-screen--fit {
+  height: 100dvh;
+  min-height: 440px;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  gap: 10px;
+}
+.sh-screen--fit > * {
+  flex-shrink: 0;
+}
+.sh-screen--fit > .sh-camera {
+  flex: 1 1 0;
+  min-height: 150px;
+}
+.sh-screen--fit > .sh-hint-area {
+  flex-shrink: 1;
+  min-height: 0;
+}
+
 .sh-display {
   margin: 0;
   font-family: var(--font-display), sans-serif;
@@ -465,6 +487,77 @@ body {
   flex-direction: column;
   gap: 8px;
 }
+.sh-hint-area--compact .sh-hints {
+  gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sh-hint-area--compact .sh-hint {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  line-height: 1.35;
+}
+
+/* 全員が提出した後の、締め切りまでの秒数。 */
+.sh-closing {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: var(--color-gold);
+  border: var(--border);
+  border-radius: var(--radius-sm);
+}
+
+/* 撮り直し中の帯：今の提出の写真、撮り直し中であること、やめるボタン。 */
+.sh-redo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  background: var(--color-gold);
+  border: var(--border);
+  border-radius: var(--radius-sm);
+}
+.sh-redo img {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border: var(--border);
+  border-radius: 8px;
+}
+.sh-redo p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.sh-redo strong {
+  font-size: 14px;
+}
+/* 撮り直しの条件（減点と残りの回数）。 */
+.sh-redo-terms {
+  font-size: 12px;
+  text-align: center;
+}
+.sh-redo-terms p {
+  margin: 0;
+}
+.sh-redo-terms p:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 14px;
+  font-size: 14px;
+}
+
 /* ヒントの公開の 1 本のバー。30 秒ごとの目盛りと、その下に秒数を置く。 */
 .sh-timeline {
   display: flex;

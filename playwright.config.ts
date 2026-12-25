@@ -93,7 +93,7 @@ export default defineConfig({
   workers: selected.length,
   fullyParallel: false,
   // 1 台でブラウザを並べると（特に 3 コアの macOS ランナー）1 つずつより遅くなるので、余裕を持たせる
-  timeout: selected.length > 1 ? 300_000 : 180_000,
+  timeout: selected.length > 1 ? 300_000 : 240_000,
   expect: { timeout: selected.length > 1 ? 30_000 : 15_000 },
   retries: ci ? 1 : 0,
   // CI では 2 回目に通った（不安定な）テストも失敗にする。retries は記録を残すために使う

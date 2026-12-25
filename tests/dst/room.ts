@@ -561,6 +561,8 @@ export class Room {
       plan.done = 1;
       p.send({ type: "shutter", round: v.round, hash: `h1-${slot.pid}` });
       p.send({ type: "submit", round: v.round, key: photo(1) });
+      // 出し直すつもりの人は、撮り直しの画面に入る（GM は全員が出していても待つ）
+      if (plan.resubmitAt !== undefined) p.send({ type: "redo", round: v.round, active: true });
     } else if (plan.done === 1 && plan.resubmitAt !== undefined && Date.now() >= plan.resubmitAt) {
       plan.done = 2;
       p.send({ type: "shutter", round: v.round, hash: `h2-${slot.pid}` });

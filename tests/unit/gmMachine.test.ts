@@ -14,6 +14,7 @@ import {
   PlayerEventSchema,
   type GmEventBody,
 } from "../../src/shared/protocol";
+import { CLOSING_GRACE_MS } from "../../src/shared/scoring";
 import { gmStateKey } from "../../src/client/storageKeys";
 
 const T = 60_000;
@@ -69,6 +70,12 @@ const shutterAndSubmit = (pid: string, dt: number, round = 1): GmAction[] => [
   { type: "submit", round, pid, key: keyOf(pid, round), at: START + dt + 1000 },
 ];
 
+/** 全員が提出した後の締め切りを待つ（START から dt の tick で締め切りが決まり、猶予を過ぎた tick で終わる）。 */
+const closeTurn = (dt: number): GmAction[] => [
+  { type: "tick", now: START + dt },
+  { type: "tick", now: START + dt + CLOSING_GRACE_MS },
+];
+
 /** a, b, c が提出し終えて picking に入った状態。 */
 const inPicking = () =>
   run(
@@ -76,6 +83,7 @@ const inPicking = () =>
     ...shutterAndSubmit("a", 6000),
     ...shutterAndSubmit("b", 12000),
     ...shutterAndSubmit("c", 30000),
+    ...closeTurn(31000),
   ).state;
 
 describe("ターンの進行", () => {
@@ -236,6 +244,7 @@ describe("shutter と submit", () => {
       inPlayerTurn(["__proto__", "b"]),
       ...shutterAndSubmit("__proto__", 6000),
       ...shutterAndSubmit("b", 8000),
+      ...closeTurn(9000),
       { type: "togglePick", pid: "__proto__" },
       { type: "confirmPicks" },
       { type: "nextRound" },
@@ -279,15 +288,26 @@ describe("shutter と submit", () => {
     expect(r.emit).toEqual([{ type: "submitted", pids: ["b"], resubmits: {} }]);
   });
 
-  it("全員が submit したら T を待たずに picking へ", () => {
-    let r = run(inPlayerTurn(), ...shutterAndSubmit("a", 6000));
+  it("全員が submit したら、T を待たずに、猶予を置いて picking へ", () => {
+    let r = run(inPlayerTurn(), ...shutterAndSubmit("a", 6000), ...shutterAndSubmit("b", 8000));
     expect(r.state.phase).toBe("playerTurn");
-    r = run(r.state, ...shutterAndSubmit("b", 8000));
+    r = run(r.state, { type: "tick", now: START + 9000 });
+    expect(r.emit).toEqual([{ type: "closing", round: 1, inMs: CLOSING_GRACE_MS, redoing: [] }]);
+    expect(snapshotOf(r.state, START + 10000).closingInMs).toBe(CLOSING_GRACE_MS - 1000);
+    r = run(r.state, { type: "tick", now: START + 9000 + CLOSING_GRACE_MS - 1 });
+    expect(r.state.phase).toBe("playerTurn");
+    expect(r.emit).toEqual([]);
+    r = run(r.state, { type: "tick", now: START + 9000 + CLOSING_GRACE_MS });
     expect(r.state.phase).toBe("picking");
-    expect(r.emit).toEqual([
-      { type: "submitted", pids: ["a", "b"], resubmits: {} },
-      { type: "picking", round: 1 },
-    ]);
+    expect(r.emit).toEqual([{ type: "picking", round: 1 }]);
+  });
+
+  it("猶予は制限時間を延ばさない", () => {
+    const r = run(inPlayerTurn(), ...shutterAndSubmit("a", 6000), ...shutterAndSubmit("b", 54000), {
+      type: "tick",
+      now: START + 55000,
+    });
+    expect(r.state.closingAt).toBe(START + T);
   });
 
   it("T を過ぎた tick で picking へ", () => {
@@ -375,7 +395,12 @@ describe("出し直し", () => {
 
   it("出し直した人の得点は 1 回ごとに 100 点減る", () => {
     let s = run(aSubmitted(), ...retake("a", 20000, 1), ...retake("a", 30000, 2)).state;
-    s = run(s, ...shutterAndSubmit("b", 40000), ...shutterAndSubmit("c", 50000)).state;
+    s = run(
+      s,
+      ...shutterAndSubmit("b", 40000),
+      ...shutterAndSubmit("c", 42000),
+      ...closeTurn(43000),
+    ).state;
     expect(s.phase).toBe("picking");
     s = run(
       s,
@@ -388,6 +413,66 @@ describe("出し直し", () => {
     expect(a.multiplier).toBe(0.75);
     expect(a.penalty).toBe(200);
     expect(a.points).toBe(750 - 200);
+  });
+
+  /** a と b だけの部屋で、最後の b まで提出した状態。 */
+  const allIn = () =>
+    run(inPlayerTurn(), ...shutterAndSubmit("a", 6000), ...shutterAndSubmit("b", 8000), {
+      type: "tick",
+      now: START + 9000,
+    }).state;
+  const redo = (pid: string, active = true): GmAction => ({ type: "redo", round: 1, pid, active });
+
+  it("最後に提出した人も撮り直せる：撮り直し中は締め切らず、出し直したら猶予を数え直す", () => {
+    let r = run(allIn(), redo("b"));
+    expect(r.emit).toEqual([{ type: "closing", round: 1, inMs: null, redoing: ["b"] }]);
+    r = run(r.state, { type: "tick", now: START + 29999 });
+    expect(r.state.phase).toBe("playerTurn");
+    r = run(r.state, ...retake("b", 30000, 1));
+    expect(r.state.redoing).toEqual([]);
+    expect(r.emit).toEqual([
+      expect.objectContaining({ type: "submitted", resubmits: { b: 1 } }),
+      { type: "closing", round: 1, inMs: null, redoing: [] },
+    ]);
+    r = run(r.state, { type: "tick", now: START + 31000 });
+    expect(r.state.closingAt).toBe(START + 31000 + CLOSING_GRACE_MS);
+    expect(run(r.state, ...closeTurn(31000)).state.phase).toBe("picking");
+  });
+
+  it("撮り直しをやめるか、撮り直し中の人が居なくなると、締め切りを数え直す", () => {
+    const s = run(allIn(), redo("b")).state;
+    for (const stop of [
+      redo("b", false),
+      { type: "playerLeft", pid: "b" } as const,
+      { type: "presence", pid: "b", active: false } as const,
+    ]) {
+      const r = run(s, stop, ...closeTurn(20000));
+      expect(r.state.phase).toBe("picking");
+    }
+  });
+
+  it("撮り直し中のまま時間切れになったら、前の提出で picking へ", () => {
+    const r = run(allIn(), redo("b"), { type: "tick", now: START + T + 1 });
+    expect(r.state.phase).toBe("picking");
+    expect(r.state.submissions.b?.key).toBe(keyOf("b"));
+    expect(r.state.redoing).toEqual([]);
+  });
+
+  it("撮り直しの知らせは、提出していない人、使い切った人、古いラウンドからは受け付けない", () => {
+    const s = aSubmitted();
+    expect(gmReduce(s, redo("b")).state).toBe(s);
+    expect(gmReduce(s, { type: "redo", round: 2, pid: "a", active: true }).state).toBe(s);
+    const used = run(s, ...retake("a", 20000, 1), ...retake("a", 30000, 2)).state;
+    expect(gmReduce(used, redo("a")).state).toBe(used);
+  });
+
+  it("全員が撮り直しを使い切っていたら、猶予を置かずに picking へ", () => {
+    const r = run(
+      allIn(),
+      ...["a", "b"].flatMap((pid) => [...retake(pid, 20000, 1), ...retake(pid, 22000, 2)]),
+      { type: "tick", now: START + 23000 },
+    );
+    expect(r.state.phase).toBe("picking");
   });
 
   it("1 枚も選ばずに決めると全員ハズレ（全員 0 点）", () => {
@@ -403,7 +488,7 @@ describe("途中参加と名前", () => {
     expect(r.state.players.late).toBeDefined();
     r = run(r.state, { type: "shutter", round: 1, pid: "late", hash: "x", at: START + 1000 });
     expect(r.state.shutters.late).toBeUndefined();
-    r = run(r.state, ...shutterAndSubmit("a", 2000));
+    r = run(r.state, ...shutterAndSubmit("a", 2000), ...closeTurn(3000));
     expect(r.state.phase).toBe("picking");
 
     r = run(r.state, { type: "togglePick", pid: "a" }, { type: "confirmPicks" });
@@ -680,6 +765,7 @@ describe("選択と得点", () => {
       ...shutterAndSubmit("a", 0, 2),
       ...shutterAndSubmit("b", 60000, 2),
       ...shutterAndSubmit("c", 60000, 2),
+      { type: "tick", now: START + T + 1001 },
       { type: "togglePick", pid: "a" },
       { type: "togglePick", pid: "b" },
       { type: "confirmPicks" },
@@ -915,9 +1001,9 @@ describe("部屋を出た人と、通信が切れた人", () => {
     let r = run(inPlayerTurn(["a", "b", "c"]), ...shutterAndSubmit("a", 6000));
     r = run(r.state, ...shutterAndSubmit("b", 7000));
     expect(r.state.phase).toBe("playerTurn");
-    r = run(r.state, { type: "playerLeft", pid: "c" });
+    r = run(r.state, { type: "playerLeft", pid: "c" }, ...closeTurn(8000));
     expect(r.state.phase).toBe("picking");
-    expect(r.emit).toEqual([{ type: "picking", round: 1 }]);
+    expect(r.emit.map((e) => e.type)).toEqual(["closing", "picking"]);
   });
 
   it("出た人が先に出すと、残りの全員が出した時点で picking へ（出た人の提出は消える）", () => {
@@ -927,7 +1013,12 @@ describe("部屋を出た人と、通信が切れた人", () => {
     });
     expect(r.state.submissions.c).toBeUndefined();
     expect(r.state.phase).toBe("playerTurn");
-    r = run(r.state, ...shutterAndSubmit("a", 6000), ...shutterAndSubmit("b", 7000));
+    r = run(
+      r.state,
+      ...shutterAndSubmit("a", 6000),
+      ...shutterAndSubmit("b", 7000),
+      ...closeTurn(8000),
+    );
     expect(r.state.phase).toBe("picking");
     // 出た人は一覧に left: true で残る（それまでの得点で順位に残すため）
     expect(snapshotOf(r.state, START).players.map((p) => [p.pid, p.left ?? false])).toEqual([
@@ -940,11 +1031,15 @@ describe("部屋を出た人と、通信が切れた人", () => {
   it("away の人は全員提出の判定から外れ、戻ると判定に入る", () => {
     let r = run(inPlayerTurn(["a", "b", "c"]), away("c"), ...shutterAndSubmit("a", 6000));
     expect(r.state.phase).toBe("playerTurn");
-    r = run(r.state, back("c"), ...shutterAndSubmit("b", 7000));
+    r = run(r.state, back("c"), ...shutterAndSubmit("b", 7000), ...closeTurn(8000));
     expect(r.state.phase).toBe("playerTurn"); // c が戻ったので待つ
-    r = run(r.state, away("c"));
-    expect(r.state.phase).toBe("picking"); // c が切れたら待たない
-    expect(r.emit).toEqual([{ type: "picking", round: 1 }]);
+    r = run(r.state, away("c"), { type: "tick", now: START + 25000 });
+    expect(r.emit.map((e) => e.type)).toEqual(["closing"]);
+    // 締め切りまでに c が戻れば、また待つ
+    const again = run(r.state, back("c"), { type: "tick", now: START + 26000 });
+    expect(again.emit).toEqual([{ type: "closing", round: 1, inMs: null, redoing: [] }]);
+    r = run(r.state, { type: "tick", now: START + 25000 + CLOSING_GRACE_MS });
+    expect(r.state.phase).toBe("picking"); // c が切れたままなら待たない
   });
 
   it("全員が away になっても、誰も出していなければターンは時間まで続く", () => {
@@ -975,6 +1070,7 @@ describe("部屋を出た人と、通信が切れた人", () => {
       inPlayerTurn(["a", "b"]),
       ...shutterAndSubmit("a", 6000),
       ...shutterAndSubmit("b", 7000),
+      ...closeTurn(8000),
       { type: "togglePick", pid: "b" },
       { type: "confirmPicks" },
     ).state;
@@ -989,6 +1085,7 @@ describe("部屋を出た人と、通信が切れた人", () => {
       { type: "hintsReady", hints: HINTS, at: START },
       { type: "beginHunt", at: START },
       ...shutterAndSubmit("a", 6000, 2),
+      ...closeTurn(7000),
     ).state;
     expect(s.phase).toBe("picking"); // b は away なので待たない
     s = run(s, { type: "confirmPicks" }).state;
@@ -1037,6 +1134,7 @@ describe("部屋を出た人と、通信が切れた人", () => {
       ...shutterAndSubmit("a", 6000),
       ...shutterAndSubmit("b", 12000),
       ...shutterAndSubmit("c", 30000),
+      ...closeTurn(31000),
       { type: "togglePick", pid: "a" },
       { type: "togglePick", pid: "b" },
       { type: "togglePick", pid: "c" },
@@ -1081,7 +1179,12 @@ describe("部屋を出た人と、通信が切れた人", () => {
     // 出た人の shutter は受け付けない
     s = run(s, { type: "shutter", round: 2, pid: "a", hash: "x", at: START + 1000 }).state;
     expect(s.shutters.a).toBeUndefined();
-    s = run(s, ...shutterAndSubmit("b", 6000, 2), ...shutterAndSubmit("c", 7000, 2)).state;
+    s = run(
+      s,
+      ...shutterAndSubmit("b", 6000, 2),
+      ...shutterAndSubmit("c", 7000, 2),
+      ...closeTurn(8000),
+    ).state;
     expect(s.phase).toBe("picking"); // a を待たない
     s = run(s, { type: "togglePick", pid: "c" }, { type: "confirmPicks" }).state;
     expect(s.players.a!.total).toBe(before);

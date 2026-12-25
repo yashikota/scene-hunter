@@ -1,8 +1,16 @@
 import type { ReactNode } from "react";
 import { m } from "../paraglide/messages";
 
-/** 画面の上端：左に画面の名前（「ROUND 2 / 3」など。無ければアプリのロゴ）、右に部屋の番号や印。 */
-export function TopBar({ left, right }: { left?: ReactNode; right?: ReactNode }) {
+/** 画面の上端：左に画面の名前（「ROUND 2 / 3」など。無ければアプリのロゴ）、右に部屋の番号や印。間に残り時間も置ける。 */
+export function TopBar({
+  left,
+  center,
+  right,
+}: {
+  left?: ReactNode;
+  center?: ReactNode;
+  right?: ReactNode;
+}) {
   return (
     <header className="sh-topbar">
       {left === undefined ? (
@@ -13,6 +21,7 @@ export function TopBar({ left, right }: { left?: ReactNode; right?: ReactNode })
       ) : (
         <span>{left}</span>
       )}
+      {center}
       {right}
     </header>
   );

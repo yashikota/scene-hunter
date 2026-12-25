@@ -9,13 +9,16 @@ import {
   joinByCode,
   joinByLink,
   newPerson,
+  CLOSED_TIMEOUT_MS,
+  playerResubmit,
   playerSubmit,
   type Person,
 } from "./helpers";
 import { PRESENCE_TIMEOUT_MS } from "../../src/client/game/gmEngine";
+import { CLOSING_GRACE_MS } from "../../src/shared/scoring";
 
 // 1 ゲーム（3 ラウンド）を最後まで遊ぶ。GM と 2 人のプレイヤーがそれぞれ別のブラウザで、
-// 手元の moq-relay を通してやり取りする。全員が提出するとターンは時間を待たずに終わる。
+// 手元の moq-relay を通してやり取りする。全員が提出すると、ターンは短い猶予のあと時間を待たずに終わる。
 
 const ROUNDS = 3;
 
@@ -68,8 +71,12 @@ async function playRound(
     await expect(p.page.getByText("e2e hint 1", { exact: false })).toBeVisible();
     await playerSubmit(p);
   }
-  // 全員が出したので、プレイヤーは GM が選ぶのを待つ
-  for (const p of players) await expect(p.page.getByText("みんなの写真")).toBeVisible();
+  // 最後に出した人も、締め切りまでの猶予の間に撮り直して差し替えられる
+  const last = players.at(-1);
+  if (round === 1 && last) await playerResubmit(last);
+  // 全員が出したので、猶予のあと、プレイヤーは GM が選ぶのを待つ
+  for (const p of players)
+    await expect(p.page.getByText("みんなの写真")).toBeVisible({ timeout: CLOSED_TIMEOUT_MS });
 
   // GM：全員が出したので時間を待たずに選ぶ画面へ。上位を選んで決定する
   await focus(gm);
@@ -93,9 +100,9 @@ async function playRound(
 
 /**
  * 待つ理由が無くなってから（抜けた人が通信なしになり、残りの全員が出してから）GM が選ぶ画面に進むまでの猶予。
- * GM の判定は 1 秒ごとで、出したことは 1 往復で届くので、時間切れ（3 分）を待っていればこれを大きく超える。
+ * 全員が出してから CLOSING_GRACE_MS の猶予があり、GM の判定は 1 秒ごとで、出したことは 1 往復で届くので、時間切れ（3 分）を待っていればこれを大きく超える。
  */
-const PICK_SLACK_MS = 15_000;
+const PICK_SLACK_MS = CLOSING_GRACE_MS + 15_000;
 
 // 抜け方は 2 通り：タブを閉じる（pagehide で away が届く）と、黙って途切れる（ping が止まり、GM が 20 秒で away にする）。
 const drops: { name: string; drop(p: Person): Promise<void> }[] = [

@@ -291,7 +291,8 @@ test("本物の Safari の 3 つのタブで部屋を作って入り、3 ラウ�
       }
       for (const p of players) {
         await s.switchTo(p);
-        await s.waitText("みんなの写真");
+        // 全員が提出してから締め切りの猶予（15 秒）がある
+        await s.waitText("みんなの写真", 60_000);
       }
 
       await s.switchTo(gm);

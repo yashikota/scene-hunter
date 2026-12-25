@@ -10,6 +10,7 @@ import * as fc from "fast-check";
 import * as v from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  activeEligiblePids,
   gmReduce,
   initialGmState,
   type GmAction,
@@ -44,7 +45,7 @@ const transfer: TransferCert = {
 /** 状態に依らずに作る操作の種。実行するときに、その時点の状態と時刻に当てはめる。 */
 type Cmd =
   | { k: "join"; who: number; name: number }
-  | { k: "leave" | "away" | "back" | "valid" | "invalid" | "pick"; who: number }
+  | { k: "leave" | "away" | "back" | "redo" | "undo" | "valid" | "invalid" | "pick"; who: number }
   /** 普通に撮って出す人（まだ撮っていなければ撮り、撮っていれば出す）。 */
   | { k: "photo"; who: number }
   | { k: "shutter"; who: number; round: number }
@@ -52,6 +53,8 @@ type Cmd =
   | { k: "wait"; ms: number }
   /** GM の画面の人がゲームを前へ進める（そのフェーズの普通の操作）。これが無いとランダムな列はほとんど進まない。 */
   | { k: "advance" }
+  /** プレイヤーのターンで、まだ出していない誰かが撮るか出す（全員が出していれば tick）。全員提出まで進めるため。 */
+  | { k: "hunt" }
   | {
       k:
         | "start"
@@ -81,7 +84,7 @@ const cmd: fc.Arbitrary<Cmd> = fc.oneof(
   {
     weight: 4,
     arbitrary: fc.record({
-      k: fc.constantFrom("leave", "away", "back", "valid", "invalid", "pick"),
+      k: fc.constantFrom("leave", "away", "back", "redo", "undo", "valid", "invalid", "pick"),
       who,
     }),
   },
@@ -124,6 +127,7 @@ const cmd: fc.Arbitrary<Cmd> = fc.oneof(
     }),
   },
   { weight: 12, arbitrary: fc.constant({ k: "advance" as const }) },
+  { weight: 12, arbitrary: fc.constant({ k: "hunt" as const }) },
   // 部屋を戻す操作は少なめに（多いと先のフェーズまで進まない）
   {
     weight: 1,
@@ -145,6 +149,17 @@ const room = fc.record({
 /** 「待つ」なら進める時間（それ以外は 0）。 */
 const waitMs = (c: Cmd): number => (c.k === "wait" ? c.ms : 0);
 
+const photoAction = (s: GmState, pid: string, now: number): GmAction =>
+  s.shutters[pid]
+    ? {
+        type: "submit",
+        round: s.round,
+        pid,
+        key: `rooms/${s.room}/${s.gameId}/${s.round}/${pid}-1`,
+        at: now,
+      }
+    : { type: "shutter", round: s.round, pid, hash: "h", at: now };
+
 function toAction(c: Cmd, s: GmState, now: number): GmAction | null {
   const pid = "who" in c ? at(WHO, c.who) : "";
   switch (c.k) {
@@ -162,16 +177,15 @@ function toAction(c: Cmd, s: GmState, now: number): GmAction | null {
       return { type: "photoChecked", pid, valid: false };
     case "pick":
       return { type: "togglePick", pid };
+    case "redo":
+    case "undo":
+      return { type: "redo", round: s.round, pid, active: c.k === "redo" };
+    case "hunt": {
+      const next = activeEligiblePids(s).find((p) => !s.submissions[p]);
+      return next === undefined ? { type: "tick", now } : photoAction(s, next, now);
+    }
     case "photo":
-      return s.shutters[pid]
-        ? {
-            type: "submit",
-            round: s.round,
-            pid,
-            key: `rooms/${s.room}/${s.gameId}/${s.round}/${pid}-1`,
-            at: now,
-          }
-        : { type: "shutter", round: s.round, pid, hash: "h", at: now };
+      return photoAction(s, pid, now);
     case "shutter":
       return { type: "shutter", round: s.round + c.round, pid, hash: "h", at: now };
     case "submit": {

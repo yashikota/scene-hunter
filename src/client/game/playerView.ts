@@ -43,6 +43,10 @@ export interface PlayerView {
   submitted: string[];
   /** 出し直した回数（出し直した人だけ）。 */
   resubmits: Record<string, number>;
+  /** 全員が提出した後、ターンが締め切られる時刻（自分の時計）。決まっていなければ null。 */
+  closingLocalAt: number | null;
+  /** 撮り直し中の人。 */
+  redoing: string[];
   results: Results | null;
   ranking: Ranking | null;
   final: Total[] | null;
@@ -64,6 +68,8 @@ export function initialView(): PlayerView {
     turnStartedLocalAt: null,
     submitted: [],
     resubmits: {},
+    closingLocalAt: null,
+    redoing: [],
     results: null,
     ranking: null,
     final: null,
@@ -127,6 +133,8 @@ function reduce(v: PlayerView, e: GmEvent, localNow: number): PlayerView {
         turnStartedLocalAt: null,
         submitted: [],
         resubmits: {},
+        closingLocalAt: null,
+        redoing: [],
         results: null,
       };
     case "hinting":
@@ -146,6 +154,8 @@ function reduce(v: PlayerView, e: GmEvent, localNow: number): PlayerView {
         turnStartedLocalAt: localNow,
         submitted: [],
         resubmits: {},
+        closingLocalAt: null,
+        redoing: [],
         results: null,
       };
     case "hint":
@@ -153,7 +163,16 @@ function reduce(v: PlayerView, e: GmEvent, localNow: number): PlayerView {
       if (e.round !== v.round || e.index !== v.hints.length) return v;
       return { ...v, hints: [...v.hints, e.text], hintTexts: [...v.hintTexts, e.texts ?? {}] };
     case "picking":
-      return e.round === v.round ? { ...v, phase: "picking" } : v;
+      return e.round === v.round
+        ? { ...v, phase: "picking", closingLocalAt: null, redoing: [] }
+        : v;
+    case "closing":
+      if (e.round !== v.round) return v;
+      return {
+        ...v,
+        closingLocalAt: e.inMs === null ? null : localNow + e.inMs,
+        redoing: e.redoing,
+      };
     case "submitted":
       // pids と resubmits はいまの全員分（出た人の提出は消える）なので、足さずに置き換える
       return { ...v, submitted: [...new Set(e.pids)], resubmits: { ...e.resubmits } };
@@ -162,6 +181,8 @@ function reduce(v: PlayerView, e: GmEvent, localNow: number): PlayerView {
         ...v,
         phase: "picking",
         round: e.round,
+        closingLocalAt: null,
+        redoing: [],
         results: { gmPhotoUrl: e.gmPhotoUrl, photos: e.photos },
       };
     case "ranking":
@@ -204,6 +225,8 @@ export function applySnapshot(v: PlayerView, s: GmSnapshot, localNow: number): P
     turnStartedLocalAt: s.turnElapsedMs === null ? null : localNow - s.turnElapsedMs,
     submitted: s.submitted,
     resubmits: s.resubmits ?? {},
+    closingLocalAt: typeof s.closingInMs === "number" ? localNow + s.closingInMs : null,
+    redoing: s.redoing ?? [],
     results: s.results,
     ranking: s.ranking,
     final: s.final,

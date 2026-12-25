@@ -4,8 +4,9 @@ import { Screen } from "../ui/Screen";
 import { TopBar } from "../ui/TopBar";
 import { useNow } from "../ui/useNow";
 import { HintList } from "./HintList";
+import { ClosingNote } from "./ClosingNote";
 import { TurnClock } from "./TurnClock";
-import { remainingSec } from "./turnTime";
+import { closingSec, remainingSec } from "./turnTime";
 
 export interface PlayerTurnGmProps {
   round: number;
@@ -21,6 +22,10 @@ export interface PlayerTurnGmProps {
   /** GM を除くプレイヤー。 */
   players: readonly { pid: string; label: string; away?: boolean; left?: boolean }[];
   submitted: readonly string[];
+  /** 撮り直し中の人。 */
+  redoing?: readonly string[];
+  /** 全員が提出した後、ターンが締め切られる時刻（端末の時計）。 */
+  closingLocalAt?: number | null;
 }
 
 /** プレイヤーのターン中の GM の画面：お題の写真、出ているヒント、提出状況。 */
@@ -35,6 +40,8 @@ export function PlayerTurnGm(props: PlayerTurnGmProps) {
     photoUrl,
     players,
     submitted,
+    redoing = [],
+    closingLocalAt = null,
   } = props;
   const now = useNow();
   // 数えるのは提出した人と、つながっている人（通信が切れたらしい人は待たない）。
@@ -76,6 +83,7 @@ export function PlayerTurnGm(props: PlayerTurnGmProps) {
           <h1 style={{ fontSize: "inherit", fontWeight: 800, margin: 0 }}>{m.photo_taking()}</h1>
           <TurnClock remaining={remainingSec(turnStartedLocalAt, limitSec, now)} size={28} />
         </div>
+        <ClosingNote seconds={closingSec(closingLocalAt, now)} />
         <p className="sh-sub" style={{ margin: 0, fontSize: 13, textAlign: "center" }}>
           {m.keep_screen_on()}
         </p>
@@ -109,7 +117,9 @@ export function PlayerTurnGm(props: PlayerTurnGmProps) {
                 <span>{p.label}</span>
                 <span style={{ fontSize: 12, marginInlineStart: "0.25em" }}>
                   {ok
-                    ? m.status_submitted()
+                    ? redoing.includes(p.pid)
+                      ? m.status_redoing()
+                      : m.status_submitted()
                     : p.left
                       ? m.status_left()
                       : p.away

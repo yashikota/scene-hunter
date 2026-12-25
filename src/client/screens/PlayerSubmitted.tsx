@@ -1,3 +1,4 @@
+import { useId } from "react";
 import * as mo from "motion/react-m";
 import { m } from "../paraglide/messages";
 import { Button } from "../ui/Button";
@@ -7,6 +8,7 @@ import { Screen } from "../ui/Screen";
 import { TopBar } from "../ui/TopBar";
 import { useNow } from "../ui/useNow";
 import { HintList } from "./HintList";
+import { ClosingNote } from "./ClosingNote";
 import { TurnClock } from "./TurnClock";
 import { remainingSec } from "./turnTime";
 
@@ -25,6 +27,10 @@ export interface PlayerSubmittedProps {
   resubmitsLeft?: number | undefined;
   /** 出し直し 1 回あたりの減点。 */
   penalty?: number | undefined;
+  /** 全員が提出した後、締め切りまでの秒数。決まっていなければ null。 */
+  closingIn?: number | null;
+  /** ほかの人が撮り直し中で、その人を待っている。 */
+  othersRedoing?: boolean;
   /** 出し直す（撮り直す）。出し直せないとき（回数切れ、時間切れ）は undefined。 */
   onResubmit?: (() => void) | undefined;
 }
@@ -44,8 +50,11 @@ export function PlayerSubmitted({
   hints = [],
   resubmitsLeft = 0,
   penalty = 0,
+  closingIn = null,
+  othersRedoing = false,
   onResubmit,
 }: PlayerSubmittedProps) {
+  const noteId = useId();
   const now = useNow();
   const remaining = remainingSec(startedAt, limitSec, now);
   return (
@@ -74,15 +83,16 @@ export function PlayerSubmitted({
           {m.sent_title()}
         </h1>
       </div>
+      <ClosingNote seconds={closingIn} />
       <mo.div
         initial={{ y: -40, rotate: -8, opacity: 0 }}
-        animate={{ y: 0, rotate: -1.5, opacity: 1 }}
+        animate={{ y: 0, rotate: 0, opacity: 1 }}
         transition={{ type: "spring", stiffness: 260, damping: 15, delay: 0.1 }}
       >
         <Card raised style={{ display: "flex", flexDirection: "column", gap: 10, padding: 12 }}>
           <div
             style={{
-              aspectRatio: "4 / 3",
+              aspectRatio: "16 / 10",
               borderRadius: "var(--radius-sm)",
               border: "var(--border)",
               background: "var(--color-bg)",
@@ -104,22 +114,33 @@ export function PlayerSubmitted({
               </span>
             )}
           </div>
+          {onResubmit ? (
+            <>
+              <Button
+                variant={closingIn === null ? "secondary" : "primary"}
+                disabled={closingIn === 0}
+                aria-describedby={noteId}
+                onClick={onResubmit}
+              >
+                {m.resubmit_button()}
+              </Button>
+              <div id={noteId} className="sh-redo-terms">
+                <p>
+                  <strong>{m.resubmit_cost({ penalty })}</strong>
+                  <strong>{m.resubmit_left({ count: resubmitsLeft })}</strong>
+                </p>
+                <p className="sh-sub">{m.resubmit_note()}</p>
+              </div>
+            </>
+          ) : (
+            resubmitsLeft === 0 && (
+              <p className="sh-sub" style={{ margin: 0, fontSize: 13, textAlign: "center" }}>
+                {m.resubmit_used_up()}
+              </p>
+            )
+          )}
         </Card>
       </mo.div>
-      {onResubmit && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <Button onClick={onResubmit}>{m.resubmit_button({ penalty })}</Button>
-          <span className="sh-sub" style={{ fontSize: 12, textAlign: "center" }}>
-            {m.resubmit_left({ count: resubmitsLeft })}
-          </span>
-        </div>
-      )}
-      <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <h2 className="sh-display" style={{ fontSize: 17 }}>
-          {m.hints_heading()}
-        </h2>
-        <HintList hints={hints} shown={hints.length} turnStartedLocalAt={startedAt} now={now} />
-      </section>
       <Card style={{ display: "flex", flexDirection: "column", gap: 8, padding: "12px 16px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 800 }}>
           <span>{m.everyone_submitted()}</span>
@@ -131,7 +152,24 @@ export function PlayerSubmitted({
           max={Math.max(total, 1)}
           value={submitted}
         />
+        {othersRedoing && (
+          <p role="status" className="sh-sub" style={{ margin: 0, fontSize: 13 }}>
+            {m.waiting_redo()}
+          </p>
+        )}
       </Card>
+      <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <h2 className="sh-display" style={{ fontSize: 17 }}>
+          {m.hints_heading()}
+        </h2>
+        <HintList
+          hints={hints}
+          shown={hints.length}
+          turnStartedLocalAt={startedAt}
+          now={now}
+          compact
+        />
+      </section>
     </Screen>
   );
 }

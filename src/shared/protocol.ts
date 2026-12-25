@@ -100,6 +100,14 @@ export const GmEventSchema = v.variant("type", [
     /** 出し直した回数（出し直した人だけ）。古い GM からは届かない。 */
     resubmits: v.optional(v.record(v.string(), nonNegInt)),
   }),
+  /** 全員が提出した後の締め切り（あと inMs ミリ秒。決まっていなければ null）と、撮り直し中の人。 */
+  v.object({
+    ...gm,
+    type: v.literal("closing"),
+    round,
+    inMs: v.nullable(v.number()),
+    redoing: v.array(pid),
+  }),
   v.object({
     ...gm,
     type: v.literal("results"),
@@ -154,6 +162,10 @@ export const GmSnapshotSchema = v.object({
   submitted: v.array(pid),
   /** 出し直した回数（出し直した人だけ）。古い GM からは届かない。 */
   resubmits: v.optional(v.record(v.string(), nonNegInt)),
+  /** 全員が提出した後、締め切りまでのミリ秒（決まっていなければ null）。古い GM からは届かない。 */
+  closingInMs: v.optional(v.nullable(v.number())),
+  /** 撮り直し中の人。古い GM からは届かない。 */
+  redoing: v.optional(v.array(pid)),
   results: v.nullable(v.object({ gmPhotoUrl: v.string(), photos: v.array(ResultPhotoSchema) })),
   /** 直近の ranking。round でどのラウンドの結果か分かる。 */
   ranking: v.nullable(
@@ -187,6 +199,8 @@ export const PlayerEventSchema = v.variant("type", [
   }),
   v.object({ ...player, type: v.literal("shutter"), round, hash: v.string() }),
   v.object({ ...player, type: v.literal("submit"), round, key: v.string() }),
+  /** 提出した後に、撮り直しを始めたか、やめた。GM は撮り直し中の人が居る間、ターンを終えない。 */
+  v.object({ ...player, type: v.literal("redo"), round, active: v.boolean() }),
   v.object({ ...player, type: v.literal("resync") }),
   /** 生きている知らせ。GM はこれを含むメッセージが途切れた人を away にする。 */
   v.object({ ...player, type: v.literal("ping") }),
