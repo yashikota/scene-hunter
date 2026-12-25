@@ -29,9 +29,9 @@ export async function start(seed: number, opts: RunOptions = {}) {
       severs--;
     };
   }
-  const dispose = () => {
+  const dispose = async () => {
     room.close();
-    sim.uninstall();
+    await sim.uninstall();
   };
   return { sim, room, dispose };
 }

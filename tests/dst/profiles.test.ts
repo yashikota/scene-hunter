@@ -26,7 +26,7 @@ for (const profile of PROFILES.filter((p) => !only || p.name.includes(only))) {
       } finally {
         if (process.env.SH_DST_DUMP)
           (await import("node:fs")).writeFileSync(process.env.SH_DST_DUMP, room.log.join("\n"));
-        room.dispose();
+        await room.dispose();
       }
     });
   });

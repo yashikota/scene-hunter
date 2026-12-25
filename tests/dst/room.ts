@@ -710,10 +710,10 @@ export class Room {
     }
   }
 
-  dispose(): void {
+  async dispose(): Promise<void> {
     this.gm?.close();
     for (const s of this.slots.values()) s.engine?.close();
     this.relay.close();
-    this.sim.uninstall();
+    await this.sim.uninstall();
   }
 }

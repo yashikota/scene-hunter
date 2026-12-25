@@ -338,10 +338,16 @@ describe("ゲームの流れ（PBT）", { timeout: 600_000 }, () => {
           for (const e of step.emit) events.add(e.type);
         }
         // 最初から：イベントだけで作った画面 ＝ 最後のスナップショットの画面
+        // 締め切りを過ぎてまだ tick が来ていない間、スナップショットの残りは 0 秒で止まる（どちらの画面でも「残り 0 秒」）
+        const { closingLocalAt } = view;
+        const seen = {
+          ...view,
+          closingLocalAt: closingLocalAt === null ? null : Math.max(now, closingLocalAt),
+        };
         const want = s.dissolved
-          ? project({ ...view, phase: "dissolved" })
+          ? project({ ...seen, phase: "dissolved" })
           : project(snapView(s, now, 0));
-        expect(project(view)).toEqual(want);
+        expect(project(seen)).toEqual(want);
       }),
       params,
     );
