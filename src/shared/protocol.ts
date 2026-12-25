@@ -65,6 +65,16 @@ const gm = { pid, seq: nonNegInt, epoch };
 /** 1 つのヒントの、言語ごとの文（キーは Locale）。知らないキーは受け手が無視する。 */
 const HintTextsSchema = v.record(v.string(), v.string());
 
+/** 嘘だったヒント。答えになるので、ラウンドの結果（ranking）でだけ伝える。 */
+export const LieSchema = v.object({
+  index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(4)),
+  /** ゲームの言語一覧の先頭の言語の文。 */
+  text: v.string(),
+  /** 言語ごとの同じ文。1 言語だけのゲームでは無い。 */
+  texts: v.optional(HintTextsSchema),
+});
+export type Lie = v.InferOutput<typeof LieSchema>;
+
 export const GmEventSchema = v.variant("type", [
   v.object({
     ...gm,
@@ -121,6 +131,8 @@ export const GmEventSchema = v.variant("type", [
     round,
     scores: v.array(RoundScoreSchema),
     totals: v.array(TotalSchema),
+    /** 古い GM からは届かない。 */
+    lie: v.optional(LieSchema),
   }),
   v.object({ ...gm, type: v.literal("final"), totals: v.array(TotalSchema) }),
   v.object({ ...gm, type: v.literal("transfer"), transfer: TransferCertSchema }),
@@ -169,7 +181,12 @@ export const GmSnapshotSchema = v.object({
   results: v.nullable(v.object({ gmPhotoUrl: v.string(), photos: v.array(ResultPhotoSchema) })),
   /** 直近の ranking。round でどのラウンドの結果か分かる。 */
   ranking: v.nullable(
-    v.object({ round, scores: v.array(RoundScoreSchema), totals: v.array(TotalSchema) }),
+    v.object({
+      round,
+      scores: v.array(RoundScoreSchema),
+      totals: v.array(TotalSchema),
+      lie: v.optional(LieSchema),
+    }),
   ),
   final: v.nullable(v.array(TotalSchema)),
 });

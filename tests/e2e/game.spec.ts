@@ -46,6 +46,30 @@ test("部屋を作り、番号とリンクで 2 人が入り、3 ラウンド遊
       await expect(p.page.getByRole("heading", { name: "最終結果" })).toBeVisible();
       await expect(p.page.getByRole("listitem").filter({ hasText: "1 位" }).first()).toBeVisible();
     }
+    // 部屋にいた人は、全ラウンドの写真を保存できる（お題 3 枚と、2 人の 3 ラウンドぶん）
+    await alice.page.getByRole("button", { name: "写真を保存" }).click();
+    await expect(alice.page.getByText("9 枚の写真を保存できます")).toBeVisible();
+    const download = alice.page.waitForEvent("download");
+    await alice.page.getByRole("button", { name: "ZIP でダウンロード" }).click();
+    expect((await download).suggestedFilename()).toBe(`scene-hunter-${code}.zip`);
+    await alice.page.getByRole("button", { name: "閉じる" }).click();
+    // GM が公開したページは、部屋に入っていない人もリンクから見られ、GM が消すと見られなくなる
+    await gm.page.getByRole("button", { name: "写真を保存・公開" }).click();
+    await gm.page.getByRole("button", { name: "写真のページを公開する" }).click();
+    const link = await gm.page.getByLabel("写真のページ", { exact: true }).inputValue();
+    const visitor = await newPerson(browser, "見る人");
+    try {
+      await visitor.page.goto(link);
+      await expect(visitor.page.getByRole("heading", { name: "みんなの写真" })).toBeVisible();
+      await expect(visitor.page.getByRole("listitem").filter({ hasText: "アリス" })).toHaveCount(3);
+      await gm.page.getByRole("button", { name: "ページを消す" }).click();
+      await expect(gm.page.getByRole("button", { name: "写真のページを公開する" })).toBeVisible();
+      await visitor.page.reload();
+      await expect(visitor.page.getByText("このページは無いか、公開が終わりました")).toBeVisible();
+    } finally {
+      await closeAll([visitor]);
+    }
+    await gm.page.getByRole("button", { name: "閉じる" }).click();
     // GM はロビーに戻せる
     await expect(gm.page.getByRole("button", { name: "ロビーに戻る" })).toBeVisible();
     await expect(alice.page.getByText("GM がロビーに戻すのを待っています")).toBeVisible();

@@ -190,7 +190,12 @@ function reduce(v: PlayerView, e: GmEvent, localNow: number): PlayerView {
         ...v,
         phase: "reveal",
         round: e.round,
-        ranking: { round: e.round, scores: e.scores, totals: e.totals },
+        ranking: {
+          round: e.round,
+          scores: e.scores,
+          totals: e.totals,
+          ...(e.lie ? { lie: e.lie } : {}),
+        },
         players: withTotals(v.players, e.totals),
       };
     case "final":

@@ -33,6 +33,7 @@ const SCREENS = [
   "results-reveal-gm",
   "final",
   "final-gm",
+  "album",
   "disconnected",
   "dissolved",
   "camera-denied",

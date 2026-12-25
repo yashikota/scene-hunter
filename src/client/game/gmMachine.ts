@@ -2,11 +2,13 @@ import type { TransferCert } from "../../shared/cert";
 import * as v from "valibot";
 import { LOCALES, uniqueLocales, type HintTexts, type Locale } from "../../shared/locales";
 import {
+  LieSchema,
   PhaseSchema,
   RoundScoreSchema,
   TotalSchema,
   type GmEventBody,
   type GmSnapshot,
+  type Lie,
   type LobbyPlayer,
   type Phase,
   type Total,
@@ -80,6 +82,8 @@ export const GmStateSchema = v.object({
   hints: v.array(v.string()),
   /** hints と同じ並びの、言語ごとのヒント（1 言語だけのゲームや保存が古ければ無い）。 */
   hintTexts: v.optional(v.array(v.record(v.picklist(LOCALES), v.string()))),
+  /** 嘘のヒントの index（保存が古ければ無い）。プレイヤーには結果が出るまで伝えない。 */
+  lie: v.optional(v.number()),
   /**
    * ゲームを始めたときの参加者の画面の言語の一覧（先頭は GM の言語）。ヒントはこの全言語で作る。
    * ゲームの途中では変えない。ロビーと保存が古ければ無い。
@@ -115,6 +119,7 @@ export const GmStateSchema = v.object({
       round: v.number(),
       scores: v.array(RoundScoreSchema),
       totals: v.array(TotalSchema),
+      lie: v.optional(LieSchema),
     }),
   ),
   /** 解散したら true。以後のアクションはすべて無視する。 */
@@ -137,7 +142,7 @@ export type GmAction =
   /** locales は GM（と Admin）の画面の言語。参加者の言語と合わせてゲームの言語一覧にする。 */
   | { type: "start"; gameId: string; locales?: Locale[] }
   | { type: "gmPhotoUploaded"; key: string }
-  | { type: "hintsReady"; hints: string[]; texts?: HintTexts[]; at: number }
+  | { type: "hintsReady"; hints: string[]; texts?: HintTexts[]; lie?: number; at: number }
   | { type: "hintsFailed" }
   | { type: "retryHints" }
   /** GM が「探しに行く」を押した。ここからプレイヤーのターン（制限時間とヒントの公開）が始まる。 */
@@ -166,6 +171,7 @@ const freshRound = {
   turnStartedAt: null,
   hints: [],
   hintTexts: undefined,
+  lie: undefined,
   hintsSent: 0,
   shutters: {},
   submissions: {},
@@ -335,6 +341,14 @@ function rankTotals(players: Record<string, GmPlayer>, prev: Total[] | undefined
   });
 }
 
+/** 結果で明かす、嘘だったヒント。 */
+function lieOf(s: GmState): Lie | undefined {
+  const text = s.lie === undefined ? undefined : s.hints[s.lie];
+  if (s.lie === undefined || text === undefined) return undefined;
+  const texts = s.hintTexts?.[s.lie];
+  return { index: s.lie, text, ...(texts ? { texts: { ...texts } } : {}) };
+}
+
 function emitDueHints(s: GmState, now: number): GmStep {
   const elapsed = now - (s.turnStartedAt ?? now);
   const emit: GmEventBody[] = [];
@@ -493,6 +507,7 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
         phase: "hintReady",
         hints: [...action.hints],
         hintTexts: texts,
+        lie: action.lie,
         hintsSent: 0,
       };
       return { state: next, emit: [{ type: "hint_ready" }] };
@@ -671,7 +686,8 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
         };
       }
       const totals = rankTotals(players, s.lastRanking?.totals);
-      const lastRanking = { round: s.round, scores, totals };
+      const lie = lieOf(s);
+      const lastRanking = { round: s.round, scores, totals, ...(lie ? { lie } : {}) };
       return {
         state: { ...s, players, phase: "reveal", lastRanking },
         emit: [{ type: "ranking", ...lastRanking }],

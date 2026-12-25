@@ -58,7 +58,17 @@ export default defineConfig({
   inference: {
     bindings: { kv: true, storage: true, ...(e2eDev ? { ai: false } : {}) },
   },
-  ...(command === "dev" ? {} : { routing: { headers: { "/*": SECURITY_HEADERS } } }),
+  ...(command === "dev"
+    ? {}
+    : {
+        routing: {
+          headers: {
+            "/*": SECURITY_HEADERS,
+            // 公開した写真のページは、リンクを知っている人だけのもの。検索に載せない
+            "/a/*": ["X-Robots-Tag: noindex, nofollow, noimageindex"],
+          },
+        },
+      }),
   cloudflare: {
     name: "game",
     // 本番は workers.dev で公開する。preview_urls は Void がデプロイ前の版を確かめるのに使う。

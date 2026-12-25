@@ -15,6 +15,8 @@ export interface PlayerTurnGmProps {
   turnStartedLocalAt: number | null;
   /** GM は 5 つとも知っている。公開済みでないものは「あと N 秒で公開」を添える。 */
   hints: readonly string[];
+  /** 嘘のヒントの index。 */
+  lie?: number | undefined;
   /** 公開済みのヒントの数。 */
   shown: number;
   /** GM が撮った（選んだ）お題の写真。再読み込みなどで手元に無いときは undefined。 */
@@ -36,6 +38,7 @@ export function PlayerTurnGm(props: PlayerTurnGmProps) {
     limitSec,
     turnStartedLocalAt,
     hints,
+    lie,
     shown,
     photoUrl,
     players,
@@ -93,7 +96,13 @@ export function PlayerTurnGm(props: PlayerTurnGmProps) {
         <h2 className="sh-display" style={{ fontSize: 17 }}>
           {m.hints_heading()}
         </h2>
-        <HintList hints={hints} shown={shown} turnStartedLocalAt={turnStartedLocalAt} now={now} />
+        <HintList
+          hints={hints}
+          lie={lie}
+          shown={shown}
+          turnStartedLocalAt={turnStartedLocalAt}
+          now={now}
+        />
       </section>
 
       <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>

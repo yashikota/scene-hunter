@@ -72,6 +72,7 @@ export function TurnScreen({ room, code }: { room: Room; code: string }) {
         <HintReadyGm
           {...common}
           hints={gmHints ?? []}
+          lie={room.gm?.state.lie}
           photoUrl={gmPhotoUrl}
           onBegin={actions.beginHunt}
         />
@@ -85,6 +86,7 @@ export function TurnScreen({ room, code }: { room: Room; code: string }) {
           limitSec={view.limitSec}
           turnStartedLocalAt={view.turnStartedLocalAt}
           hints={gmHints ?? viewHints}
+          lie={room.gm?.state.lie}
           shown={view.hints.length}
           photoUrl={gmPhotoUrl}
           players={others}

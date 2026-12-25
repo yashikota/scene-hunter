@@ -9,6 +9,8 @@ export interface HintListProps {
   hints: readonly (string | undefined)[];
   /** 公開済みのヒントの数。 */
   shown: number;
+  /** 嘘のヒントの index。GM の画面にだけ渡し、印を付ける。 */
+  lie?: number | undefined;
   turnStartedLocalAt: number | null;
   /** 画面の時計（useNow）。バーはこの値から計算し、別の時計は持たない。 */
   now: number;
@@ -30,6 +32,7 @@ const at = (sec: number) => `${(sec / HINT_TIMELINE_SEC) * 100}%`;
 export function HintList({
   hints,
   shown,
+  lie,
   turnStartedLocalAt,
   now,
   compact = false,
@@ -98,6 +101,7 @@ export function HintList({
               {text !== undefined && (
                 <span className={locked ? "sh-hint-preview" : undefined}>{text}</span>
               )}
+              {i === lie && <span className="sh-hint-lie">{m.lie_badge()}</span>}
             </mo.li>
           );
         })}

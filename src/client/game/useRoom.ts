@@ -4,6 +4,7 @@ import { importPrivateKey, sha256Hex } from "../../shared/crypto";
 import { EnvelopeVerifier } from "../../shared/envelope";
 import * as api from "../api";
 import { createMoqNetConnector, type MoqConnector } from "../moq/session";
+import { clearAlbum } from "../photo/album";
 import { uploadPhoto } from "../photo/upload";
 import { useBrowserLocale } from "../ui/locale";
 import type { Locale } from "../../shared/locales";
@@ -111,6 +112,7 @@ export function useRoom(code: string, connector: MoqConnector = defaultConnector
 
   const exit = useCallback(() => {
     clearMe(code);
+    clearAlbum(code);
     void navigate({ to: "/" });
   }, [code, navigate]);
 

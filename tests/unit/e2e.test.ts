@@ -9,6 +9,7 @@ import {
   createE2eRelay,
   createMemoryLimiter,
   E2E_HINTS,
+  E2E_LIE,
   isE2e,
   verifyBlobUrl,
 } from "../../src/server/e2e";
@@ -277,7 +278,7 @@ describe("POST /api/rooms/:code/hints", () => {
   it("SH_E2E が無ければ localhost でも AI を呼ぶ", async () => {
     vi.stubEnv("SH_E2E", "");
     aiCalls.length = 0;
-    expect(await call("http://localhost:5199/api/rooms/123456/hints")).toEqual({
+    expect(await call("http://localhost:5199/api/rooms/123456/hints")).toMatchObject({
       hints: ["a", "b", "c", "d", "e"],
     });
     expect(aiCalls).toHaveLength(1);
@@ -288,6 +289,7 @@ describe("POST /api/rooms/:code/hints", () => {
     aiCalls.length = 0;
     expect(await call("http://localhost:5199/api/rooms/123456/hints")).toEqual({
       hints: [...E2E_HINTS],
+      lie: E2E_LIE,
     });
     expect(aiCalls).toHaveLength(0);
   });

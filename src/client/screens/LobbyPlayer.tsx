@@ -1,10 +1,12 @@
 import { m } from "../paraglide/messages";
+import type { RoomPhotos } from "../photo/useRoomPhotos";
 import { LeaveButton } from "./LeaveButton";
 import { Card } from "../ui/Card";
 import { Screen } from "../ui/Screen";
 import { TopBar } from "../ui/TopBar";
 import { RoomBadge } from "../ui/RoomCode";
 import { LobbyLanguage, PlayerTiles, type LobbyLanguageProps, type LobbyMember } from "./LobbyGm";
+import { SavePhotosButton } from "./SavePhotos";
 import { RulesButton } from "./Rules";
 import type { HostRole } from "../../shared/cert";
 
@@ -22,6 +24,8 @@ export interface LobbyPlayerProps {
   onRename(name: string): Promise<void>;
   /** 自分の画面の言語と、その切り替え。 */
   language?: LobbyLanguageProps;
+  /** 直前のゲームの写真（最終結果の画面で保存しそびれた人のため）。 */
+  roomPhotos?: RoomPhotos | null;
 }
 
 export function LobbyPlayer({
@@ -35,6 +39,7 @@ export function LobbyPlayer({
   onLeave,
   onRename,
   language,
+  roomPhotos = null,
 }: LobbyPlayerProps) {
   return (
     <Screen>
@@ -83,6 +88,7 @@ export function LobbyPlayer({
       {language && <LobbyLanguage {...language} />}
 
       <div className="sh-actions">
+        <SavePhotosButton photos={roomPhotos} name={code} />
         <div className="sh-row sh-row--even">
           <RulesButton rounds={rounds} limitSec={limitSec} />
           <LeaveButton onLeave={onLeave} />
