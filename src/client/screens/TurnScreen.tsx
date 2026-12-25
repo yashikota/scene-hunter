@@ -91,6 +91,8 @@ export function TurnScreen({ room, code }: { room: Room; code: string }) {
           photoUrl={gmPhotoUrl}
           players={others}
           submitted={view.submitted}
+          redoing={view.redoing}
+          closingLocalAt={view.closingLocalAt}
         />
       ) : (
         <PlayerTurn
@@ -104,7 +106,11 @@ export function TurnScreen({ room, code }: { room: Room; code: string }) {
           resubmits={view.resubmits[me.pid] ?? 0}
           submittedCount={counted.filter((p) => view.submitted.includes(p.pid)).length}
           playerCount={counted.length}
+          closingLocalAt={view.closingLocalAt}
+          redoing={view.redoing.includes(me.pid)}
+          othersRedoing={counted.some((p) => p.pid !== me.pid && view.redoing.includes(p.pid))}
           onShutter={actions.shutter}
+          onRedoing={actions.setRedoing}
         />
       );
   }

@@ -388,6 +388,41 @@ const ENTRIES: Entry[] = [
       />
     ),
   },
+  // 高さがいちばん要る場合：ヒントが 5 つとも出ている、提出の後の撮り直し
+  {
+    id: "player-turn-full",
+    render: (l) => (
+      <PlayerTurn
+        code={CODE}
+        round={2}
+        rounds={3}
+        limitSec={180}
+        turnStartedLocalAt={ago(130_000)}
+        hints={hints(l)}
+        submitted={false}
+        submittedCount={2}
+        playerCount={4}
+        onShutter={never}
+      />
+    ),
+  },
+  {
+    id: "player-turn-retake",
+    render: (l) => (
+      <PlayerTurn
+        code={CODE}
+        round={2}
+        rounds={3}
+        limitSec={180}
+        turnStartedLocalAt={ago(130_000)}
+        hints={hints(l)}
+        submitted
+        submittedCount={4}
+        playerCount={4}
+        onShutter={never}
+      />
+    ),
+  },
   {
     id: "player-turn-gm",
     render: (l) => (
@@ -436,6 +471,25 @@ const ENTRIES: Entry[] = [
         hints={hints(l).slice(0, 2)}
         resubmitsLeft={2}
         penalty={100}
+        onResubmit={noop}
+      />
+    ),
+  },
+  {
+    id: "player-submitted-closing",
+    render: (l) => (
+      <PlayerSubmitted
+        round={2}
+        rounds={3}
+        startedAt={ago(65_000)}
+        limitSec={180}
+        photoUrl={playerPhoto(1)}
+        submitted={4}
+        total={4}
+        hints={hints(l).slice(0, 3)}
+        resubmitsLeft={2}
+        penalty={100}
+        closingIn={12}
         onResubmit={noop}
       />
     ),

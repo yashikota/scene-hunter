@@ -132,12 +132,24 @@ const CONFIGS: Config[] = [
     // 撮り直しと出し直し（回数の上限、30 秒の提出待ち、前と同じ写真の出し直し）
     name: "出し直し",
     players: {
-      a: ["shutter", "submit", "resubmit", "submitLate", "pick"],
+      a: ["shutter", "submit", "resubmit", "submitLate", "redo", "undo", "pick"],
       b: ["shutter", "submit"],
     },
     late: {},
     rounds: 1,
     clock: "steps",
+    maxStates: 300_000,
+  },
+  {
+    // 全員が提出した後の締め切り（撮り直し中の人を待つ、待っている間に抜ける・離席する・戻る）
+    name: "締め切り",
+    players: {
+      a: ["shutter", "submit", "resubmit", "redo", "undo", "leave", "away", "back"],
+      b: ["shutter", "submit", "resubmit", "redo", "away", "back"],
+    },
+    late: {},
+    rounds: 1,
+    clock: "jump",
     maxStates: 300_000,
   },
   {

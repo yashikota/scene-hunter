@@ -30,6 +30,7 @@ async function pickingState(): Promise<GmState> {
   step({ type: "shutter", round: 1, pid: "b", hash: await sha256Hex(enc("photo-b")), at: 3000 });
   step({ type: "submit", round: 1, pid: "a", key: "rooms/482913/g1/1/a-1", at: 4000 });
   step({ type: "submit", round: 1, pid: "b", key: "rooms/482913/g1/1/b-1", at: 5000 });
+  step({ type: "tick", now: 70_000 });
   expect(s.phase).toBe("picking");
   return s;
 }
@@ -181,6 +182,7 @@ describe("checkRoundPhotos", () => {
       step({ type: "shutter", round: 1, pid, hash: await sha256Hex(enc(pid)), at: 2000 });
       step({ type: "submit", round: 1, pid, key: `rooms/482913/g1/1/${pid}-1`, at: 3000 });
     }
+    step({ type: "tick", now: 70_000 });
     expect(st.phase).toBe("picking");
     let inFlight = 0;
     let most = 0;

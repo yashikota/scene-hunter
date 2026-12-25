@@ -39,11 +39,11 @@ export const SNAPSHOT_IDLE_MS = 30_000;
  */
 export const SNAPSHOT_MIN_MS = 1000;
 /**
- * lobby（一覧の全体）と submitted（出した人の全体）は、後のものが前のものを丸ごと置き換えるので、この間隔に 1 回までにまとめる
+ * lobby（一覧の全体）、submitted（出した人の全体）、closing（締め切りと撮り直し中の人）は、後のものが前のものを丸ごと置き換えるので、この間隔に 1 回までにまとめる
  * （最初はすぐ書き、続くものは間隔の終わりに最新の 1 つだけを書く）。ほかのイベントを書く前には、待たせているものを先に書く。
  */
 export const COALESCE_MS = 500;
-const COALESCED = new Set<GmEventBody["type"]>(["lobby", "submitted"]);
+const COALESCED = new Set<GmEventBody["type"]>(["lobby", "submitted", "closing"]);
 /** resync の要求に応えてスナップショットを書く最短の間隔。 */
 const RESYNC_MIN_MS = 1000;
 /** この時間、何のメッセージも届かなかったプレイヤーを away にする（プレイヤーは PING_EVERY_MS ごとに ping を送る）。 */
@@ -499,6 +499,8 @@ export class GmEngine {
         return this.dispatch({ type: "shutter", round: e.round, pid: e.pid, hash: e.hash, at });
       case "submit":
         return this.dispatch({ type: "submit", round: e.round, pid: e.pid, key: e.key, at });
+      case "redo":
+        return this.dispatch({ type: "redo", round: e.round, pid: e.pid, active: e.active });
       case "resync":
         if (at - this.#lastResyncAt < RESYNC_MIN_MS) return;
         this.#lastResyncAt = at;

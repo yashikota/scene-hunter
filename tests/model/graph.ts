@@ -31,6 +31,9 @@ export const ABILITIES = [
   "shutter",
   "submit",
   "resubmit",
+  /** 提出した後に「撮り直す」を押す・やめる。 */
+  "redo",
+  "undo",
   "valid",
   "invalid",
   "pick",
@@ -38,7 +41,7 @@ export const ABILITIES = [
   "submitLate",
 ] as const;
 type Ability = (typeof ABILITIES)[number];
-const isAbility = (x: string | undefined): x is Ability => ABILITIES.some((a) => a === x);
+export const isAbility = (x: string | undefined): x is Ability => ABILITIES.some((a) => a === x);
 
 export interface Config {
   name: string;
@@ -123,6 +126,8 @@ function movesOf(n: Node, cfg: Config): Move[] {
         at: now,
       });
     }
+    add(`redo ${pid}`, { type: "redo", round: s.round, pid, active: true });
+    add(`undo ${pid}`, { type: "redo", round: s.round, pid, active: false });
     add(`valid ${pid}`, { type: "photoChecked", pid, valid: true });
     add(`invalid ${pid}`, { type: "photoChecked", pid, valid: false });
     add(`pick ${pid}`, { type: "togglePick", pid });
@@ -184,6 +189,7 @@ const mapValues = <T, U>(rec: Record<string, T>, f: (x: T) => U): Record<string,
  * - shutters：ターンの間は撮った時刻（hash はモデルでは同じ）。選択の間は得点の速さに使う「ターンの始まりからの時間」だけ。
  *   結果の画面から後は読まない
  * - retakes：ターンの間だけ読む。turnStartedAt：ターンの間は時刻、選択の間は shutters に畳み込んだので要らない
+ * - closingAt（締め切り）：いまからの差。過ぎていれば、どれだけ過ぎたかは読まない。redoing：includes でしか読まない
  * - photoValid と picks：選択の間だけ読む
  * - ties（同点にした人）：得点の値にしか効かないので、toggleTie の操作もここでは作らない（同点は PBT で見る）
  * - 得点の値（players の total と streak、lastRanking の中身）：足し算と並べ替えにしか使わず、どの分岐も得点の値に
@@ -207,6 +213,7 @@ export function keyOfNode({ state: s, now }: Node, exact = false): string {
         shutters: mapValues(s.shutters, (x) => ({ ...x, at: x.at - now })),
         submissions: mapValues(s.submissions, (x) => ({ ...x, at: x.at - now })),
         retakes: mapValues(s.retakes ?? {}, (x) => ({ ...x, at: x.at - now })),
+        closingAt: typeof s.closingAt === "number" ? s.closingAt - now : null,
       },
       false,
     );
@@ -228,6 +235,9 @@ export function keyOfNode({ state: s, now }: Node, exact = false): string {
           : null,
       submissions: mapValues(s.submissions, (x) => (turn ? x.key : true)),
       retakes: turn ? mapValues(s.retakes ?? {}, (x) => x.at - now) : null,
+      // 締め切りを過ぎた後は、どれだけ過ぎたかを読まない
+      closingAt: turn && typeof s.closingAt === "number" ? Math.max(0, s.closingAt - now) : null,
+      redoing: (s.redoing ?? []).toSorted(),
       photoValid: after ? null : s.photoValid,
       picks: after ? null : s.picks,
       lastRanking: s.lastRanking !== null,
@@ -322,6 +332,8 @@ export const MUST: Record<Phase, string[]> = {
     "shutter",
     "submit",
     "resubmit",
+    "redo",
+    "undo",
     "tick",
     "backToLobby",
     "dissolve",

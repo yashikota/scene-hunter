@@ -1,3 +1,4 @@
+import { CLOSING_GRACE_MS } from "../../src/shared/scoring";
 import { appendFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 import { createPresigner, photoKey } from "../../src/server/presign";
@@ -150,8 +151,14 @@ describe(`負荷：${PLAYERS} 人の部屋`, () => {
         }
       },
       () =>
-        room.gm.state.phase === "picking" &&
-        everyone((pid) => view(pid).phase === "picking" && view(pid).submitted.length === PLAYERS),
+        Object.keys(room.gm.state.submissions).length === PLAYERS &&
+        everyone((pid) => view(pid).submitted.length === PLAYERS),
+    );
+    // 締め切りの猶予（CLOSING_GRACE_MS）は決まった待ち時間なので、段階の時間には入れない
+    await room.until(
+      () => room.gm.state.phase === "picking" && everyone((pid) => view(pid).phase === "picking"),
+      "締め切り",
+      CLOSING_GRACE_MS + BUDGET.ms,
     );
   });
 

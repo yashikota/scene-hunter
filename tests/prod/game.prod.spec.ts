@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  CLOSED_TIMEOUT_MS,
   closeAll,
   createRoom,
   expectLobbyCount,
@@ -73,7 +74,8 @@ async function playRound(gm: Person, players: Person[], round: number): Promise<
     await expect(p.page.locator(".sh-hint:not(.sh-hint--locked)").first()).toBeVisible();
     await playerSubmit(p);
   }
-  for (const p of players) await expect(p.page.getByText("みんなの写真")).toBeVisible();
+  for (const p of players)
+    await expect(p.page.getByText("みんなの写真")).toBeVisible({ timeout: CLOSED_TIMEOUT_MS });
 
   await expect(gm.page.getByText("お題に近い写真を選ぶ（最大 3 枚）")).toBeVisible();
   const photos = gm.page.locator("button[aria-pressed]:not(.sh-tie)");

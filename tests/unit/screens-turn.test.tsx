@@ -40,11 +40,11 @@ const revoke = vi.fn();
 const settle = () => act(() => vi.advanceTimersByTimeAsync(50));
 const bar = () => screen.getByRole("progressbar", { name: m.hint_timeline_label() });
 /** カメラが起動するのを待って撮り、確認の画面にする。 */
-async function shoot() {
+async function shoot(submit: string = m.submit_photo()) {
   const button = screen.getByRole<HTMLButtonElement>("button", { name: m.shutter_button() });
   await waitFor(() => expect(button.disabled).toBe(false));
   fireEvent.click(button);
-  return screen.findByRole<HTMLButtonElement>("button", { name: m.submit_photo() });
+  return screen.findByRole<HTMLButtonElement>("button", { name: submit });
 }
 
 beforeEach(() => {
@@ -277,8 +277,8 @@ describe("提出した後と出し直し", () => {
     await waitFor(() => expect(screen.getByRole("heading", { name: m.sent_title() })).toBeTruthy());
     expect(screen.getByText("赤いものが写っている")).toBeTruthy();
     expect(screen.getByText(m.resubmit_left({ count: 2 }))).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: m.resubmit_button({ penalty: 100 }) }));
-    fireEvent.click(await shoot());
+    fireEvent.click(screen.getByRole("button", { name: m.resubmit_button() }));
+    fireEvent.click(await shoot(m.replace_photo({ penalty: 100 })));
     await waitFor(() => expect(onShutter).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByRole("heading", { name: m.sent_title() })).toBeTruthy());
   });
@@ -286,14 +286,57 @@ describe("提出した後と出し直し", () => {
   it("出し直しをやめると、提出済みの画面に戻る", async () => {
     render(playerTurn({ submitted: true, resubmits: 1 }));
     expect(screen.getByText(m.resubmit_left({ count: 1 }))).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: m.resubmit_button({ penalty: 100 }) }));
+    fireEvent.click(screen.getByRole("button", { name: m.resubmit_button() }));
     fireEvent.click(screen.getByRole("button", { name: m.cancel_retake() }));
     expect(screen.getByRole("heading", { name: m.sent_title() })).toBeTruthy();
   });
 
   it("出し直しの回数を使い切ったら、出し直しのボタンを出さない", () => {
     render(playerTurn({ submitted: true, resubmits: 2 }));
-    expect(screen.queryByRole("button", { name: m.resubmit_button({ penalty: 100 }) })).toBeNull();
+    expect(screen.queryByRole("button", { name: m.resubmit_button() })).toBeNull();
+  });
+});
+
+describe("全員が提出した後の締め切り", () => {
+  it("締め切りまでの秒数を出し、最後に提出した人も撮り直しを始められる", () => {
+    const onRedoing = vi.fn();
+    const props = { submitted: true, onRedoing };
+    const { rerender } = render(playerTurn({ ...props, closingLocalAt: T0 + 12_000 }));
+    expect(screen.getByText(m.closing_in({ count: 12 }))).toBeTruthy();
+    expect(onRedoing).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: m.resubmit_button() }));
+    expect(onRedoing).toHaveBeenLastCalledWith(true);
+    expect(screen.getByText(m.redo_title())).toBeTruthy();
+    // GM が撮り直し中とみたら、もう知らせない。やめたら知らせる
+    rerender(playerTurn({ ...props, redoing: true }));
+    expect(onRedoing).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: m.cancel_retake() }));
+    expect(onRedoing).toHaveBeenLastCalledWith(false);
+  });
+
+  it("再読み込みで撮り直しの画面が消えていたら、GM に撮り直しをやめたと知らせる", () => {
+    const onRedoing = vi.fn();
+    render(playerTurn({ submitted: true, redoing: true, onRedoing }));
+    expect(onRedoing).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it("締め切りの 0 秒では撮り直しを始められない", () => {
+    render(playerTurn({ submitted: true, closingLocalAt: T0 }));
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: m.resubmit_button() });
+    expect(button.disabled).toBe(true);
+  });
+
+  it("ほかの人の撮り直しを待っていることを出す", () => {
+    render(playerTurn({ submitted: true, othersRedoing: true }));
+    expect(screen.getByText(m.waiting_redo())).toBeTruthy();
+  });
+
+  it("撮り直した写真は「差し替える」で出す", async () => {
+    const onShutter = vi.fn().mockResolvedValue(undefined);
+    render(playerTurn({ submitted: true, onShutter }));
+    fireEvent.click(screen.getByRole("button", { name: m.resubmit_button() }));
+    await shoot(m.replace_photo({ penalty: 100 }));
+    expect(screen.queryByRole("button", { name: m.submit_photo() })).toBeNull();
   });
 });
 

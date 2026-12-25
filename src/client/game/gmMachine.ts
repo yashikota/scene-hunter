@@ -13,7 +13,7 @@ import {
   type Phase,
   type Total,
 } from "../../shared/protocol";
-import { MAX_RESUBMITS, scoreRound } from "../../shared/scoring";
+import { CLOSING_GRACE_MS, MAX_RESUBMITS, scoreRound } from "../../shared/scoring";
 
 /**
  * ゲームを始めるのに要る、GM のほかのプレイヤーの数（GM を入れて 3 人から）。通信が切れたらしい人は数えない。
@@ -99,6 +99,13 @@ export const GmStateSchema = v.object({
   retakes: v.optional(v.record(v.string(), stamp)),
   /** 出し直した回数（保存が古ければ無い）。得点から減点する。 */
   resubmits: v.optional(counts),
+  /** 提出した後に「撮り直す」を押して、まだ出し直していない人。居る間はターンを終えない（保存が古ければ無い）。 */
+  redoing: v.optional(v.array(v.string())),
+  /**
+   * 全員が提出した後に、ターンを終える時刻（GM の時計）。それまでは出し直せる。まだ出していない人か
+   * 撮り直し中の人が居る間は null（保存が古ければ無い）。tick だけが決める。
+   */
+  closingAt: v.optional(v.nullable(v.number())),
   photoValid: v.record(v.string(), v.boolean()),
   picks: v.array(v.string()),
   /** picks のうち、1 つ前に選んだ人と同点にする人（保存が古ければ無い）。先頭の人は入らない。 */
@@ -145,6 +152,8 @@ export type GmAction =
   | { type: "tick"; now: number }
   | { type: "shutter"; round: number; pid: string; hash: string; at: number }
   | { type: "submit"; round: number; pid: string; key: string; at: number }
+  /** 提出した後に、撮り直しを始めた（active: true）か、やめた（active: false）。 */
+  | { type: "redo"; round: number; pid: string; active: boolean }
   | { type: "photoChecked"; pid: string; valid: boolean }
   | { type: "resultsReady"; gmPhotoUrl: string; photos: { pid: string; url: string }[] }
   | { type: "togglePick"; pid: string }
@@ -172,6 +181,8 @@ const freshRound = {
   submissions: {},
   retakes: {},
   resubmits: {},
+  redoing: [],
+  closingAt: null,
   photoValid: {},
   picks: [],
   ties: [],
@@ -260,19 +271,32 @@ export const activeEligiblePids = (s: GmState): string[] =>
   eligiblePids(s).filter((pid) => !own(s.players, pid)!.away && !hasLeft(s, pid));
 
 /** 対象者のうち away でない人が 1 人以上いて、その全員が提出していれば true。 */
-const allSubmitted = (s: GmState, submissions: GmState["submissions"]): boolean => {
+const allSubmitted = (s: GmState): boolean => {
   const active = activeEligiblePids(s);
-  return active.length > 0 && active.every((pid) => own(submissions, pid));
+  return active.length > 0 && active.every((pid) => own(s.submissions, pid));
 };
 
-/** playerTurn で、人が抜けた結果ほかの全員が提出済みになったら picking に進める。 */
-function endTurnIfAllIn(s: GmState, emit: GmEventBody[]): GmStep {
-  if (s.phase !== "playerTurn" || !allSubmitted(s, s.submissions)) return { state: s, emit };
-  return {
-    state: { ...s, phase: "picking" },
-    emit: [...emit, { type: "picking", round: s.round }],
-  };
-}
+const redoingPids = (s: GmState): string[] => s.redoing ?? [];
+
+const canResubmit = (s: GmState, pid: string): boolean =>
+  (own(s.resubmits ?? {}, pid) ?? 0) < MAX_RESUBMITS;
+
+/** 締め切りの予定と、撮り直し中の人の知らせ。どちらかが変わるたびに流す。 */
+const closingEvent = (s: GmState, now: number): GmEventBody => ({
+  type: "closing",
+  round: s.round,
+  inMs: closingInMs(s, now),
+  redoing: redoingPids(s),
+});
+
+const closingInMs = (s: GmState, now: number): number | null =>
+  typeof s.closingAt === "number" ? Math.max(0, s.closingAt - now) : null;
+
+/** ターンを終えて、GM が選ぶ段階に進める。 */
+const endTurn = (s: GmState, emit: GmEventBody[]): GmStep => ({
+  state: { ...s, phase: "picking", redoing: [], closingAt: null },
+  emit: [...emit, { type: "picking", round: s.round }],
+});
 
 const without = <T>(rec: Record<string, T>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(rec).filter(([k]) => k !== key));
@@ -427,6 +451,8 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
         submissions: without(s.submissions, pid),
         retakes: without(s.retakes ?? {}, pid),
         resubmits: without(s.resubmits ?? {}, pid),
+        redoing: redoingPids(s).filter((p) => p !== pid),
+        closingAt: redoingPids(s).includes(pid) ? null : (s.closingAt ?? null),
         photoValid: without(s.photoValid, pid),
         ...unpick(s, pid),
       };
@@ -438,12 +464,15 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
           pids: Object.keys(next.submissions),
           resubmits: next.resubmits ?? {},
         });
+      // 撮り直し中だった人の印を消す。締め切りは取り消してあり、次の tick が決め直す
+      if (redoingPids(s).includes(pid)) emit.push(closingEvent(next, s.turnStartedAt ?? 0));
       if (s.phase === "picking" && s.results) {
         const results = resultsOf(next, s.results.gmPhotoUrl, s.results.photos);
         next = { ...next, results };
         emit.push({ type: "results", round: s.round, ...results });
       }
-      return endTurnIfAllIn(next, emit);
+      // 残りの全員が提出済みになっていたら、次の tick が締め切りを決める
+      return { state: next, emit };
     }
 
     case "presence": {
@@ -452,7 +481,7 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
       const players = { ...s.players, [action.pid]: { ...p, away: !action.active } };
       const next: GmState = { ...s, players };
       if (s.phase === "lobby") return { state: next, emit: [lobbyEvent(next)] };
-      return action.active ? { state: next, emit: [] } : endTurnIfAllIn(next, []);
+      return { state: next, emit: [] };
     }
 
     case "start": {
@@ -527,11 +556,33 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
           (re !== undefined && action.now - re.at <= SUBMIT_WINDOW_MS)
         );
       });
-      if (!pastLimit || waiting) return hints;
-      return {
-        state: { ...hints.state, phase: "picking" },
-        emit: [...hints.emit, { type: "picking", round: s.round }],
-      };
+      if (pastLimit && !waiting) return endTurn(hints.state, hints.emit);
+
+      // 全員が提出したら、時間を待たずに終える。ただし最後に出した人も出し直せるよう、少し待ってから締め切る。
+      // 撮り直し中の人が居る間は待ち、済んだら待ち時間を最初から数え直す。
+      const active = activeEligiblePids(s);
+      const held = waiting || active.some((pid) => redoingPids(s).includes(pid));
+      let closingAt = s.closingAt ?? null;
+      if (!allSubmitted(s) || held) closingAt = null;
+      else if (!active.some((pid) => canResubmit(s, pid))) return endTurn(hints.state, hints.emit);
+      else closingAt ??= Math.min(action.now + CLOSING_GRACE_MS, s.turnStartedAt + limitMs);
+      if (closingAt !== null && action.now >= closingAt) return endTurn(hints.state, hints.emit);
+      if (closingAt === (s.closingAt ?? null)) return hints;
+      const next = { ...hints.state, closingAt };
+      return { state: next, emit: [...hints.emit, closingEvent(next, action.now)] };
+    }
+
+    case "redo": {
+      if (s.phase !== "playerTurn" || action.round !== s.round) return none;
+      const { pid, active } = action;
+      if (redoingPids(s).includes(pid) === active) return none;
+      if (active && (!own(s.submissions, pid) || !canResubmit(s, pid))) return none;
+      const redoing = active
+        ? [...redoingPids(s), pid]
+        : redoingPids(s).filter((other) => other !== pid);
+      // 締め切りは取り消す。撮り直し中の人が居なくなったら、次の tick が決め直す
+      const next: GmState = { ...s, redoing, closingAt: null };
+      return { state: next, emit: [closingEvent(next, s.turnStartedAt ?? 0)] };
     }
 
     case "shutter": {
@@ -544,7 +595,7 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
       if (own(s.shutters, action.pid)) {
         // 提出した後の撮り直し（出し直し）。回数に上限があり、submit が届くまでは前の提出が有効。
         if (!own(s.submissions, action.pid)) return none;
-        if ((own(s.resubmits ?? {}, action.pid) ?? 0) >= MAX_RESUBMITS) return none;
+        if (!canResubmit(s, action.pid)) return none;
         return {
           state: { ...s, retakes: { ...s.retakes, [action.pid]: shutter } },
           emit: [],
@@ -571,23 +622,27 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
           submissions: { ...s.submissions, [action.pid]: { key: action.key, at: action.at } },
           retakes: without(s.retakes ?? {}, action.pid),
           resubmits,
+          redoing: redoingPids(s).filter((pid) => pid !== action.pid),
+          closingAt: null,
         };
         return {
           state: next,
-          emit: [{ type: "submitted", pids: Object.keys(next.submissions), resubmits }],
+          emit: [
+            { type: "submitted", pids: Object.keys(next.submissions), resubmits },
+            // 撮り直し中の印か締め切りがあったときだけ、消えたことを知らせる
+            ...(redoingPids(s).includes(action.pid) || typeof s.closingAt === "number"
+              ? [closingEvent(next, action.at)]
+              : []),
+          ],
         };
       }
       const sh = own(s.shutters, action.pid);
       if (!sh) return none;
       if (action.at - sh.at > SUBMIT_WINDOW_MS) return none;
       const submissions = { ...s.submissions, [action.pid]: { key: action.key, at: action.at } };
-      const allIn = allSubmitted(s, submissions);
       return {
-        state: { ...s, submissions, phase: allIn ? "picking" : s.phase },
-        emit: [
-          { type: "submitted", pids: Object.keys(submissions), resubmits: s.resubmits ?? {} },
-          ...(allIn ? [{ type: "picking" as const, round: s.round }] : []),
-        ],
+        state: { ...s, submissions },
+        emit: [{ type: "submitted", pids: Object.keys(submissions), resubmits: s.resubmits ?? {} }],
       };
     }
 
@@ -740,6 +795,8 @@ export function snapshotOf(
       s.phase === "playerTurn" && s.turnStartedAt !== null ? now - s.turnStartedAt : null,
     submitted: Object.keys(s.submissions),
     resubmits: s.resubmits ?? {},
+    closingInMs: closingInMs(s, now),
+    redoing: redoingPids(s),
     results: s.results,
     ranking: s.lastRanking,
     final: s.phase === "final" ? (s.lastRanking?.totals ?? rankTotals(s.players, undefined)) : null,

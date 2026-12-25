@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import * as mo from "motion/react-m";
 import { m } from "../paraglide/messages";
 import { SPRING } from "../ui/motion";
@@ -13,6 +14,11 @@ export interface HintListProps {
   turnStartedLocalAt: number | null;
   /** 画面の時計（useNow）。バーはこの値から計算し、別の時計は持たない。 */
   now: number;
+  /**
+   * 高さを抑える（撮影の画面用）：まだ出ていないヒントの行を省き、入り切らなければ一覧の中だけを
+   * スクロールさせて、新しいヒントを見せる。
+   */
+  compact?: boolean;
 }
 
 /** 目盛りの秒数（30、60、90、120）。ヒント 2〜5 がこの時刻に出る。 */
@@ -23,10 +29,22 @@ const at = (sec: number) => `${(sec / HINT_TIMELINE_SEC) * 100}%`;
  * 5 つのヒントの一覧。上に 1 本のバーを置き、30 秒ごとの目盛りで次のヒントが出る時刻を見せる
  * （全部出たらバーは消す）。まだ公開されていないヒントは薄く出し、GM には文言も添える。
  */
-export function HintList({ hints, shown, lie, turnStartedLocalAt, now }: HintListProps) {
+export function HintList({
+  hints,
+  shown,
+  lie,
+  turnStartedLocalAt,
+  now,
+  compact = false,
+}: HintListProps) {
+  const listRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const list = listRef.current;
+    if (compact && list) list.scrollTop = list.scrollHeight;
+  }, [compact, shown]);
   const progress = hintTimeline(turnStartedLocalAt, now);
   return (
-    <div className="sh-hint-area">
+    <div className={compact ? "sh-hint-area sh-hint-area--compact" : "sh-hint-area"}>
       {shown < HINT_COUNT && (
         <div className="sh-timeline">
           <span
@@ -52,8 +70,13 @@ export function HintList({ hints, shown, lie, turnStartedLocalAt, now }: HintLis
         </div>
       )}
       {/* 公開されたヒントは、見ていなくても読み上げで知らせる */}
-      <ol className="sh-hints" aria-live="polite">
-        {Array.from({ length: HINT_COUNT }, (_, i) => {
+      <ol
+        ref={listRef}
+        className="sh-hints"
+        aria-live="polite"
+        aria-label={compact ? m.hints_heading() : undefined}
+      >
+        {Array.from({ length: compact ? shown : HINT_COUNT }, (_, i) => {
           const text = hints[i];
           const locked = i >= shown;
           return (

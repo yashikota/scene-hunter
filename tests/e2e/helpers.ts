@@ -7,6 +7,7 @@ import {
   type Page,
 } from "@playwright/test";
 import type { HostRole } from "../../src/shared/cert";
+import { CLOSING_GRACE_MS } from "../../src/shared/scoring";
 
 // e2e テストの共通の操作。1 人 = 1 つのブラウザコンテキスト（鍵と sessionStorage を分ける）。
 
@@ -164,6 +165,20 @@ export async function gmBeginHunt(gm: Person): Promise<void> {
   await gm.page.getByRole("button", { name: "探しに行く！" }).click();
 }
 
+/** 全員が提出してから、締め切りの猶予を挟んで次の画面に進むまで待つ時間。 */
+export const CLOSED_TIMEOUT_MS = CLOSING_GRACE_MS + 30_000;
+
+/** プレイヤー：提出した後に撮り直して、写真を差し替える（全員が提出した後の猶予の間でもできる）。 */
+export async function playerResubmit(p: Person): Promise<void> {
+  await focus(p);
+  await p.page.getByRole("button", { name: "撮り直して差し替える" }).click();
+  const shutter = p.page.getByRole("button", { name: "撮影する", exact: true });
+  await expect(shutter).toBeEnabled();
+  await shutter.click();
+  await p.page.getByRole("button", { name: /^この写真に差し替える/ }).click();
+  await expect(p.page.getByText("あと 1 回できます")).toBeVisible();
+}
+
 /** プレイヤー：撮って、確かめて提出する。撮影の画面を離れるまで待つ。 */
 export async function playerSubmit(p: Person): Promise<void> {
   await focus(p);
@@ -172,6 +187,5 @@ export async function playerSubmit(p: Person): Promise<void> {
   await shutter.click();
   const submit = p.page.getByRole("button", { name: "この写真で提出" });
   await submit.click();
-  // 最後の 1 人は「提出しました」を飛ばして写真の一覧に進むので、確認の画面を離れたことだけを確かめる
   await expect(submit).toBeHidden();
 }

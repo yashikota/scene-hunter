@@ -27,6 +27,8 @@ export interface RoomActions {
   start(): void;
   /** 撮った写真（encodeJpeg 済み）を出す。GM はお題、プレイヤーは提出。失敗は reject する。 */
   shutter(blob: Blob): Promise<void>;
+  /** プレイヤー：提出した後に、撮り直しを始めた（true）か、やめた（false）ことを GM に知らせる。 */
+  setRedoing(active: boolean): void;
   /** GM：ヒントの生成に失敗した後にやり直す。 */
   retryHints(): Promise<void>;
   /** GM：ヒントができた後、好きなときにプレイヤーのターン（3 分の制限時間）を始める。 */
@@ -249,6 +251,7 @@ export function createRoomActions(d: RoomActionDeps): RoomActions {
         player.send({ type: "submit", round, key });
       }
     },
+    setRedoing: (active) => player?.send({ type: "redo", round: player.view.round, active }),
     retryHints: async () => {
       const key = gm?.state.gmPhotoKey;
       if (!gm || gm.state.phase !== "hintError" || !key) return;
