@@ -1116,6 +1116,18 @@ body {
 }
 
 /* 写真を選ぶ画面の、1 つ前に選んだ写真と同点にするボタン。押すと塗りつぶす。 */
+.sh-ties {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.sh-tie-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .sh-tie {
   min-height: 44px;
   padding: 4px 6px;

@@ -67,11 +67,12 @@ describe("ResultsPick", () => {
   it("タップした順に 1、2 の印が付き、写真を押すと onToggle が呼ばれる", () => {
     const { ui, onToggle } = pick({ picks: ["b", "a"] });
     render(ui);
+    const list = within(screen.getByRole("list"));
     expect(
-      within(screen.getByRole("button", { name: /はるか/ })).getByText(m.rank_label({ rank: 1 })),
+      within(list.getByRole("button", { name: /はるか/ })).getByText(m.rank_label({ rank: 1 })),
     ).toBeTruthy();
     expect(
-      within(screen.getByRole("button", { name: /そうた/ })).getByText(m.rank_label({ rank: 2 })),
+      within(list.getByRole("button", { name: /そうた/ })).getByText(m.rank_label({ rank: 2 })),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /みお/ }));
     expect(onToggle).toHaveBeenCalledWith("c");
@@ -80,12 +81,15 @@ describe("ResultsPick", () => {
   it("2 枚目からは 1 つ前と同点にでき、同点なら同じ順位の印が付き、次の順位は飛ぶ", () => {
     const { ui, onToggleTie } = pick({ picks: ["b", "a", "c"], ties: ["a"] });
     render(ui);
+    const list = within(screen.getByRole("list"));
     const rankOf = (name: RegExp, rank: number) =>
-      within(screen.getByRole("button", { name })).getByText(m.rank_label({ rank }));
+      within(list.getByRole("button", { name })).getByText(m.rank_label({ rank }));
     expect(rankOf(/はるか/, 1)).toBeTruthy();
     expect(rankOf(/そうた/, 1)).toBeTruthy();
     expect(rankOf(/みお/, 3)).toBeTruthy();
-    const ties = screen.getAllByRole("button", { name: m.pick_tie({ rank: 1 }) });
+    const ties = ["そうた", "みお"].map((n) =>
+      screen.getByRole("button", { name: new RegExp(`^${n}\\s*${m.pick_tie({ rank: 1 })}$`) }),
+    );
     expect(ties.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
     fireEvent.click(ties[1]!);
     expect(onToggleTie).toHaveBeenCalledWith("c");

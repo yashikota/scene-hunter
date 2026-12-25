@@ -1,4 +1,3 @@
-import { useId } from "react";
 import { pickRanks } from "../../shared/scoring";
 import { m } from "../paraglide/messages";
 import { Button } from "../ui/Button";
@@ -54,7 +53,6 @@ export function ResultsPick({
 }: ResultsPickProps) {
   // 誰も出さなかったラウンドは選ぶものが無いので、選ぶ説明の代わりにエラーを出して結果へ進ませる。
   const none = photos !== null && photos.length === 0;
-  const nameId = useId();
   const ranks = pickRanks(picks, ties);
   return (
     <Screen>
@@ -97,10 +95,8 @@ export function ResultsPick({
             const order = picks.indexOf(p.pid);
             const rank = ranks[order];
             const picked = rank !== undefined;
-            // 2 枚目からは、1 つ前に選んだ写真と同点にできる
-            const above = ranks[order - 1];
             return (
-              <li key={p.pid} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <li key={p.pid} style={{ display: "flex" }}>
                 <button
                   type="button"
                   disabled={!p.valid}
@@ -126,7 +122,6 @@ export function ResultsPick({
                 >
                   <Thumb url={p.url} height={100} dim={!p.valid} />
                   <span
-                    id={`${nameId}-${p.pid}`}
                     style={{
                       padding: 6,
                       fontSize: 13,
@@ -161,17 +156,6 @@ export function ResultsPick({
                     </span>
                   )}
                 </button>
-                {picked && above !== undefined && (
-                  <button
-                    type="button"
-                    className="sh-tie"
-                    aria-pressed={ties.includes(p.pid)}
-                    aria-describedby={`${nameId}-${p.pid}`}
-                    onClick={() => onToggleTie(p.pid)}
-                  >
-                    {m.pick_tie({ rank: above })}
-                  </button>
-                )}
               </li>
             );
           })}
@@ -199,6 +183,23 @@ export function ResultsPick({
         </ul>
       )}
       <div className="sh-actions">
+        {picks.length > 1 && (
+          // 2 枚目からは、1 つ前に選んだ写真と同点にできる。写真が多くても隠れないよう、決定のボタンと一緒に下に固定する
+          <div className="sh-ties">
+            {picks.slice(1).map((pid, i) => (
+              <button
+                key={pid}
+                type="button"
+                className="sh-tie"
+                aria-pressed={ties.includes(pid)}
+                onClick={() => onToggleTie(pid)}
+              >
+                <span className="sh-tie-name">{photos?.find((p) => p.pid === pid)?.label}</span>
+                <span>{m.pick_tie({ rank: ranks[i] ?? 1 })}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <Button variant="primary" disabled={photos === null} onClick={onConfirm}>
           {picks.length > 0
             ? m.pick_count_confirm({ count: picks.length })
