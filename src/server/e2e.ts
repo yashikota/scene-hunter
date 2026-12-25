@@ -8,7 +8,8 @@
  * - ヒント：AI を呼ばず、決まった 5 つを返す。
  * - 回数制限：数え方は同じで上限だけ上げる（localhost では全員が同じ IP になるため）。
  */
-import type { HintTexts, Locale } from "../shared/locales";
+import type { Locale } from "../shared/locales";
+import type { GeneratedHints } from "./hints";
 import type { Presigner } from "./presign";
 import { MAX_PHOTO_BYTES } from "./presign";
 import type { Limiter } from "./limits";
@@ -58,14 +59,17 @@ export const E2E_HINTS = [
   "e2e hint 5: the fake camera test pattern",
 ] as const;
 
+/** e2e で嘘にするヒントの index。 */
+export const E2E_LIE = 2;
+
 /** e2e の決まったヒント。言語が 2 つ以上なら、2 つ目からは「[言語] 」を頭に付けた文を texts に入れる。 */
-export function e2eHints(locales: readonly Locale[]): { hints: string[]; texts?: HintTexts[] } {
+export function e2eHints(locales: readonly Locale[]): GeneratedHints {
   const hints = [...E2E_HINTS];
-  if (locales.length < 2) return { hints };
+  if (locales.length < 2) return { hints, lie: E2E_LIE };
   const texts = hints.map((h) =>
     Object.fromEntries(locales.map((l, i) => [l, i === 0 ? h : `[${l}] ${h}`])),
   );
-  return { hints, texts };
+  return { hints, texts, lie: E2E_LIE };
 }
 
 const PUT_EXPIRES_SEC = 300;

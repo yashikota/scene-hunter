@@ -460,6 +460,17 @@ body {
   color: var(--color-timer);
   flex-shrink: 0;
 }
+/* 嘘のヒントの印（GM の画面と、結果の種明かし） */
+.sh-hint-lie {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font-size: 12px;
+  font-weight: 800;
+}
 .sh-hint-area {
   display: flex;
   flex-direction: column;

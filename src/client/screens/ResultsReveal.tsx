@@ -41,6 +41,8 @@ export interface ResultsRevealProps {
   players: readonly RevealPlayer[];
   /** 写真の引き当て用（pid → url）。 */
   photoUrls: Readonly<Record<string, string>>;
+  /** 嘘だったヒント（自分の画面の言語の文）。 */
+  lie?: { index: number; text: string } | undefined;
   mePid: string;
   isGm: boolean;
   onNext(): void;
@@ -55,6 +57,7 @@ export function ResultsReveal({
   totals,
   players,
   photoUrls,
+  lie,
   mePid,
   isGm,
   onNext,
@@ -133,6 +136,17 @@ export function ResultsReveal({
         >
           {m.not_picked_me()}
         </mo.p>
+      )}
+
+      {lie && (
+        <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <h2 style={{ margin: 0, fontSize: 14, fontWeight: 800 }}>{m.lie_reveal_heading()}</h2>
+          <div className="sh-hint">
+            <span className="sh-hint-no">{lie.index + 1}</span>
+            <span>{lie.text}</span>
+            <span className="sh-hint-lie">{m.lie_badge()}</span>
+          </div>
+        </section>
       )}
 
       <Card style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: 6 }}>

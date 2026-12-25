@@ -29,8 +29,11 @@ export type RoundPhoto = v.InferOutput<typeof RoundPhotoSchema>;
 const PhotoListSchema = v.object({ photos: v.array(RoundPhotoSchema) });
 
 export type HintsResult =
-  /** hints は locales の先頭の言語。texts は言語が 2 つ以上のときだけの、ヒントごとの言語別の文。 */
-  | { ok: true; hints: string[]; texts?: HintTexts[] }
+  /**
+   * hints は locales の先頭の言語。texts は言語が 2 つ以上のときだけの、ヒントごとの言語別の文。
+   * lie は嘘のヒントの index。
+   */
+  | { ok: true; hints: string[]; texts?: HintTexts[]; lie?: number }
   | { ok: false; reason: "failed" | "too_large" | "rate_limited" };
 
 const JOIN_RETRY_MS = 3000;
@@ -153,7 +156,12 @@ export async function requestHints(
       body: locales && locales.length > 0 ? { key, locales: [...locales] } : { key },
       retry: 0,
     });
-    return { ok: true, hints: res.hints, ...(res.texts ? { texts: res.texts } : {}) };
+    return {
+      ok: true,
+      hints: res.hints,
+      ...(res.texts ? { texts: res.texts } : {}),
+      lie: res.lie,
+    };
   } catch (e) {
     const status = httpStatusOf(e);
     // 通信そのものの失敗（状態なし）も、やり直せる失敗として扱う。

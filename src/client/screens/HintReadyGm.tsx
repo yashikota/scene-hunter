@@ -10,6 +10,8 @@ export interface HintReadyGmProps {
   rounds: number;
   /** できた 5 つのヒント（まだプレイヤーには出していない）。 */
   hints: readonly string[];
+  /** 嘘のヒントの index。 */
+  lie?: number | undefined;
   /** GM が撮った（選んだ）お題の写真。再読み込みなどで手元に無いときは undefined。 */
   photoUrl?: string | undefined;
   onBegin(): void;
@@ -19,7 +21,7 @@ export interface HintReadyGmProps {
  * ヒントができた後の GM の画面。ヒントを確かめ、みんなの準備ができたところで「探しに行く」を押すと
  * プレイヤーのターン（3 分）が始まる。
  */
-export function HintReadyGm({ round, rounds, hints, photoUrl, onBegin }: HintReadyGmProps) {
+export function HintReadyGm({ round, rounds, hints, lie, photoUrl, onBegin }: HintReadyGmProps) {
   return (
     <Screen>
       <TopBar
@@ -57,7 +59,7 @@ export function HintReadyGm({ round, rounds, hints, photoUrl, onBegin }: HintRea
           {m.hints_heading()}
         </h2>
         {/* まだ 1 つも公開していないので、5 つとも薄く文言を添えて出す */}
-        <HintList hints={hints} shown={0} turnStartedLocalAt={null} now={0} />
+        <HintList hints={hints} lie={lie} shown={0} turnStartedLocalAt={null} now={0} />
       </section>
       <div className="sh-actions">
         <Button variant="primary" onClick={onBegin}>

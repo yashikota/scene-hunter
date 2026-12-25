@@ -211,6 +211,8 @@ const ROOM_HINTS = [
   "本がたくさん並んでいる近く",
   "本棚の上の観葉植物",
 ];
+/** 嘘のヒントの index（5 つの例のうち、嘘ということにするもの）。 */
+const LIE = 2;
 const hints = (locale: Locale) => (ROOM ? ROOM_HINTS : HINTS[locale]);
 
 const photos = (n: number): ResultPhotoView[] =>
@@ -355,7 +357,14 @@ const ENTRIES: Entry[] = [
   {
     id: "hint-ready-gm",
     render: (l) => (
-      <HintReadyGm round={2} rounds={3} hints={hints(l)} photoUrl={gmPhoto()} onBegin={noop} />
+      <HintReadyGm
+        round={2}
+        rounds={3}
+        hints={hints(l)}
+        lie={LIE}
+        photoUrl={gmPhoto()}
+        onBegin={noop}
+      />
     ),
   },
   {
@@ -388,6 +397,7 @@ const ENTRIES: Entry[] = [
         limitSec={180}
         turnStartedLocalAt={ago(24_000)}
         hints={hints(l)}
+        lie={LIE}
         shown={3}
         photoUrl={gmPhoto()}
         players={FEW}
@@ -404,6 +414,7 @@ const ENTRIES: Entry[] = [
         limitSec={180}
         turnStartedLocalAt={ago(44_000)}
         hints={hints(l)}
+        lie={LIE}
         shown={5}
         photoUrl={gmPhoto()}
         players={MANY}
@@ -510,7 +521,7 @@ const ENTRIES: Entry[] = [
   },
   ...[true, false].map((isGm) => ({
     id: isGm ? "results-reveal-gm" : "results-reveal",
-    render: () => (
+    render: (l: Locale) => (
       <ResultsReveal
         code={CODE}
         round={2}
@@ -519,6 +530,7 @@ const ENTRIES: Entry[] = [
         totals={totals(8)}
         players={members(8)}
         photoUrls={Object.fromEntries(photos(8).map((p) => [p.pid, p.url]))}
+        lie={{ index: LIE, text: hints(l)[LIE]! }}
         mePid={ROOM ? "p1" : "p3"}
         isGm={isGm}
         onNext={noop}

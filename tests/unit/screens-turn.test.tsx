@@ -447,6 +447,7 @@ describe("PlayerTurnGm", () => {
         limitSec={60}
         turnStartedLocalAt={T0 - 24_000}
         hints={["a", "b", "c", "d", "e"]}
+        lie={3}
         shown={3}
         players={[
           { pid: "p1", label: "はるか" },
@@ -460,6 +461,8 @@ describe("PlayerTurnGm", () => {
     expect(screen.getByText("提出済み")).toBeTruthy();
     expect(screen.getByText("撮影中")).toBeTruthy();
     expect(screen.getByText("d")).toBeTruthy();
+    // 嘘のヒントは、GM の画面でだけ印を付ける
+    expect(screen.getByText(m.lie_badge()).closest("li")?.textContent).toContain("d");
     expect(bar().getAttribute("aria-valuenow")).toBe("24");
   });
 });
