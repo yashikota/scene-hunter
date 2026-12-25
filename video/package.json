@@ -10,14 +10,14 @@
     "render:pv": "remotion render src/index.ts pv-ja-wide out/pv-ja-wide.mp4 --codec h264 --crf 20"
   },
   "dependencies": {
-    "@remotion/bundler": "4.0.550",
-    "@remotion/cli": "4.0.550",
-    "@remotion/google-fonts": "4.0.550",
-    "@remotion/renderer": "4.0.550",
+    "@remotion/bundler": "4.0.551",
+    "@remotion/cli": "4.0.551",
+    "@remotion/google-fonts": "4.0.551",
+    "@remotion/renderer": "4.0.551",
     "budoux": "0.9.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "remotion": "4.0.550"
+    "remotion": "4.0.551"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
