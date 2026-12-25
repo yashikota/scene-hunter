@@ -1,3 +1,5 @@
+import type { RoomPhotos } from "../photo/useRoomPhotos";
+import { SavePhotosButton } from "./SavePhotos";
 import { RoleSwitch } from "./RoleSwitch";
 import type { Room } from "../game/useRoom";
 import { m } from "../paraglide/messages";
@@ -9,7 +11,16 @@ import { QRCodeSVG } from "qrcode.react";
 import { shareLink, PlayerTiles } from "./LobbyGm";
 import { useState } from "react";
 import { ConfirmSheet } from "../ui/Sheet";
-export function Admin({ room, code }: { room: Room; code: string }) {
+export function Admin({
+  room,
+  code,
+  roomPhotos = null,
+}: {
+  room: Room;
+  code: string;
+  /** 直前のゲームの写真。 */
+  roomPhotos?: RoomPhotos | null;
+}) {
   const [confirm, setConfirm] = useState(false);
   const [failed, setFailed] = useState(false);
   const { view, actions } = room;
@@ -49,6 +60,9 @@ export function Admin({ room, code }: { room: Room; code: string }) {
       )}
       {view.phase === "final" && (
         <Button onClick={actions.backToLobby}>{m.admin_back_lobby()}</Button>
+      )}
+      {(view.phase === "final" || view.phase === "lobby") && (
+        <SavePhotosButton photos={roomPhotos} name={code} />
       )}
       <Button onClick={() => setConfirm(true)}>{m.dissolve_button()}</Button>
       <Button onClick={() => void actions.leave()}>{m.admin_leave()}</Button>

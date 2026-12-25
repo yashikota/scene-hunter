@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as NewRouteImport } from './routes/new'
+import { Route as AIdRouteImport } from './routes/a.$id'
 import { Route as LpIndexRouteImport } from './routes/lp.index'
 import { Route as LpLangRouteImport } from './routes/lp.$lang'
 import { Route as RCodeRouteImport } from './routes/r.$code'
@@ -23,6 +24,11 @@ const IndexRoute = IndexRouteImport.update({
 const NewRoute = NewRouteImport.update({
   id: '/new',
   path: '/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AIdRoute = AIdRouteImport.update({
+  id: '/a/$id',
+  path: '/a/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LpIndexRoute = LpIndexRouteImport.update({
@@ -44,6 +50,7 @@ const RCodeRoute = RCodeRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/new': typeof NewRoute
+  '/a/$id': typeof AIdRoute
   '/lp/$lang': typeof LpLangRoute
   '/r/$code': typeof RCodeRoute
   '/lp/': typeof LpIndexRoute
@@ -51,6 +58,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/new': typeof NewRoute
+  '/a/$id': typeof AIdRoute
   '/lp/$lang': typeof LpLangRoute
   '/r/$code': typeof RCodeRoute
   '/lp': typeof LpIndexRoute
@@ -59,21 +67,23 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/new': typeof NewRoute
+  '/a/$id': typeof AIdRoute
   '/lp/$lang': typeof LpLangRoute
   '/r/$code': typeof RCodeRoute
   '/lp/': typeof LpIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/new' | '/lp/$lang' | '/r/$code' | '/lp/'
+  fullPaths: '/' | '/new' | '/a/$id' | '/lp/$lang' | '/r/$code' | '/lp/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/new' | '/lp/$lang' | '/r/$code' | '/lp'
-  id: '__root__' | '/' | '/new' | '/lp/$lang' | '/r/$code' | '/lp/'
+  to: '/' | '/new' | '/a/$id' | '/lp/$lang' | '/r/$code' | '/lp'
+  id: '__root__' | '/' | '/new' | '/a/$id' | '/lp/$lang' | '/r/$code' | '/lp/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   NewRoute: typeof NewRoute
+  AIdRoute: typeof AIdRoute
   LpLangRoute: typeof LpLangRoute
   RCodeRoute: typeof RCodeRoute
   LpIndexRoute: typeof LpIndexRoute
@@ -93,6 +103,13 @@ declare module '@tanstack/react-router' {
       path: '/new'
       fullPath: '/new'
       preLoaderRoute: typeof NewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/a/$id': {
+      id: '/a/$id'
+      path: '/a/$id'
+      fullPath: '/a/$id'
+      preLoaderRoute: typeof AIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lp/': {
@@ -122,6 +139,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   NewRoute: NewRoute,
+  AIdRoute: AIdRoute,
   LpLangRoute: LpLangRoute,
   RCodeRoute: RCodeRoute,
   LpIndexRoute: LpIndexRoute,

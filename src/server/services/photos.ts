@@ -17,8 +17,12 @@ export interface PhotoDeps {
 const GAME_ID = /^[A-Za-z0-9_-]{1,32}$/;
 const MAX_ROUND = 10;
 
+export function checkGameId(gameId: string): void {
+  if (!GAME_ID.test(gameId)) throw new RangeError("invalid gameId");
+}
+
 function checkRound(input: { gameId: string; round: number }): void {
-  if (!GAME_ID.test(input.gameId)) throw new RangeError("invalid gameId");
+  checkGameId(input.gameId);
   if (!Number.isInteger(input.round) || input.round < 1 || input.round > MAX_ROUND) {
     throw new RangeError(`round must be an integer in 1-${MAX_ROUND}`);
   }
