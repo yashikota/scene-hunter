@@ -4,6 +4,8 @@ import * as mo from "motion/react-m";
 import { useRef, useState } from "react";
 import { MIN_PLAYERS } from "../game/gmMachine";
 import { activePlayers } from "../game/playerView";
+import type { RoomPhotos } from "../photo/useRoomPhotos";
+import { SavePhotosButton } from "./SavePhotos";
 import { m } from "../paraglide/messages";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
@@ -131,6 +133,8 @@ export interface LobbyGmProps {
   onRename(name: string): Promise<void>;
   /** 自分の画面の言語と、その切り替え。ヒントはゲーム開始時の全員の言語で作る。 */
   language?: LobbyLanguageProps;
+  /** 直前のゲームの写真（最終結果の画面で保存しそびれた人のため）。 */
+  roomPhotos?: RoomPhotos | null;
 }
 
 /** 共有するリンク。開くと番号が入ったトップになる。 */
@@ -149,6 +153,7 @@ export function LobbyGm({
   onDissolve,
   onRename,
   language,
+  roomPhotos = null,
 }: LobbyGmProps) {
   const [choosing, setChoosing] = useState(false);
   const [transferring, setTransferring] = useState(false);
@@ -256,6 +261,7 @@ export function LobbyGm({
 
       {language && <LobbyLanguage {...language} />}
 
+      <SavePhotosButton photos={roomPhotos} name={code} />
       <RulesButton rounds={rounds} limitSec={limitSec} />
 
       {failed && !choosing && (

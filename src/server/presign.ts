@@ -3,7 +3,11 @@ import { AwsClient } from "aws4fetch";
 export const MAX_PHOTO_BYTES = 1_048_576;
 
 const PUT_EXPIRES_SEC = 300;
-const GET_EXPIRES_SEC = 3600;
+/**
+ * 写真を見る URL の期限。ゲームが終わった後に全ラウンドの写真を保存できるよう、部屋の寿命（Relay を消すまでの 12 時間）に
+ * 合わせる。写真そのものは、解散したときと、R2 の Lifecycle（1 日）で消える。
+ */
+const GET_EXPIRES_SEC = 43_200;
 
 export interface Presigner {
   put(key: string, size: number): Promise<string>;

@@ -25,7 +25,13 @@ export async function requestHintsAction(
       }),
     ]);
     return r.ok
-      ? { type: "hintsReady", hints: r.hints, ...(r.texts ? { texts: r.texts } : {}), at: now() }
+      ? {
+          type: "hintsReady",
+          hints: r.hints,
+          ...(r.texts ? { texts: r.texts } : {}),
+          ...(r.lie === undefined ? {} : { lie: r.lie }),
+          at: now(),
+        }
       : { type: "hintsFailed" };
   } catch (e) {
     console.warn("ヒントを作れなかった", e);

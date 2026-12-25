@@ -6,6 +6,8 @@ export const LOCALE_KEY = "sh:locale";
 export const NAME_KEY = "sh:name";
 /** 部屋の一員としての資格（sessionStorage）。 */
 export const meKey = (code: string) => `sh:me:${code}`;
+/** 直前のゲームの写真の一覧（sessionStorage）。 */
+export const albumKey = (code: string) => `sh:album:${code}`;
 /** GM の状態（localStorage）。 */
 export const gmStateKey = (room: string) => `sh:gm:${room}`;
 /** GM の gm/{epoch} の続き番号（localStorage）。 */

@@ -247,6 +247,16 @@ describe("ResultsReveal", () => {
     expect(screen.getAllByText(/連続/)).toHaveLength(1); // 1 連続にバッジは付けない
   });
 
+  it("嘘だったヒントを、番号と文で種明かしする", () => {
+    const { unmount } = render(reveal({ lie: { index: 3, text: "赤い壁の前" } }));
+    expect(screen.getByRole("heading", { name: m.lie_reveal_heading() })).toBeTruthy();
+    expect(screen.getByText("赤い壁の前")).toBeTruthy();
+    expect(screen.getByText(m.lie_badge())).toBeTruthy();
+    unmount();
+    render(reveal());
+    expect(screen.queryByText(m.lie_badge())).toBeNull();
+  });
+
   it("合計と順位の変動を出す。GM だけが次へ進める", () => {
     const onNext = vi.fn();
     const { unmount } = render(reveal({ isGm: true, onNext }));
@@ -420,6 +430,7 @@ describe("ResultsScreen の未提出", () => {
     }));
     const room: ResultsRoom = {
       role: "gm",
+      locale: "ja",
       me: { pid: "gm", label: "gm", name: "gm" },
       gmName: "gm",
       view: {

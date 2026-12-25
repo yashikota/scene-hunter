@@ -21,9 +21,9 @@ describe("presigner", () => {
     expect(u.searchParams.get("X-Amz-SignedHeaders")).toBe("content-length;content-type;host");
     expect(u.searchParams.get("X-Amz-Expires")).toBe("300");
   });
-  it("GET は 3600 秒で切れる", async () => {
+  it("GET は 12 時間で切れる", async () => {
     const u = new URL(await p.get("rooms/123456/g/1/x-y.jpg"));
-    expect(u.searchParams.get("X-Amz-Expires")).toBe("3600");
+    expect(u.searchParams.get("X-Amz-Expires")).toBe("43200");
     expect(u.searchParams.get("X-Amz-Signature")).toBeTruthy();
   });
   it("photoKey と上限", () => {
