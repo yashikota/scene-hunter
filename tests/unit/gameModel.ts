@@ -31,6 +31,7 @@ export const EVENT_TYPES: GmEvent["type"][] = [
   "hint",
   "picking",
   "submitted",
+  "closing",
   "results",
   "ranking",
   "final",
@@ -47,6 +48,8 @@ export function project(v: PlayerView) {
     hints: v.hints,
     submitted: [...v.submitted].toSorted(),
     resubmits: v.resubmits,
+    closingLocalAt: v.closingLocalAt,
+    redoing: v.redoing,
     results: v.results,
     ranking: v.ranking,
     final: v.final,
@@ -87,6 +90,11 @@ export function violation(s: GmState): string | null {
     if (!Number.isInteger(p.total) || p.total < 0) return `${pid} の得点 ${p.total}`;
     if (s.phase === "lobby" && left.includes(pid)) return `出た ${pid} がロビーに居る`;
   }
+  const redoing = s.redoing ?? [];
+  const closing = typeof s.closingAt === "number";
+  if (s.phase !== "playerTurn" && (closing || redoing.length > 0))
+    return "ターンの外に、締め切りか撮り直し中の人が残っている";
+  for (const pid of redoing) if (!s.submissions[pid]) return `提出の無い ${pid} が撮り直し中`;
   if (s.phase === "playerTurn" && s.turnStartedAt === null) return "ターンの開始時刻が無い";
   if ((s.phase === "hintReady" || s.phase === "playerTurn") && s.hints.length !== 5)
     return "ヒントが 5 つでない";

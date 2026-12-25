@@ -13,7 +13,7 @@ describe("DST：1 ゲームを通す", () => {
       try {
         await playOneGame(run);
       } finally {
-        run.dispose();
+        await run.dispose();
       }
     }),
   );
@@ -26,7 +26,7 @@ describe("DST：回線が切れても 1 ゲームを通せる", () => {
       try {
         await playOneGame(run);
       } finally {
-        run.dispose();
+        await run.dispose();
       }
     }),
   );
@@ -41,10 +41,8 @@ describe("DST そのもの", () => {
         await playOneGame(run);
         traces.push(run.sim.trace);
       } finally {
-        run.dispose();
+        await run.dispose();
       }
-      // 前の回の後始末（閉じたストリームの残り）が次の回の偽の時計に入り込まないよう、本物の時計で流し切る
-      await new Promise((r) => setTimeout(r, 100));
     }
     // 食い違ったら、最初に違った所の前後を見せる
     const [a = [], b = []] = traces;
@@ -68,7 +66,7 @@ describe("DST そのもの", () => {
           await lobby(run);
           orders.add(Object.keys(run.room.gm.state.players).join(","));
         } finally {
-          run.dispose();
+          await run.dispose();
         }
       }
       expect(orders.size).toBeGreaterThan(1);

@@ -107,6 +107,7 @@ sequenceDiagram
   P->>R2: PUT
   P->>Relay: 提出（時間内なら減点ありで 2 回まで撮り直して出し直せる）
   Relay->>GM: shutter と提出
+  GM->>Relay: 全員が提出したら 15 秒で締め切る（撮り直し中の人が居る間は待つ。制限時間は超えない）
   GM->>W: GET /photos
   GM->>R2: 写真を取って、shutter のハッシュと比べる
   GM->>Relay: 結果（GM が最大 3 枚を選び、得点を配る。1 枚も選ばなければ全員ハズレ）

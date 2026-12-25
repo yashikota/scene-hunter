@@ -12,7 +12,7 @@ import { merge, runShard } from "../model/full";
 const cfg: Config = {
   name: "通し",
   players: {
-    a: ["shutter", "submit", "resubmit", "valid", "invalid", "pick", "leave"],
+    a: ["shutter", "submit", "resubmit", "redo", "undo", "valid", "invalid", "pick", "leave"],
     b: ["rename", "shutter", "submit", "away", "back"],
   },
   late: { c: ["join"] },

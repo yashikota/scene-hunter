@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { MAX_RESUBMITS, RESUBMIT_PENALTY } from "../../shared/scoring";
 import { objectUrl } from "../photo/objectUrl";
 import { useCamera } from "../photo/useCamera";
@@ -14,7 +14,7 @@ import { CameraBlocked } from "./CameraBlocked";
 import { PlayerSubmitted } from "./PlayerSubmitted";
 import { HintList } from "./HintList";
 import { TurnClock } from "./TurnClock";
-import { FINAL_WARN_SEC, remainingSec } from "./turnTime";
+import { closingSec, FINAL_WARN_SEC, remainingSec } from "./turnTime";
 
 export interface PlayerTurnProps {
   code: string;
@@ -30,6 +30,14 @@ export interface PlayerTurnProps {
   /** 提出済みの人数と、提出する人の数（GM を除く）。 */
   submittedCount: number;
   playerCount: number;
+  /** 全員が提出した後、ターンが締め切られる時刻（端末の時計）。決まっていなければ null。 */
+  closingLocalAt?: number | null;
+  /** GM が、自分を撮り直し中とみているか。 */
+  redoing?: boolean;
+  /** ほかに撮り直し中の人が居るか。 */
+  othersRedoing?: boolean;
+  /** 撮り直しを始めたか、やめたことを GM に知らせる（GM は撮り直し中の人を待つ）。 */
+  onRedoing?: (active: boolean) => void;
   /** 撮った写真（encodeJpeg 済み）を出す。失敗は reject する。 */
   onShutter(blob: Blob): Promise<void>;
 }
@@ -45,6 +53,7 @@ type Sent = {
  * プレイヤーのターン：ヒントを見ながらその場で撮り、確かめてから提出する（端末の写真は選べない）。
  * 提出するまでは撮り直せる。撮影の秒数は提出を押した時刻で数える（shutter をそこで送る）。
  * 提出したあとに送れなかったときは、同じ写真をもう一度送るだけにする。
+ * 全員が提出すると CLOSING_GRACE_MS で締め切られるので、撮り直しを始めたら GM に知らせて待ってもらう。
  * 提出した後も、時間内なら MAX_RESUBMITS 回まで撮り直して出し直せる（1 回ごとに減点、秒数も出し直した時刻になる）。
  * ヒントが届いたときと、残り 30 秒になったときはバイブレーションで知らせる。
  */
@@ -67,6 +76,14 @@ export function PlayerTurn(props: PlayerTurnProps) {
   const blockedBy = cam.state === "denied" || cam.state === "unavailable" ? cam.state : null;
   const remaining = remainingSec(turnStartedLocalAt, limitSec, now);
   const resubmitsLeft = Math.max(0, MAX_RESUBMITS - (props.resubmits ?? 0));
+
+  const { redoing = false, onRedoing } = props;
+  const hasSubmitted = sentOnce || props.submitted;
+  const tellRedoing = useEffectEvent((active: boolean) => onRedoing?.(active));
+  // 撮り直しの始まりとやめたことに加え、再読み込みで撮り直しの画面が消えたときも、GM の見ている状態を手元に合わせる
+  useEffect(() => {
+    if (hasSubmitted && retaking !== redoing) tellRedoing(retaking);
+  }, [hasSubmitted, retaking, redoing]);
 
   useTurnBuzz(hints.length, remaining, FINAL_WARN_SEC);
 
@@ -133,7 +150,7 @@ export function PlayerTurn(props: PlayerTurnProps) {
     setSent(null);
   };
 
-  const mine = (sentOnce || props.submitted) && !retaking && sent === null;
+  const mine = hasSubmitted && !retaking && sent === null;
   if (mine) {
     return (
       <PlayerSubmitted
@@ -147,6 +164,8 @@ export function PlayerTurn(props: PlayerTurnProps) {
         hints={hints}
         resubmitsLeft={resubmitsLeft}
         penalty={RESUBMIT_PENALTY}
+        closingIn={closingSec(props.closingLocalAt ?? null, now)}
+        othersRedoing={props.othersRedoing ?? false}
         onResubmit={resubmitsLeft > 0 && remaining > 0 ? startResubmit : undefined}
       />
     );
@@ -168,7 +187,7 @@ export function PlayerTurn(props: PlayerTurnProps) {
             <Button variant="primary" onClick={() => void deliver(sent.blob, sent.url)}>
               {m.resend_button()}
             </Button>
-            {retaking && <Button onClick={cancelResubmit}>{m.cancel_retake()}</Button>}
+            {retaking && <Button onClick={cancelResubmit}>{m.keep_previous_photo()}</Button>}
           </>
         ) : (
           <p
@@ -186,24 +205,30 @@ export function PlayerTurn(props: PlayerTurnProps) {
   return (
     <>
       <div hidden={blockedBy !== null}>
-        <Screen title={m.round_label({ round, rounds })}>
-          <TopBar left={m.round_label({ round, rounds })} right={<RoomBadge code={code} />} />
-          <div style={{ textAlign: "center" }}>
-            <TurnClock remaining={remaining} />
-          </div>
+        <Screen className="sh-screen--fit" title={m.round_label({ round, rounds })}>
+          <TopBar
+            left={m.round_label({ round, rounds })}
+            center={<TurnClock remaining={remaining} size={34} />}
+            right={<RoomBadge code={code} />}
+          />
           {retaking && (
-            <p className="sh-sub" style={{ margin: 0, textAlign: "center", fontWeight: 800 }}>
-              {m.meta_pair({
-                first: m.resubmit_button({ penalty: RESUBMIT_PENALTY }),
-                second: m.resubmit_left({ count: resubmitsLeft }),
-              })}
-            </p>
+            <section className="sh-redo" aria-label={m.redo_title()}>
+              {lastUrl && <img src={lastUrl} alt={m.current_photo()} />}
+              <p>
+                <strong>{m.redo_title()}</strong>
+                <span>{m.redo_note()}</span>
+              </p>
+              <Button variant="quiet" onClick={cancelResubmit}>
+                {m.cancel_retake()}
+              </Button>
+            </section>
           )}
           <HintList
             hints={hints}
             shown={hints.length}
             turnStartedLocalAt={turnStartedLocalAt}
             now={now}
+            compact
           />
           <CameraFrame videoRef={cam.videoRef}>
             {sent
@@ -220,7 +245,7 @@ export function PlayerTurn(props: PlayerTurnProps) {
                 disabled={remaining === 0}
                 onClick={() => void deliver(sent.blob, sent.url)}
               >
-                {m.submit_photo()}
+                {retaking ? m.replace_photo({ penalty: RESUBMIT_PENALTY }) : m.submit_photo()}
               </Button>
             </div>
           ) : (
@@ -232,7 +257,6 @@ export function PlayerTurn(props: PlayerTurnProps) {
               {m.shutter_button()}
             </Button>
           )}
-          {retaking && <Button onClick={cancelResubmit}>{m.cancel_retake()}</Button>}
         </Screen>
       </div>
       {blockedBy !== null && <CameraBlocked reason={blockedBy} onRetry={cam.retry} />}

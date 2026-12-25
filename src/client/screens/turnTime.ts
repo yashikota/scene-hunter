@@ -15,6 +15,11 @@ export function remainingSec(startedAt: number | null, limitSec: number, now: nu
   return Math.max(0, Math.ceil(limitSec - elapsedSec(startedAt, now)));
 }
 
+/** 締め切りまでの残りの秒数。締め切りが決まっていなければ null。 */
+export function closingSec(closingAt: number | null, now: number): number | null {
+  return closingAt === null ? null : Math.max(0, Math.ceil((closingAt - now) / 1000));
+}
+
 /** 残りの秒数を「2:05」の形にする。 */
 export function formatClock(sec: number): string {
   const s = Math.max(0, Math.floor(sec));

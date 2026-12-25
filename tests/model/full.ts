@@ -8,10 +8,14 @@ import { createGunzip, gzipSync } from "node:zlib";
 import * as v from "valibot";
 import { GmStateSchema } from "../../src/client/game/gmMachine";
 import { EVENT_TYPES, PHASES } from "../unit/gameModel";
-import { ABILITIES, initialNode, MUST, type Config, type Node } from "./graph";
+import { ABILITIES, initialNode, isAbility, MUST, type Config, type Node } from "./graph";
 import { exploreLayer, layerCount, shardOf, type LayerResult } from "./layers";
 
-const ALL = [...ABILITIES];
+/**
+ * 撮り直しの知らせ（redo / undo）は、ターンの間の状態を何倍にも増やすので、大きな部屋では送らない
+ * （小さな部屋の「出し直し」「締め切り」で総当たりする。tests/unit/gmMachine.model.test.ts）。
+ */
+const ALL = ABILITIES.filter((a) => a !== "redo" && a !== "undo");
 
 /**
  * 分けて回す大きな部屋。どの部屋も、最初の状態からたどり着ける状態を全部たどる。
@@ -275,9 +279,11 @@ export async function merge(dir: string, cfg: Config) {
   const events = new Set(results.flatMap((r) => r.events));
   for (const p of PHASES) if (!phases.has(p)) problems.push(`フェーズ ${p} を踏んでいない`);
   for (const e of EVENT_TYPES) if (!events.has(e)) problems.push(`イベント ${e} を流していない`);
+  const can = new Set([...Object.values(cfg.players), ...Object.values(cfg.late)].flat());
   for (const p of PHASES) {
     const got = new Set(results.flatMap((r) => r.effective[p] ?? []));
-    const never = MUST[p].filter((a) => !got.has(a));
+    // その部屋の誰もできない操作は、効かなくてよい
+    const never = MUST[p].filter((a) => !got.has(a) && (!isAbility(a) || can.has(a)));
     if (never.length > 0) problems.push(`${p} で一度も効かなかった操作：${never.join(", ")}`);
   }
 

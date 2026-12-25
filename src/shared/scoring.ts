@@ -9,6 +9,9 @@ export const MAX_RESUBMITS = 2;
 /** 出し直し 1 回あたりの減点（そのラウンドの得点から引く。0 点より下にはしない）。 */
 export const RESUBMIT_PENALTY = 100;
 
+/** 全員が提出してからターンを終えるまでの待ち時間。最後に提出した人も、この間に撮り直しを始められる。 */
+export const CLOSING_GRACE_MS = 15_000;
+
 /** 出し直しの回数に応じた減点。 */
 export function resubmitPenalty(resubmits: number): number {
   return Math.max(0, Math.min(resubmits, MAX_RESUBMITS)) * RESUBMIT_PENALTY;

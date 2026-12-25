@@ -43,6 +43,9 @@ export interface SimOptions {
   latency?: number;
 }
 
+/** 閉じた後の後始末（つながったストリームが順に終わる）を流し切るのに回す回数。 */
+const SETTLE_TICKS = 50;
+
 export class Sim {
   readonly rng: Rng;
   /** 届けた順番（同じシードで同じになることを確かめる）。 */
@@ -133,7 +136,13 @@ export class Sim {
     }
   }
 
-  uninstall(): void {
+  /**
+   * 差し替えを元に戻す。閉じた後もストリームの後始末は少しの間続き、@moq/net はそこで仮想時間のままの長いタイマーを
+   * 掛ける。先に時計を戻すと、それが本物のタイマーになって後のテストの途中で動き、届く順番を変えてしまう。
+   * なので偽の時計のうちに後始末を流し切り、残ったタイマーごと捨てる。
+   */
+  async uninstall(): Promise<void> {
+    for (let i = 0; i < SETTLE_TICKS; i++) await this.#quiesce();
     for (const r of this.#restore.splice(0).toReversed()) r();
   }
 
