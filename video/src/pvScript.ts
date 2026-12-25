@@ -52,6 +52,7 @@ export const PV_TEXT = {
   timer: "制限時間 3 分",
   round: "ラウンド",
   cta: "今すぐ遊ぶ",
+  thumb: "この写真の場所、\nどこだ？",
   note: "登録なし・無料・ブラウザだけで遊べます",
 } as const;
 
