@@ -236,8 +236,8 @@ importers:
         specifier: ^21.0.4
         version: 21.0.4
       hono:
-        specifier: 4.13.23
-        version: 4.13.23
+        specifier: 4.13.28
+        version: 4.13.28
       knip:
         specifier: ^6.51.0
         version: 6.51.0
@@ -3273,8 +3273,8 @@ packages:
     resolution: {integrity: sha512-CsNUt5x9LUdx6hnk/E2SZLsDyvfqANZSUq4+D3D8RzDJ2M+HDTIkF60ibS1vHaK55vzgiZw1bEPFG9yH7l33wA==}
     engines: {node: '>=12'}
 
-  hono@4.13.23:
-    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
+  hono@4.13.28:
+    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
     engines: {node: '>=16.9.0'}
 
   html-escaper@3.0.3:
@@ -6270,7 +6270,7 @@ snapshots:
 
   has-flag@5.0.1: {}
 
-  hono@4.13.23: {}
+  hono@4.13.28: {}
 
   html-escaper@3.0.3: {}
 
@@ -7067,7 +7067,7 @@ snapshots:
       esbuild: 0.28.2
       get-tsconfig: 4.14.3
       gray-matter: 4.0.3
-      hono: 4.13.23
+      hono: 4.13.28
       ignore: 7.0.17
       jiti: 2.7.0
       jsonc-parser: 3.3.1
