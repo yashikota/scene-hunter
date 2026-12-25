@@ -239,12 +239,14 @@ describe("createRoomActions：GM", () => {
     const a = createRoomActions(deps({ gm }).d);
     a.beginHunt();
     a.pickToggle("p1");
+    a.tieToggle("p1");
     a.confirmPicks();
     a.nextRound();
     a.backToLobby();
     expect(gm.dispatch.mock.calls.map((c) => c[0])).toEqual([
       { type: "beginHunt", at: 1000 },
       { type: "togglePick", pid: "p1" },
+      { type: "toggleTie", pid: "p1" },
       { type: "confirmPicks" },
       { type: "nextRound" },
       { type: "backToLobby" },

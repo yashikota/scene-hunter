@@ -22,6 +22,7 @@ import {
   BASE_POINTS,
   MAX_RESUBMITS,
   RESUBMIT_PENALTY,
+  pickRanks,
   scoreRound,
   streakBonus,
 } from "../../src/shared/scoring";
@@ -44,7 +45,7 @@ const transfer: TransferCert = {
 /** 状態に依らずに作る操作の種。実行するときに、その時点の状態と時刻に当てはめる。 */
 type Cmd =
   | { k: "join"; who: number; name: number }
-  | { k: "leave" | "away" | "back" | "valid" | "invalid" | "pick"; who: number }
+  | { k: "leave" | "away" | "back" | "valid" | "invalid" | "pick" | "tie"; who: number }
   /** 普通に撮って出す人（まだ撮っていなければ撮り、撮っていれば出す）。 */
   | { k: "photo"; who: number }
   | { k: "shutter"; who: number; round: number }
@@ -81,7 +82,7 @@ const cmd: fc.Arbitrary<Cmd> = fc.oneof(
   {
     weight: 4,
     arbitrary: fc.record({
-      k: fc.constantFrom("leave", "away", "back", "valid", "invalid", "pick"),
+      k: fc.constantFrom("leave", "away", "back", "valid", "invalid", "pick", "tie"),
       who,
     }),
   },
@@ -162,6 +163,8 @@ function toAction(c: Cmd, s: GmState, now: number): GmAction | null {
       return { type: "photoChecked", pid, valid: false };
     case "pick":
       return { type: "togglePick", pid };
+    case "tie":
+      return { type: "toggleTie", pid };
     case "photo":
       return s.shutters[pid]
         ? {
@@ -393,6 +396,7 @@ describe("採点（PBT）", { timeout: 600_000 }, () => {
       fc.record({
         participants: fc.constant(participants),
         picks: fc.shuffledSubarray(participants, { maxLength: Math.min(3, participants.length) }),
+        ties: fc.subarray(participants),
         tMs: fc.dictionary(
           fc.constantFrom(...participants),
           fc.integer({ min: -1000, max: 400_000 }),
@@ -415,9 +419,12 @@ describe("採点（PBT）", { timeout: 600_000 }, () => {
             expect(sc).toMatchObject({ rank: null, points: 0, bonus: 0, streak: 0 });
             continue;
           }
-          expect(sc.rank).toBe(i + 1);
+          const tied = i > 0 && x.ties.includes(sc.pid);
+          const above = scores.find((o) => o.pid === x.picks[i - 1]);
+          expect(sc.rank).toBe(tied ? above?.rank : i + 1);
+          expect(sc.rank).toBe(pickRanks(x.picks, x.ties)[i]);
           expect(sc.points).toBeGreaterThanOrEqual(0);
-          expect(sc.points).toBeLessThanOrEqual(at(BASE_POINTS, i));
+          expect(sc.points).toBeLessThanOrEqual(at(BASE_POINTS, sc.rank! - 1));
           expect(Number.isInteger(sc.points)).toBe(true);
           expect(sc.streak).toBe((x.prevStreak[sc.pid] ?? 0) + 1);
           expect(sc.bonus).toBe(streakBonus(sc.streak));

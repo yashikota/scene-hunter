@@ -415,7 +415,9 @@ const ENTRIES: Entry[] = [
         photos={null}
         missing={[]}
         picks={[]}
+        ties={[]}
         onToggle={noop}
+        onToggleTie={noop}
         onConfirm={noop}
       />
     ),
@@ -429,8 +431,10 @@ const ENTRIES: Entry[] = [
         gmPhotoUrl={gmPhoto()}
         photos={photos(7)}
         missing={ROOM ? [] : [NAMES[7]!]}
-        picks={ROOM ? ROOM_PICKS : ["p1", "p6"]}
+        picks={ROOM ? ROOM_PICKS : ["p1", "p6", "p3"]}
+        ties={ROOM ? [] : ["p6"]}
         onToggle={noop}
+        onToggleTie={noop}
         onConfirm={noop}
       />
     ),
@@ -445,7 +449,9 @@ const ENTRIES: Entry[] = [
         photos={[]}
         missing={[NAMES[1]!, NAMES[0]!]}
         picks={[]}
+        ties={[]}
         onToggle={noop}
+        onToggleTie={noop}
         onConfirm={noop}
       />
     ),

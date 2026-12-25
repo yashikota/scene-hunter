@@ -76,7 +76,7 @@ async function playRound(gm: Person, players: Person[], round: number): Promise<
   for (const p of players) await expect(p.page.getByText("みんなの写真")).toBeVisible();
 
   await expect(gm.page.getByText("お題に近い写真を選ぶ（最大 3 枚）")).toBeVisible();
-  const photos = gm.page.locator("button[aria-pressed]");
+  const photos = gm.page.locator("button[aria-pressed]:not(.sh-tie)");
   await expect(photos).toHaveCount(players.length);
   // R2 への PUT と GET を通り、shutter のハッシュと合うので、どれも有効
   for (let i = 0; i < players.length; i++) await expect(photos.nth(i)).toBeEnabled();

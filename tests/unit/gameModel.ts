@@ -72,6 +72,9 @@ export function violation(s: GmState): string | null {
     return `ラウンド ${s.round}`;
   if (new Set(s.picks).size !== s.picks.length) return "選択が重複";
   if (s.picks.length > 3) return "選択が 3 つより多い";
+  const ties = s.ties ?? [];
+  if (new Set(ties).size !== ties.length) return "同点が重複";
+  for (const pid of ties) if (s.picks.indexOf(pid) < 1) return `1 つ前の無い ${pid} が同点`;
   for (const pid of s.picks) {
     if (!s.submissions[pid]) return `提出の無い ${pid} を選んでいる`;
     if (s.photoValid[pid] === false) return `無効な ${pid} を選んでいる`;

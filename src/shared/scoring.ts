@@ -1,6 +1,20 @@
 export const BASE_POINTS = [1000, 700, 400] as const;
 /** BASE_POINTS と同じ並びの順位。 */
 const PODIUM_RANKS = [1, 2, 3] as const;
+export type PodiumRank = (typeof PODIUM_RANKS)[number];
+
+/**
+ * 選んだ順（picks）の順位。ties に入っている人は 1 つ前の人と同じ順位にし、次の人の順位はその人数だけ飛ばす
+ * （1 位が 2 人なら次は 3 位。合計の順位の付け方と同じ）。
+ */
+export function pickRanks(picks: readonly string[], ties: readonly string[]): PodiumRank[] {
+  const ranks: PodiumRank[] = [];
+  for (const [i, own] of PODIUM_RANKS.slice(0, picks.length).entries()) {
+    const tied = ties.includes(picks[i] ?? "");
+    ranks.push(tied ? (ranks[i - 1] ?? own) : own);
+  }
+  return ranks;
+}
 
 /** プレイヤーのターンの制限時間（秒）。毎回 3 分で固定し、得点の速さの倍率もこの 3 分を基準に計算する。 */
 export const TURN_LIMIT_SEC = 180;
@@ -25,7 +39,7 @@ export function streakBonus(streak: number): number {
 
 export interface RoundScore {
   pid: string;
-  rank: 1 | 2 | 3 | null;
+  rank: PodiumRank | null;
   tMs: number | null;
   multiplier: number | null;
   points: number;
@@ -37,6 +51,8 @@ export interface RoundScore {
 
 export function scoreRound(input: {
   picks: string[];
+  /** picks のうち、1 つ前の人と同点にする人（無ければ同点なし）。 */
+  ties?: string[] | undefined;
   tMs: Record<string, number>;
   limitMs: number;
   prevStreak: Record<string, number>;
@@ -56,12 +72,13 @@ export function scoreRound(input: {
     throw new RangeError("scoreRound: picks contains duplicate pids");
   }
 
+  const ranks = pickRanks(picks, input.ties ?? []);
+
   return participants.map((pid) => {
-    const index = picks.indexOf(pid);
-    const picked = index !== -1;
+    const rank = ranks[picks.indexOf(pid)];
     const t = tMs[pid] ?? null;
 
-    if (!picked) {
+    if (rank === undefined) {
       return {
         pid,
         rank: null,
@@ -79,8 +96,7 @@ export function scoreRound(input: {
     }
 
     const multiplier = speedMultiplier(t, limitMs);
-    const base = BASE_POINTS[index] ?? 0;
-    const rank = PODIUM_RANKS[index] ?? null;
+    const base = BASE_POINTS[rank - 1] ?? 0;
     const streak = (prevStreak[pid] ?? 0) + 1;
     const raw = Math.round(base * multiplier);
     const count = Object.hasOwn(resubmits, pid) ? (resubmits[pid] ?? 0) : 0;

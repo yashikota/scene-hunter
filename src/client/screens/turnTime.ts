@@ -5,8 +5,8 @@ export const HINT_COUNT = 5;
 export const HINT_INTERVAL_SEC = 30;
 /** 残りがこの秒数になったら、画面の残り時間を目立たせ、バイブレーションでも知らせる。 */
 export const FINAL_WARN_SEC = 30;
-/** GM のターンの目安。 */
-export const GM_TURN_SEC = 60;
+/** GM のターンの目安（過ぎても止めない）。 */
+export const GM_TURN_SEC = 180;
 
 const elapsedSec = (startedAt: number | null, now: number): number =>
   startedAt === null ? 0 : Math.max(0, (now - startedAt) / 1000);

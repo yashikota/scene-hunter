@@ -185,6 +185,7 @@ const mapValues = <T, U>(rec: Record<string, T>, f: (x: T) => U): Record<string,
  *   結果の画面から後は読まない
  * - retakes：ターンの間だけ読む。turnStartedAt：ターンの間は時刻、選択の間は shutters に畳み込んだので要らない
  * - photoValid と picks：選択の間だけ読む
+ * - ties（同点にした人）：得点の値にしか効かないので、toggleTie の操作もここでは作らない（同点は PBT で見る）
  * - 得点の値（players の total と streak、lastRanking の中身）：足し算と並べ替えにしか使わず、どの分岐も得点の値に
  *   よらない（lastRanking は有るか無いかだけで分かれる）。画面の検査は、イベントとスナップショットが同じ値から作られる
  *   ことを見るので、値によらない。だから消す（値そのものの正しさは採点の PBT で見る）。これが無いと、2 ラウンド目が

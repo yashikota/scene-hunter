@@ -520,6 +520,8 @@ export class Room {
         const n = Math.min(valid.length, this.rng.int(4));
         for (let i = 0; i < n; i++)
           this.gm.dispatch({ type: "togglePick", pid: this.rng.pick(valid) });
+        for (const pid of valid)
+          if (this.rng.chance(0.3)) this.gm.dispatch({ type: "toggleTie", pid });
         this.gm.dispatch({ type: "confirmPicks" });
         return;
       }

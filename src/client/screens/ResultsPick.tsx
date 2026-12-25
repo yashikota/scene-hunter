@@ -1,3 +1,5 @@
+import { useId } from "react";
+import { pickRanks } from "../../shared/scoring";
 import { m } from "../paraglide/messages";
 import { Button } from "../ui/Button";
 import { Screen } from "../ui/Screen";
@@ -23,7 +25,10 @@ export interface ResultsPickProps {
   missing: readonly string[];
   /** タップした順。 */
   picks: readonly string[];
+  /** picks のうち、1 つ前に選んだ人と同点にした人。 */
+  ties: readonly string[];
   onToggle(pid: string): void;
+  onToggleTie(pid: string): void;
   onConfirm(): void;
 }
 
@@ -42,11 +47,15 @@ export function ResultsPick({
   photos,
   missing,
   picks,
+  ties,
   onToggle,
+  onToggleTie,
   onConfirm,
 }: ResultsPickProps) {
   // 誰も出さなかったラウンドは選ぶものが無いので、選ぶ説明の代わりにエラーを出して結果へ進ませる。
   const none = photos !== null && photos.length === 0;
+  const nameId = useId();
+  const ranks = pickRanks(picks, ties);
   return (
     <Screen>
       <TopBar
@@ -86,9 +95,12 @@ export function ResultsPick({
         >
           {photos.map((p) => {
             const order = picks.indexOf(p.pid);
-            const picked = order !== -1;
+            const rank = ranks[order];
+            const picked = rank !== undefined;
+            // 2 枚目からは、1 つ前に選んだ写真と同点にできる
+            const above = ranks[order - 1];
             return (
-              <li key={p.pid} style={{ display: "flex" }}>
+              <li key={p.pid} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <button
                   type="button"
                   disabled={!p.valid}
@@ -102,7 +114,7 @@ export function ResultsPick({
                     border: picked ? "3px solid var(--color-ink)" : "var(--border)",
                     borderRadius: 12,
                     boxShadow: picked
-                      ? `3px 3px 0 ${order === 0 ? "var(--color-accent)" : "var(--color-timer)"}`
+                      ? `3px 3px 0 ${rank === 1 ? "var(--color-accent)" : "var(--color-timer)"}`
                       : "none",
                     display: "flex",
                     flexDirection: "column",
@@ -114,6 +126,7 @@ export function ResultsPick({
                 >
                   <Thumb url={p.url} height={100} dim={!p.valid} />
                   <span
+                    id={`${nameId}-${p.pid}`}
                     style={{
                       padding: 6,
                       fontSize: 13,
@@ -134,8 +147,8 @@ export function ResultsPick({
                         width: 28,
                         height: 28,
                         borderRadius: "50%",
-                        background: order === 0 ? "var(--color-accent)" : "var(--color-timer)",
-                        color: order === 0 ? "var(--color-ink)" : "#fff",
+                        background: rank === 1 ? "var(--color-accent)" : "var(--color-timer)",
+                        color: rank === 1 ? "var(--color-ink)" : "#fff",
                         border: "var(--border)",
                         fontSize: 14,
                         display: "flex",
@@ -143,11 +156,22 @@ export function ResultsPick({
                         justifyContent: "center",
                       }}
                     >
-                      <span aria-hidden="true">{order + 1}</span>
-                      <span className="sh-sr-only">{m.rank_label({ rank: order + 1 })}</span>
+                      <span aria-hidden="true">{rank}</span>
+                      <span className="sh-sr-only">{m.rank_label({ rank })}</span>
                     </span>
                   )}
                 </button>
+                {picked && above !== undefined && (
+                  <button
+                    type="button"
+                    className="sh-tie"
+                    aria-pressed={ties.includes(p.pid)}
+                    aria-describedby={`${nameId}-${p.pid}`}
+                    onClick={() => onToggleTie(p.pid)}
+                  >
+                    {m.pick_tie({ rank: above })}
+                  </button>
+                )}
               </li>
             );
           })}

@@ -23,7 +23,7 @@ type Draft = { blob: Blob; url: string | undefined; source: "camera" | "file" };
 
 /**
  * GM のターン：お題の写真をその場で撮るか、撮影済みの写真から選び、確かめてから決める。
- * 60 秒のカウントダウンは目安で、強制はしない。
+ * カウントダウン（GM_TURN_SEC）は目安で、強制はしない。
  */
 export function GmTurn({ round, rounds, onPhoto }: GmTurnProps) {
   const cam = useCamera();

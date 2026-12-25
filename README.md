@@ -109,7 +109,7 @@ sequenceDiagram
   Relay->>GM: shutter と提出
   GM->>W: GET /photos
   GM->>R2: 写真を取って、shutter のハッシュと比べる
-  GM->>Relay: 結果（GM が最大 3 枚を選び、得点を配る。1 枚も選ばなければ全員ハズレ）
+  GM->>Relay: 結果（GM が最大 3 枚を選び、得点を配る。同点にもできる。1 枚も選ばなければ全員ハズレ）
   Relay->>P: 結果
 ```
 

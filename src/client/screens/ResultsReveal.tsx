@@ -18,10 +18,10 @@ import { Thumb } from "./ResultsParts";
 const REVEAL_GAP = 0.8;
 const FIRST_PAUSE = 0.4;
 
-/** rank 位のカードを出すまでの秒数。picked は選ばれた枚数。 */
-function revealDelay(rank: number, picked: number): number {
-  const order = picked - rank; // 最下位が 0
-  return 0.3 + order * REVEAL_GAP + (rank === 1 && picked > 1 ? FIRST_PAUSE : 0);
+/** rank 位のカードを出すまでの秒数。ranks は選ばれた全員の順位。同点の人は同時に出す。 */
+function revealDelay(rank: number, ranks: readonly number[]): number {
+  const order = new Set(ranks.filter((r) => r > rank)).size; // 最下位が 0
+  return 0.3 + order * REVEAL_GAP + (rank === 1 && order > 0 ? FIRST_PAUSE : 0);
 }
 
 export interface RevealPlayer {
@@ -65,11 +65,12 @@ export function ResultsReveal({
   };
   const named = (pid: string) => (pid === mePid ? m.you_tag({ name: label(pid) }) : label(pid));
   const picked = scores.filter((s) => s.rank !== null).toSorted((a, b) => a.rank! - b.rank!);
+  const ranks = picked.map((s) => s.rank!);
   const mine = scores.find((s) => s.pid === mePid);
   const last = round >= rounds;
   const still = useStill();
   // 選ばれた写真をすべて出し終えたら、合計の順位を前のラウンドの並びから今の並びへ入れ替える
-  const settleAt = picked.length === 0 ? 0.4 : revealDelay(1, picked.length) + 0.9;
+  const settleAt = picked.length === 0 ? 0.4 : revealDelay(1, ranks) + 0.9;
   const [settled, setSettled] = useState(still);
   useEffect(() => {
     if (still) {
@@ -116,7 +117,7 @@ export function ResultsReveal({
             <PickedCard
               key={s.pid}
               score={s}
-              delay={still ? 0 : revealDelay(s.rank!, picked.length)}
+              delay={still ? 0 : revealDelay(s.rank!, ranks)}
               name={named(s.pid)}
               url={photoUrls[s.pid]}
             />

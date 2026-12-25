@@ -536,6 +536,36 @@ describe("選択と得点", () => {
     expect(s.picks).toEqual(["a", "c", "d"]);
   });
 
+  it("toggleTie は 1 つ前に選んだ人と同点にし、選択を外しても覚えの無い同点は作らない", () => {
+    const pick = (pid: string) => ({ type: "togglePick" as const, pid });
+    const tie = (pid: string) => ({ type: "toggleTie" as const, pid });
+    let s = run(inPlayerTurn(["a", "b", "c"])).state;
+    s = run(s, ...["a", "b", "c"].flatMap((p) => shutterAndSubmit(p, 0))).state;
+    expect(s.phase).toBe("picking");
+    // 先頭の人と、選んでいない人は同点にできない
+    expect(run(s, pick("a"), tie("a"), tie("b")).state.ties).toEqual([]);
+    s = run(s, pick("a"), pick("b"), pick("c")).state;
+    expect(run(s, tie("b"), tie("b")).state.ties).toEqual([]);
+    // b と c だけ同点のときに b を外したら、a と c は同点にならない
+    expect(run(s, tie("c"), pick("b")).state.ties).toEqual([]);
+    // 3 人とも同点なら、b や a を外しても残りは同点のまま
+    const all = run(s, tie("b"), tie("c")).state;
+    expect(run(all, pick("b")).state).toMatchObject({ picks: ["a", "c"], ties: ["c"] });
+    expect(run(all, pick("a")).state).toMatchObject({ picks: ["b", "c"], ties: ["c"] });
+    // 無効と分かった人と、出た人も同じように外れる
+    expect(run(all, { type: "photoChecked", pid: "a", valid: false }).state.ties).toEqual(["c"]);
+    expect(run(all, { type: "playerLeft", pid: "a" }).state.ties).toEqual(["c"]);
+
+    const r = run(s, tie("b"), { type: "confirmPicks" }).state;
+    const got = r.lastRanking!.scores.map((x) => [x.pid, x.rank, x.points]);
+    expect(got).toEqual([
+      ["a", 1, 1000],
+      ["b", 1, 1000],
+      ["c", 3, 400],
+    ]);
+    expect(r.lastRanking!.totals.map((t) => t.rank)).toEqual([1, 1, 3]);
+  });
+
   it("resultsReady で results を emit し、valid は photoChecked から埋める", () => {
     const r = run(
       inPicking(),
