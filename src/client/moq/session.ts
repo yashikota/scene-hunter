@@ -568,6 +568,7 @@ async function openWebKitTransport(url: string, signal: AbortSignal): Promise<We
 
 class MoqNetConnection implements MoqConnection {
   readonly #routes = new Map<string, Moq.Origin.Route>();
+  readonly #consumed = new Map<string, Moq.Broadcast.Consumer>();
 
   private readonly conn: Awaited<ReturnType<typeof Moq.Connection.connect>>;
   private readonly local: Moq.Origin.Producer;
@@ -622,7 +623,6 @@ class MoqNetConnection implements MoqConnection {
   ): () => void {
     let cancelled = false;
     const req = opts.announced ? this.remote.follow(Moq.Path.from(path)) : undefined;
-    let broadcast: Moq.Broadcast.Consumer | undefined;
     let sub: Moq.Track.Subscriber | undefined;
     void (async () => {
       try {
@@ -634,22 +634,20 @@ class MoqNetConnection implements MoqConnection {
             found = req.active.peek();
           }
         }
-        // Cloudflare の Relay は、1 つの接続で同じ Track を 2 つ購読すると 2 つ目を断る（duplicate subscription）。
-        // announce を待った購読も同じ口から読み、@moq/net に 1 つの購読へまとめさせる。
-        broadcast = this.conn.consumeBroadcast?.(path);
-        if (!broadcast) throw new Error("@moq/net の接続に consumeBroadcast が無い");
-        sub = broadcast.track(track).subscribe({
-          ranges: [
-            {
-              start: {
-                live: {
-                  min: Moq.Clock.Duration.ZERO,
-                  max: Moq.Clock.Duration.millis(opts.maxAgeMs ?? 0),
+        sub = this.#consume(path)
+          .track(track)
+          .subscribe({
+            ranges: [
+              {
+                start: {
+                  live: {
+                    min: Moq.Clock.Duration.ZERO,
+                    max: Moq.Clock.Duration.millis(opts.maxAgeMs ?? 0),
+                  },
                 },
               },
-            },
-          ],
-        });
+            ],
+          });
         for (;;) {
           const group = await sub.recvGroup();
           if (!group) throw new Error("track ended");
@@ -664,16 +662,30 @@ class MoqNetConnection implements MoqConnection {
         if (!cancelled) sink.end(e);
       } finally {
         sub?.close();
-        broadcast?.close();
         req?.close();
       }
     })();
     return () => {
       cancelled = true;
       sub?.close();
-      broadcast?.close();
       req?.close();
     };
+  }
+
+  /**
+   * パスごとに 1 つの broadcast を、接続が閉じるまで持ち続けて使い回す。
+   * - Cloudflare の Relay は、1 つの接続で同じ Track を 2 つ購読すると 2 つ目を断る（duplicate subscription）。
+   *   同じ broadcast から読めば、@moq/net が Relay への購読を 1 つにまとめる。
+   * - 購読が終わるたびに閉じると、すぐ購読し直したとき（follow.ts の adopt）に前の購読の後始末と重なり、
+   *   フレームを取りこぼす。
+   */
+  #consume(path: string): Moq.Broadcast.Consumer {
+    const held = this.#consumed.get(path);
+    if (held && held.closed.peek() === undefined) return held;
+    const broadcast = this.conn.consumeBroadcast?.(path);
+    if (!broadcast) throw new Error("@moq/net の接続に consumeBroadcast が無い");
+    this.#consumed.set(path, broadcast);
+    return broadcast;
   }
 
   onClose(cb: (error?: unknown) => void): void {
