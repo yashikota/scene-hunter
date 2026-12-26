@@ -386,25 +386,25 @@ describe("HintError", () => {
 });
 
 describe("GmTurn", () => {
-  it("撮影と写真を選ぶボタンと 60 秒のカウントダウンがある", () => {
+  it("撮影と写真を選ぶボタンと 180 秒のカウントダウンがある", () => {
     render(<GmTurn round={2} rounds={3} onPhoto={async () => {}} />);
     expect(screen.getByRole("button", { name: "この場で撮影する" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "撮影済みの写真から選ぶ" })).toBeTruthy();
-    expect(screen.getByRole("timer").textContent).toContain("60");
+    expect(screen.getByRole("timer").textContent).toContain("180");
     act(() => {
       vi.setSystemTime(T0 + 18_000);
       vi.advanceTimersByTime(250);
     });
-    expect(screen.getByRole("timer").textContent).toContain("42");
+    expect(screen.getByRole("timer").textContent).toContain("162");
   });
 
-  it("60 秒を過ぎても止めず、0 で止まる", () => {
+  it("180 秒を過ぎても止めず、0 で止まる", () => {
     render(<GmTurn round={2} rounds={3} onPhoto={async () => {}} />);
     act(() => {
-      vi.setSystemTime(T0 + 90_000);
+      vi.setSystemTime(T0 + 210_000);
       vi.advanceTimersByTime(250);
     });
-    expect(screen.getByRole("timer").textContent).toContain("0");
+    expect(screen.getByRole("timer").textContent).toMatch(/^0\s/);
     expect(screen.getByRole<HTMLButtonElement>("button", { name: m.pick_photo() }).disabled).toBe(
       false,
     );

@@ -108,6 +108,8 @@ export const GmStateSchema = v.object({
   closingAt: v.optional(v.nullable(v.number())),
   photoValid: v.record(v.string(), v.boolean()),
   picks: v.array(v.string()),
+  /** picks のうち、1 つ前に選んだ人と同点にする人（保存が古ければ無い）。先頭の人は入らない。 */
+  ties: v.optional(v.array(v.string())),
   results: v.nullable(
     v.object({
       gmPhotoUrl: v.string(),
@@ -155,6 +157,8 @@ export type GmAction =
   | { type: "photoChecked"; pid: string; valid: boolean }
   | { type: "resultsReady"; gmPhotoUrl: string; photos: { pid: string; url: string }[] }
   | { type: "togglePick"; pid: string }
+  /** 選んだ人を、1 つ前に選んだ人と同点にする（もう一度で戻す）。 */
+  | { type: "toggleTie"; pid: string }
   | { type: "confirmPicks" }
   | { type: "nextRound" }
   | { type: "backToLobby" }
@@ -181,6 +185,7 @@ const freshRound = {
   closingAt: null,
   photoValid: {},
   picks: [],
+  ties: [],
   results: null,
 } satisfies Partial<GmState>;
 
@@ -328,6 +333,20 @@ const resultsOf = (s: GmState, gmPhotoUrl: string, photos: { pid: string; url: s
     .toSorted((a, b) => shuffleKey(s, a.pid) - shuffleKey(s, b.pid) || (a.pid < b.pid ? -1 : 1)),
 });
 
+/**
+ * 選択から外す。外した人の次の人は、外した人を挟んで前の人とも同点だったときだけ同点のまま残す
+ * （そうしないと、同点にした覚えの無い人どうしが同点になる）。
+ */
+function unpick(s: GmState, pid: string): Pick<GmState, "picks" | "ties"> {
+  const ties = s.ties ?? [];
+  const at = s.picks.indexOf(pid);
+  const next = at === -1 ? undefined : s.picks[at + 1];
+  return {
+    picks: s.picks.filter((p) => p !== pid),
+    ties: ties.filter((p) => p !== pid && (p !== next || ties.includes(pid))),
+  };
+}
+
 /** 合計の降順に並べ、同点は同じ順位にする。delta は前回の順位 − 今回の順位。 */
 function rankTotals(players: Record<string, GmPlayer>, prev: Total[] | undefined): Total[] {
   const prevRank = new Map(prev?.map((t) => [t.pid, t.rank]));
@@ -435,7 +454,7 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
         redoing: redoingPids(s).filter((p) => p !== pid),
         closingAt: redoingPids(s).includes(pid) ? null : (s.closingAt ?? null),
         photoValid: without(s.photoValid, pid),
-        picks: s.picks.filter((p) => p !== pid),
+        ...unpick(s, pid),
       };
       const emit: GmEventBody[] = [];
       // 提出済みの人が出たら、提出の一覧を流し直す（流さないと他の人の画面に提出済みのまま残る）
@@ -630,8 +649,7 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
     case "photoChecked": {
       if (s.phase !== "picking") return none;
       const photoValid = { ...s.photoValid, [action.pid]: action.valid };
-      const picks = action.valid ? s.picks : s.picks.filter((pid) => pid !== action.pid);
-      const next: GmState = { ...s, photoValid, picks };
+      const next: GmState = { ...s, photoValid, ...(action.valid ? {} : unpick(s, action.pid)) };
       if (!s.results) return { state: next, emit: [] };
       // results を送った後に判定が出たら、valid を直した results を送り直す。
       const results = resultsOf(next, s.results.gmPhotoUrl, s.results.photos);
@@ -650,10 +668,24 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
     case "togglePick": {
       if (s.phase !== "picking") return none;
       if (s.picks.includes(action.pid)) {
-        return { state: { ...s, picks: s.picks.filter((pid) => pid !== action.pid) }, emit: [] };
+        return { state: { ...s, ...unpick(s, action.pid) }, emit: [] };
       }
       if (s.picks.length >= MAX_PICKS || !hasValidSubmission(s, action.pid)) return none;
       return { state: { ...s, picks: [...s.picks, action.pid] }, emit: [] };
+    }
+
+    case "toggleTie": {
+      if (s.phase !== "picking" || s.picks.indexOf(action.pid) < 1) return none;
+      const ties = s.ties ?? [];
+      return {
+        state: {
+          ...s,
+          ties: ties.includes(action.pid)
+            ? ties.filter((pid) => pid !== action.pid)
+            : [...ties, action.pid],
+        },
+        emit: [],
+      };
     }
 
     case "confirmPicks": {
@@ -671,6 +703,7 @@ export function gmReduce(state: GmState, action: GmAction): GmStep {
       );
       const scores = scoreRound({
         picks: s.picks,
+        ties: s.ties,
         tMs,
         limitMs,
         prevStreak,

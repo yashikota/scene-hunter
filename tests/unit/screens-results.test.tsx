@@ -29,6 +29,7 @@ const PHOTOS = [
 
 function pick(over: Partial<Parameters<typeof ResultsPick>[0]> = {}) {
   const onToggle = vi.fn();
+  const onToggleTie = vi.fn();
   const onConfirm = vi.fn();
   const ui = (
     <ResultsPick
@@ -38,12 +39,14 @@ function pick(over: Partial<Parameters<typeof ResultsPick>[0]> = {}) {
       photos={PHOTOS}
       missing={[]}
       picks={[]}
+      ties={[]}
       onToggle={onToggle}
+      onToggleTie={onToggleTie}
       onConfirm={onConfirm}
       {...over}
     />
   );
-  return { ui, onToggle, onConfirm };
+  return { ui, onToggle, onToggleTie, onConfirm };
 }
 
 describe("ResultsPick", () => {
@@ -64,14 +67,32 @@ describe("ResultsPick", () => {
   it("タップした順に 1、2 の印が付き、写真を押すと onToggle が呼ばれる", () => {
     const { ui, onToggle } = pick({ picks: ["b", "a"] });
     render(ui);
+    const list = within(screen.getByRole("list"));
     expect(
-      within(screen.getByRole("button", { name: /はるか/ })).getByText(m.rank_label({ rank: 1 })),
+      within(list.getByRole("button", { name: /はるか/ })).getByText(m.rank_label({ rank: 1 })),
     ).toBeTruthy();
     expect(
-      within(screen.getByRole("button", { name: /そうた/ })).getByText(m.rank_label({ rank: 2 })),
+      within(list.getByRole("button", { name: /そうた/ })).getByText(m.rank_label({ rank: 2 })),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /みお/ }));
     expect(onToggle).toHaveBeenCalledWith("c");
+  });
+
+  it("2 枚目からは 1 つ前と同点にでき、同点なら同じ順位の印が付き、次の順位は飛ぶ", () => {
+    const { ui, onToggleTie } = pick({ picks: ["b", "a", "c"], ties: ["a"] });
+    render(ui);
+    const list = within(screen.getByRole("list"));
+    const rankOf = (name: RegExp, rank: number) =>
+      within(list.getByRole("button", { name })).getByText(m.rank_label({ rank }));
+    expect(rankOf(/はるか/, 1)).toBeTruthy();
+    expect(rankOf(/そうた/, 1)).toBeTruthy();
+    expect(rankOf(/みお/, 3)).toBeTruthy();
+    const ties = ["そうた", "みお"].map((n) =>
+      screen.getByRole("button", { name: new RegExp(`^${n}\\s*${m.pick_tie({ rank: 1 })}$`) }),
+    );
+    expect(ties.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    fireEvent.click(ties[1]!);
+    expect(onToggleTie).toHaveBeenCalledWith("c");
   });
 
   it("3 枚そろえば決定できる", () => {
@@ -424,6 +445,7 @@ describe("ResultsScreen の未提出", () => {
       gm: { state: s, dispatch: () => {} },
       actions: {
         pickToggle: () => {},
+        tieToggle: () => {},
         confirmPicks: () => {},
         nextRound: () => {},
         backToLobby: () => {},

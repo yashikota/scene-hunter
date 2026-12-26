@@ -94,11 +94,15 @@ export function Final({
           listStyle: "none",
         }}
       >
-        {PODIUM_BY_RANK.map(({ index, height, bg, at: rise, column }) => {
+        {PODIUM_BY_RANK.map((own) => {
+          const { index, column } = own;
           const t = totals[index];
           // 読み上げは 1 位から。見た目の 2・1・3 の並びは、列の指定で作る
           const place = { gridColumn: column, gridRow: 1 };
           if (!t) return <li key={index} aria-hidden="true" style={place} />;
+          // 同点の人は、同じ順位の台（高さ、色、伸びる時刻）に乗せる
+          const { height, bg, at: rise } = PODIUM_BY_RANK[t.rank - 1] ?? own;
+          const champion = t.rank === 1;
           return (
             <li
               key={t.pid}
@@ -115,7 +119,7 @@ export function Final({
               <span className="sh-sr-only">
                 {m.rank_points({ rank: t.rank, points: formatNumber(t.total) })} {name(t.pid)}
               </span>
-              {index === 0 && (
+              {champion && (
                 <mo.svg
                   viewBox="0 0 40 26"
                   width={40}
@@ -163,7 +167,7 @@ export function Final({
                 />
               </mo.span>
               <mo.div
-                className={`sh-display sh-podium ${index === 0 ? "sh-podium--1" : ""}`}
+                className={`sh-display sh-podium ${champion ? "sh-podium--1" : ""}`}
                 aria-hidden="true"
                 initial={{ scaleY: 0 }}
                 animate={{ scaleY: 1 }}

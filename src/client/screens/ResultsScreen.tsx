@@ -10,7 +10,10 @@ import { ResultsWait } from "./ResultsWait";
 
 /** 結果の画面が部屋から読むところ。 */
 export type ResultsRoom = Pick<Room, "role" | "me" | "gmName" | "view" | "gm" | "locale"> & {
-  actions: Pick<RoomActions, "pickToggle" | "confirmPicks" | "nextRound" | "backToLobby" | "leave">;
+  actions: Pick<
+    RoomActions,
+    "pickToggle" | "tieToggle" | "confirmPicks" | "nextRound" | "backToLobby" | "leave"
+  >;
 };
 
 /** 中間結果（写真を見る・選ぶ・得点と順位）と最終結果の画面を、役割と段階で選ぶ。 */
@@ -51,7 +54,9 @@ export function ResultsScreen({
               : []
           }
           picks={room.gm?.state.picks ?? []}
+          ties={room.gm?.state.ties ?? []}
           onToggle={actions.pickToggle}
+          onToggleTie={actions.tieToggle}
           onConfirm={actions.confirmPicks}
         />
       ) : (

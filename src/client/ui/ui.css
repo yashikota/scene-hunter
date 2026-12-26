@@ -1219,6 +1219,37 @@ body {
   transition: opacity 300ms ease;
 }
 
+/* 写真を選ぶ画面の、1 つ前に選んだ写真と同点にするボタン。押すと塗りつぶす。 */
+.sh-ties {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.sh-tie-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sh-tie {
+  min-height: 44px;
+  padding: 4px 6px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: var(--border);
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.sh-tie[aria-pressed="true"] {
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
 /* 中間結果で選ばれた 1 枚。1 位は金の光が横切る。 */
 .sh-picked {
   position: relative;

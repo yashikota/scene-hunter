@@ -15,7 +15,7 @@ export interface GmTurnPlayerProps {
   me: { label: string; total: number; rank: number | null };
 }
 
-/** プレイヤーから見た GM のターン。この画面を開いてからの時間でカウントダウンを出す（GM の画面と目安は同じ 60 秒）。 */
+/** プレイヤーから見た GM のターン。この画面を開いてからの時間でカウントダウンを出す（目安は GM の画面と同じ GM_TURN_SEC）。 */
 export function GmTurnPlayer({ code, round, rounds, gmName, me }: GmTurnPlayerProps) {
   const [openedAt] = useState(() => Date.now());
   const now = useNow();

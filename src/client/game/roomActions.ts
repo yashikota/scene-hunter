@@ -34,6 +34,8 @@ export interface RoomActions {
   /** GM：ヒントができた後、好きなときにプレイヤーのターン（3 分の制限時間）を始める。 */
   beginHunt(): void;
   pickToggle(pid: string): void;
+  /** GM：選んだ写真を、1 つ前に選んだ写真と同点にする（もう一度で戻す）。 */
+  tieToggle(pid: string): void;
   confirmPicks(): void;
   nextRound(): void;
   backToLobby(): void;
@@ -258,6 +260,7 @@ export function createRoomActions(d: RoomActionDeps): RoomActions {
     },
     beginHunt: () => dispatch({ type: "beginHunt", at: d.now() }),
     pickToggle: (pid) => dispatch({ type: "togglePick", pid }),
+    tieToggle: (pid) => dispatch({ type: "toggleTie", pid }),
     confirmPicks: () => dispatch({ type: "confirmPicks" }),
     nextRound: () => dispatch({ type: "nextRound" }),
     backToLobby: () => dispatch({ type: "backToLobby" }),

@@ -105,7 +105,7 @@ async function playRound(
   // GM：全員が出したので時間を待たずに選ぶ画面へ。上位を選んで決定する
   await focus(gm);
   await expect(gm.page.getByText("お題に近い写真を選ぶ（最大 3 枚）")).toBeVisible();
-  const photos = gm.page.locator("button[aria-pressed]");
+  const photos = gm.page.locator("button[aria-pressed]:not(.sh-tie)");
   await expect(photos).toHaveCount(players.length);
   // 写真のハッシュが shutter のときと合う（保管先への PUT と GET を通った）ので、どれも有効
   for (let i = 0; i < players.length; i++) await expect(photos.nth(i)).toBeEnabled();
@@ -178,7 +178,9 @@ for (const { name, drop } of drops) {
       // 1 回のクリックに 10 秒以上かかることもあるので、ターンの始まりからの時間では測らない。
       const waitedFor = Math.max(droppedAt + PRESENCE_TIMEOUT_MS, submittedAt);
       expect(Date.now() - waitedFor).toBeLessThan(PICK_SLACK_MS);
-      await expect(gm.page.locator("button[aria-pressed]")).toHaveCount(players.length);
+      await expect(gm.page.locator("button[aria-pressed]:not(.sh-tie)")).toHaveCount(
+        players.length,
+      );
       // 出さなかった人の枠にもキャロルは出ない
       await expect(gm.page.getByText("キャロル")).toHaveCount(0);
       for (const p of players) await expect(p.page.getByText("みんなの写真")).toBeVisible();
