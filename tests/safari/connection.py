@@ -1,5 +1,6 @@
 """Native Safari + real Cloudflare relay; no WebSocket fallback or UA emulation."""
 import json
+import re
 from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.support.ui import WebDriverWait
@@ -11,6 +12,9 @@ driver = webdriver.Safari()
 driver.command_executor._client_config.timeout = 240
 driver.set_script_timeout(180)
 room = None
+# 部屋はデプロイ済みの Worker で作るが、つなぐのは手元の @moq/net。Relay の draft は手元の relay.ts に合わせる
+# （draft を切り替える PR を、デプロイの前に本物の Relay で確かめられる。トークンはどの draft でも同じ）。
+relay_host = re.search(r"https://(draft-[^/]+)/", Path("src/server/relay.ts").read_text()).group(1)
 try:
     driver.get(origin)
     room = driver.execute_async_script("""
@@ -75,7 +79,7 @@ try:
           return {userAgent:navigator.userAgent,stages,samples};
         } finally {clearInterval(timer);stop?.();a.close();b.close();}
       })().then(done,e=>done({error:String(e),stages}));
-    """, room["moqUrl"])
+    """, re.sub(r"draft-[^/]+", relay_host, room["moqUrl"], count=1))
     result = WebDriverWait(driver, 200).until(lambda _: driver.execute_script("return window.__safariResult || null"))
     (out / "result.json").write_text(json.dumps(result, indent=2))
     if result.get("error"):
