@@ -1,5 +1,6 @@
 """Native Safari + real Cloudflare relay; no WebSocket fallback or UA emulation."""
 import json
+import re
 from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.support.ui import WebDriverWait
@@ -11,6 +12,9 @@ driver = webdriver.Safari()
 driver.command_executor._client_config.timeout = 240
 driver.set_script_timeout(180)
 room = None
+# 部屋はデプロイ済みの Worker で作るが、つなぐのは手元の @moq/net。Relay の draft は手元の relay.ts に合わせる
+# （draft を切り替える PR を、デプロイの前に本物の Relay で確かめられる。トークンはどの draft でも同じ）。
+relay_host = re.search(r"https://(draft-[^/]+)/", Path("src/server/relay.ts").read_text()).group(1)
 try:
     driver.get(origin)
     room = driver.execute_async_script("""
@@ -29,11 +33,11 @@ try:
         raise RuntimeError(room["error"])
     driver.get("http://localhost:5173")
     driver.execute_script("""
-      const url = arguments[0], done = value => {window.__safariResult=value;};
+      const url = arguments[0], protocol = arguments[1], done = value => {window.__safariResult=value;};
       const stages=[];
       (async () => {
         stages.push({stage:'runtime',userAgent:navigator.userAgent});
-        const probe = new WebTransport(url);
+        const probe = new WebTransport(url, {protocols:[protocol]}); // draft-18 の Relay は、サブプロトコルが無いと断る
         probe.closed.catch(()=>{});
         try {
           await Promise.race([probe.ready,new Promise((_,r)=>setTimeout(()=>r(new Error('ready timeout')),10000))]);
@@ -75,7 +79,7 @@ try:
           return {userAgent:navigator.userAgent,stages,samples};
         } finally {clearInterval(timer);stop?.();a.close();b.close();}
       })().then(done,e=>done({error:String(e),stages}));
-    """, room["moqUrl"])
+    """, re.sub(r"draft-[^/]+", relay_host, room["moqUrl"], count=1), "moqt-" + relay_host.split(".")[0].removeprefix("draft-"))
     result = WebDriverWait(driver, 200).until(lambda _: driver.execute_script("return window.__safariResult || null"))
     (out / "result.json").write_text(json.dumps(result, indent=2))
     if result.get("error"):

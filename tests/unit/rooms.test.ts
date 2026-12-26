@@ -128,7 +128,7 @@ describe("createRoom", () => {
   it("moqUrl は既定で Cloudflare の Relay、差し替えがあればそれを使う（e2e）", async () => {
     const { d } = setup();
     const j = await createRoom(d, { ...input, pubkey });
-    expect(j.moqUrl).toBe("https://draft-16.cloudflare.mediaoverquic.com/TOKEN1");
+    expect(j.moqUrl).toBe("https://draft-18.cloudflare.mediaoverquic.com/TOKEN1");
     const e2e = setup();
     e2e.d.moqUrl = (t) => `http://localhost:4443/${t}`;
     const k = await createRoom(e2e.d, { ...input, pubkey });
