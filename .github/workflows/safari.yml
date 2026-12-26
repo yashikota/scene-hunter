@@ -1,9 +1,39 @@
 name: Native Safari transport
 on:
   workflow_dispatch:
+    inputs:
+      safari:
+        description: macOS の Safari でも確かめる（本番で 1 ゲーム遊び、AI を呼ぶ）
+        type: boolean
+        default: true
 permissions: {}
 jobs:
+  # Chromium から本物の Cloudflare Relay につなぐ（scripts/check-relay.ts）
+  chromium:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Start client harness
+        run: |
+          SH_CLIENT_ONLY=1 pnpm dev --host 127.0.0.1 > web.log 2>&1 &
+          for _ in {1..60}; do curl -fsS http://localhost:5173 >/dev/null && break; sleep 1; done
+      - name: Publish and subscribe over the real relay
+        run: node scripts/check-relay.ts
   safari:
+    if: ${{ inputs.safari }}
     permissions:
       contents: read
     runs-on: macos-26
