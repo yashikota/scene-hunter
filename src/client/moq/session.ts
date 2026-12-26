@@ -622,17 +622,23 @@ class MoqNetConnection implements MoqConnection {
   ): () => void {
     let cancelled = false;
     const req = opts.announced ? this.remote.follow(Moq.Path.from(path)) : undefined;
+    let broadcast: Moq.Broadcast.Consumer | undefined;
     let sub: Moq.Track.Subscriber | undefined;
     void (async () => {
       try {
-        let active = req ? req.active.peek() : this.conn.consumeBroadcast?.(path);
-        while (!active) {
-          if (!req) throw new Error("direct consume unsupported");
-          await req.active.changed();
-          if (cancelled) return;
-          active = req.active.peek();
+        if (req) {
+          let found = req.active.peek();
+          while (!found) {
+            await req.active.changed();
+            if (cancelled) return;
+            found = req.active.peek();
+          }
         }
-        sub = active.track(track).subscribe({
+        // Cloudflare の Relay は、1 つの接続で同じ Track を 2 つ購読すると 2 つ目を断る（duplicate subscription）。
+        // announce を待った購読も同じ口から読み、@moq/net に 1 つの購読へまとめさせる。
+        broadcast = this.conn.consumeBroadcast?.(path);
+        if (!broadcast) throw new Error("@moq/net の接続に consumeBroadcast が無い");
+        sub = broadcast.track(track).subscribe({
           ranges: [
             {
               start: {
@@ -644,7 +650,6 @@ class MoqNetConnection implements MoqConnection {
             },
           ],
         });
-        if (cancelled) return sub.close();
         for (;;) {
           const group = await sub.recvGroup();
           if (!group) throw new Error("track ended");
@@ -659,12 +664,14 @@ class MoqNetConnection implements MoqConnection {
         if (!cancelled) sink.end(e);
       } finally {
         sub?.close();
+        broadcast?.close();
         req?.close();
       }
     })();
     return () => {
       cancelled = true;
       sub?.close();
+      broadcast?.close();
       req?.close();
     };
   }

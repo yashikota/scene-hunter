@@ -33,11 +33,11 @@ try:
         raise RuntimeError(room["error"])
     driver.get("http://localhost:5173")
     driver.execute_script("""
-      const url = arguments[0], done = value => {window.__safariResult=value;};
+      const url = arguments[0], protocol = arguments[1], done = value => {window.__safariResult=value;};
       const stages=[];
       (async () => {
         stages.push({stage:'runtime',userAgent:navigator.userAgent});
-        const probe = new WebTransport(url);
+        const probe = new WebTransport(url, {protocols:[protocol]}); // draft-18 の Relay は、サブプロトコルが無いと断る
         probe.closed.catch(()=>{});
         try {
           await Promise.race([probe.ready,new Promise((_,r)=>setTimeout(()=>r(new Error('ready timeout')),10000))]);
@@ -79,7 +79,7 @@ try:
           return {userAgent:navigator.userAgent,stages,samples};
         } finally {clearInterval(timer);stop?.();a.close();b.close();}
       })().then(done,e=>done({error:String(e),stages}));
-    """, re.sub(r"draft-[^/]+", relay_host, room["moqUrl"], count=1))
+    """, re.sub(r"draft-[^/]+", relay_host, room["moqUrl"], count=1), "moqt-" + relay_host.split(".")[0].removeprefix("draft-"))
     result = WebDriverWait(driver, 200).until(lambda _: driver.execute_script("return window.__safariResult || null"))
     (out / "result.json").write_text(json.dumps(result, indent=2))
     if result.get("error"):
