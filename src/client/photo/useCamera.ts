@@ -11,17 +11,20 @@ export type CameraState = "starting" | "ready" | CameraError;
 export function useCamera() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const stopRef = useRef<(() => void) | null>(null);
-  const [state, setState] = useState<CameraState>("starting");
   const [attempt, setAttempt] = useState(0);
+  /** 起動の結果と、それが何回目の起動か。 */
+  const [settled, setSettled] = useState<{ attempt: number; state: CameraState } | null>(null);
+  // 前の起動の結果は使わない。effect で starting に戻すと、retry の直後の描画でまだ ready に見えて、
+  // 映っていないのにシャッターが一瞬押せてしまう（押しても何も起きない）
+  const state = settled?.attempt === attempt ? settled.state : "starting";
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
     const controller = new AbortController();
-    setState("starting");
     void startCamera(video, controller.signal).then((r) => {
       if ("error" in r) {
-        if (!controller.signal.aborted) setState(r.error);
+        if (!controller.signal.aborted) setSettled({ attempt, state: r.error });
         return;
       }
       if (controller.signal.aborted) {
@@ -29,7 +32,7 @@ export function useCamera() {
         return;
       }
       stopRef.current = r.stop;
-      setState("ready");
+      setSettled({ attempt, state: "ready" });
     });
     return () => {
       controller.abort();
