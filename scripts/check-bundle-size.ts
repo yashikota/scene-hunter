@@ -2,6 +2,8 @@
 // CI の Build の後に動かす（pnpm build の後で node scripts/check-bundle-size.ts）。
 // 予算は測った値に 1 割ほどの余裕を足して置く。意図して大きくしたときは、ここの数字を上げる。
 // 2026-12-04 の実測：JS 合計 409.0 KB、最大の JS 148.7 KB（r.$code）、CSS 6.0 KB（BudouX から linkedom を外した後）
+// 2026-12-26 の実測：JS 合計 605.7 KB、最大の JS 272.2 KB（r.$code）、CSS 6.6 KB（@moq/net を 0.4.8 から 0.22.3 に上げた後。
+// 上げる前は合計 421.6 KB、最大 140.9 KB。増えた分は部屋の画面だけで読む）
 import { readdirSync, readFileSync, statSync, appendFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -10,9 +12,9 @@ const ROOT = "dist/client";
 const KB = 1024;
 const BUDGET = {
   /** 画面の JS の合計 */
-  totalJs: 450 * KB,
+  totalJs: 665 * KB,
   /** いちばん大きい JS 1 本 */
-  largestJs: 160 * KB,
+  largestJs: 300 * KB,
   /** CSS の合計 */
   totalCss: 7 * KB,
 };
