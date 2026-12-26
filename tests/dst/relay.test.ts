@@ -1,4 +1,4 @@
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { MemRelay } from "./memRelay";
 
 // シミュレーターを使わず、届くものはすぐ届ける
@@ -25,12 +25,11 @@ it("本番の connector で、メモリの Relay を通して announce と購読
       end: () => {},
     },
   );
-  await new Promise((r) => setTimeout(r, 50));
+  // 購読した時点の最新のグループ（1, 2）から届く。本番の Relay と同じ
+  await vi.waitFor(() => expect(got).toEqual([1, 2]));
   const g2 = w.appendGroup();
   g2.writeFrame(new Uint8Array([3]));
-  await new Promise((r) => setTimeout(r, 50));
+  await vi.waitFor(() => expect(got).toEqual([1, 2, 3]));
   expect(announced).toContain("p/alice");
-  // 購読した時点の最新のグループ（1, 2）から届く。本番の Relay と同じ
-  expect(got).toEqual([1, 2, 3]);
   relay.close();
 });

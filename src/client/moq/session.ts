@@ -429,20 +429,21 @@ export function keepSubscribed(
   };
 }
 
-const MAX_AGE = Moq.Time.Milli(60_000);
+const MAX_AGE = Moq.Clock.Duration.millis(60_000);
 
 /**
- * WebKit 向けに自分で作る WebTransport が提示するサブプロトコル。@moq/net 0.4.3 の通常接続
- * （connection/connect.js の connectWebTransport）と同じ並び。@moq/net はこの一覧を公開していないので写す。
+ * WebKit 向けに自分で作る WebTransport が提示するサブプロトコル。@moq/net 0.22.3 の通常接続
+ * （connection/handshake.js の VERSIONS。一部だけの対応の draft-23 は含めない）と同じ並び。@moq/net はこの一覧を公開していないので写す。
  * 省略すると draft-14 の互換ハンドシェイクになり、Cloudflare Relay が拒否する。
  */
 const MOQ_SUBPROTOCOLS = [
+  "moq-lite-07",
   "moq-lite-06",
   "moq-lite-05",
   "moq-lite-04",
   "moq-lite-03",
   "moql",
-  ...[22, 21, 20, 19, 18, 17, 16, 15].map((v) => `moqt-${v}`),
+  ...[22, 20, 18].map((v) => `moqt-${v}`),
 ] as const;
 
 /**
@@ -566,7 +567,7 @@ async function openWebKitTransport(url: string, signal: AbortSignal): Promise<We
 }
 
 class MoqNetConnection implements MoqConnection {
-  readonly #broadcasts = new Map<string, Moq.Broadcast.Producer>();
+  readonly #routes = new Map<string, Moq.Origin.Route>();
 
   private readonly conn: Awaited<ReturnType<typeof Moq.Connection.connect>>;
   private readonly local: Moq.Origin.Producer;
@@ -583,18 +584,31 @@ class MoqNetConnection implements MoqConnection {
   }
 
   publish(path: string, track: string): MoqTrackWriter {
-    let b = this.#broadcasts.get(path);
-    const fresh = !b;
-    b ??= this.local.createBroadcast(Moq.Path.from(path));
-    this.#broadcasts.set(path, b);
-    const t = b.createTrack(track, { timescale: Moq.Time.Timescale.MILLI, maxAge: MAX_AGE });
-    if (fresh) b.announce();
+    let route = this.#routes.get(path);
+    const fresh = !route;
+    route ??= this.local.route(Moq.Path.from(path), { hidden: true });
+    this.#routes.set(path, route);
+    const t = route.broadcast.createTrack(track, {
+      timescale: Moq.Time.Timescale.MILLI,
+      maxAge: MAX_AGE,
+    });
+    if (!t) throw new Error(`track already exists: ${path}#${track}`);
+    if (fresh) route.announce();
+    // グループの番号は最初のフレームの時刻になり、必ず前のグループの全フレームより後でないと投げる
+    let last = 0;
+    const frame = (payload: Uint8Array, first: boolean) => {
+      last = Math.max(Date.now(), first ? last + 1 : last);
+      return { payload, timestamp: Moq.Time.Timestamp.fromMillis(last) };
+    };
     return {
       appendGroup: () => {
-        const g = t.appendGroup();
+        let g: Moq.Group.Producer | undefined;
         return {
-          writeFrame: (payload) => g.writeFrame({ payload, timestamp: Moq.Time.Timestamp.now() }),
-          close: () => g.close(),
+          writeFrame: (payload) => {
+            if (g) g.writeFrame(frame(payload, false));
+            else g = t.appendGroup(frame(payload, true));
+          },
+          close: () => void g?.finish(),
         };
       },
     };
@@ -607,22 +621,28 @@ class MoqNetConnection implements MoqConnection {
     sink: TrackSink,
   ): () => void {
     let cancelled = false;
-    const req = this.remote.request(
-      Moq.Path.from(path),
-      opts.announced ? { announced: true } : undefined,
-    );
+    const req = opts.announced ? this.remote.follow(Moq.Path.from(path)) : undefined;
     let sub: Moq.Track.Subscriber | undefined;
     void (async () => {
       try {
-        let active = req.active.peek();
+        let active = req ? req.active.peek() : this.conn.consumeBroadcast?.(path);
         while (!active) {
+          if (!req) throw new Error("direct consume unsupported");
           await req.active.changed();
           if (cancelled) return;
           active = req.active.peek();
         }
         sub = active.track(track).subscribe({
-          priority: 0,
-          ...(opts.maxAgeMs ? { maxAge: Moq.Time.Milli(opts.maxAgeMs) } : {}),
+          ranges: [
+            {
+              start: {
+                live: {
+                  min: Moq.Clock.Duration.ZERO,
+                  max: Moq.Clock.Duration.millis(opts.maxAgeMs ?? 0),
+                },
+              },
+            },
+          ],
         });
         if (cancelled) return sub.close();
         for (;;) {
@@ -639,13 +659,13 @@ class MoqNetConnection implements MoqConnection {
         if (!cancelled) sink.end(e);
       } finally {
         sub?.close();
-        req.close();
+        req?.close();
       }
     })();
     return () => {
       cancelled = true;
       sub?.close();
-      req.close();
+      req?.close();
     };
   }
 
@@ -663,7 +683,7 @@ class MoqNetConnection implements MoqConnection {
       try {
         for await (const a of stream) {
           if (stopped) return;
-          onPath(String(a.prefix), a.kind !== "retracted");
+          onPath(String(a.prefix), a.kind === "present");
         }
       } catch {
         // 接続が閉じた
@@ -676,7 +696,7 @@ class MoqNetConnection implements MoqConnection {
   }
 
   close(): void {
-    this.conn.close();
+    this.conn.abort();
     this.local.close();
     this.remote.close();
   }

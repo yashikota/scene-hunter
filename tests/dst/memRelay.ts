@@ -26,30 +26,31 @@ export class MemRelay {
   }
 
   async #mirror(): Promise<void> {
-    const mirrored = new Map<string, Moq.Origin.Dynamic>();
-    const updates = this.ingress.announced();
+    const mirrored = new Map<string, Moq.Origin.Claim>();
+    const updates = this.ingress.routes();
     for await (const u of updates) {
       if (this.#stopped) break;
       const key = String(u.prefix);
+      if (u.kind === "update") continue;
       mirrored.get(key)?.close();
       mirrored.delete(key);
-      if (u.kind === "retracted") continue;
-      const dyn = this.egress.dynamic(u.prefix, u.route);
+      if (u.kind === "end" || u.kind === "offline") continue;
+      const dyn = this.egress.claim(u.prefix);
       mirrored.set(key, dyn);
       void this.#serve(dyn);
     }
   }
 
-  async #serve(dyn: Moq.Origin.Dynamic): Promise<void> {
+  async #serve(dyn: Moq.Origin.Claim): Promise<void> {
     for await (const req of dyn.requested()) {
       // 購読してきた人がいる間、ingress の broadcast をそのまま渡す（request は閉じると渡したものも閉じるので残す）
-      const r = this.ingress.request(req.path, { announced: true });
+      const r = this.ingress.follow(req.path);
       let b = r.active.peek();
       while (!b && !this.#stopped) {
         await r.active.changed();
         b = r.active.peek();
       }
-      if (b) req.accept(b);
+      if (b) req.serve(b);
       else req.reject(new Error("relay closed"));
     }
   }
@@ -69,7 +70,7 @@ export class MemRelay {
       publish: this.egress.consume(),
       consume: this.ingress,
     }).then(
-      (conn) => void server.closed.then(() => conn.close()),
+      (conn) => void server.closed.then(() => conn.abort()),
       () => server.close(),
     );
     return client;
