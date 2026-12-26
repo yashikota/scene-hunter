@@ -11,7 +11,10 @@ import {
 import { GM_EVENTS_MAX_AGE_MS } from "../../src/client/moq/follow";
 import { claimUntilDone, loadMe, rejoinUntilDone, type Me } from "../../src/client/game/membership";
 import {
+  CONTROL_RETRY_MAX_MS,
+  CONTROL_RETRY_MS,
   PlayerEngine,
+  type AdminControlBody,
   GROUP_MAX_FRAMES,
   REJOIN_AFTER_MS,
   SEQ_BLOCK,
@@ -1252,6 +1255,83 @@ describe("プレイヤーの Track のグループと seq（偽の Relay）", ()
     window.dispatchEvent(pagehide(false));
     expect(mine.every((c) => c.closed)).toBe(true);
     gm.close();
+  });
+});
+
+describe("管理者の操作の送り直し", () => {
+  const start: AdminControlBody = {
+    type: "admin_control",
+    epoch: 1,
+    command: "start",
+    phase: "lobby",
+    round: 0,
+    gameId: null,
+  };
+  const setupAdmin = async () => {
+    const keys = await makeIdentities();
+    const relay = new FakeRelay();
+    const gmId = await keys.mk("gm", "gm");
+    const adminId = await keys.mk("admin", "admin");
+    const gm = new GmEngine(meOf(gmId, "gm"), {
+      connector: relay.connector,
+      verifier: keys.verifier(),
+      privateKey: gmId.kp.privateKey,
+      now: () => Date.now(),
+      newGameId: () => "g1",
+    });
+    const admin = new PlayerEngine(
+      { ...meOf(adminId, "admin"), gmPid: "gm" },
+      {
+        connector: relay.connector,
+        verifier: keys.verifier(),
+        privateKey: adminId.kp.privateKey,
+        serverPub: keys.serverPub,
+        now: () => Date.now(),
+        saveSeq: () => {},
+        saveGmPid: () => {},
+        onTransferToMe: () => {},
+      },
+    );
+    return { gm, admin };
+  };
+
+  it("GM が張り直した直後で前の epoch を付けてしまっても、今の epoch で送り直して 1 回だけ進む", async () => {
+    const { gm, admin } = await setupAdmin();
+    try {
+      gm.start();
+      admin.start();
+      await vi.waitFor(() => expect(admin.view.phase).toBe("lobby"));
+      const send = vi.spyOn(admin, "send");
+      const dispatch = vi.spyOn(gm, "dispatch");
+      admin.requestControl({ ...start, epoch: gm.epoch - 1 });
+      await vi.waitFor(() => expect(admin.view.phase).toBe("gmTurn"), {
+        timeout: CONTROL_RETRY_MS * 2,
+      });
+      const controls = () => send.mock.calls.filter(([b]) => b.type === "admin_control");
+      expect(controls().map(([b]) => b)).toEqual([{ ...start, epoch: 0 }, start]);
+      expect(dispatch.mock.calls.filter(([a]) => a.type === "start")).toHaveLength(1);
+      // 進んだのが見えたら、もう送らない
+      await new Promise((r) => setTimeout(r, CONTROL_RETRY_MS + 100));
+      expect(controls()).toHaveLength(2);
+    } finally {
+      admin.close();
+      gm.close();
+    }
+  }, 15_000);
+
+  it("進まないまま CONTROL_RETRY_MAX_MS を過ぎたらあきらめ、閉じた後も送らない", async () => {
+    const { admin } = await setupAdmin();
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    admin.view = { ...admin.view, phase: "lobby" };
+    const send = vi.spyOn(admin, "send").mockReturnValue();
+    admin.requestControl(start);
+    vi.advanceTimersByTime(CONTROL_RETRY_MAX_MS * 2);
+    const sent = 1 + Math.floor(CONTROL_RETRY_MAX_MS / CONTROL_RETRY_MS);
+    expect(send).toHaveBeenCalledTimes(sent);
+    admin.requestControl(start);
+    admin.close();
+    vi.advanceTimersByTime(CONTROL_RETRY_MAX_MS);
+    expect(send).toHaveBeenCalledTimes(sent + 1);
   });
 });
 

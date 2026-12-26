@@ -6,7 +6,7 @@ import type { GmAction, GmState } from "./gmMachine";
 import type { GmEngine } from "./gmEngine";
 import { requestHintsAction } from "./hintRequest";
 import type { Me } from "./membership";
-import type { PlayerEngine, PlayerEventBody } from "./playerEngine";
+import type { PlayerEngine, AdminControlBody } from "./playerEngine";
 import type { PlayerView } from "./playerView";
 import { isOneOf } from "../../shared/guards";
 
@@ -66,7 +66,7 @@ export function adminControlFor(
   view: Pick<PlayerView, "phase" | "round" | "gameId">,
   epoch: number,
   locale: Locale,
-): PlayerEventBody | null {
+): AdminControlBody | null {
   if (!isAdminCommand(action.type)) return null;
   const { phase } = view;
   if (phase === "connecting" || phase === "dissolved" || phase === "disconnected") return null;
@@ -120,7 +120,7 @@ type GmHandle = Pick<
 >;
 type PlayerHandle = Pick<
   PlayerEngine,
-  "view" | "epoch" | "send" | "flush" | "leave" | "rename" | "relocale"
+  "view" | "epoch" | "send" | "requestControl" | "flush" | "leave" | "rename" | "relocale"
 >;
 
 type RoomApi = Pick<
@@ -164,7 +164,7 @@ export function createRoomActions(d: RoomActionDeps): RoomActions {
     if (gm) return gm.dispatch(a);
     if (me.role !== "admin" || !player) return;
     const body = adminControlFor(a, player.view, player.epoch, d.uiLocale());
-    if (body) player.send(body);
+    if (body) player.requestControl(body);
   };
 
   const uploader = (token: string) => ({
