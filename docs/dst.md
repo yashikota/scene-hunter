@@ -1,6 +1,6 @@
 # 決定的シミュレーションテスト（DST）
 
-`pnpm dst`（`tests/dst`）は、本物の `GmEngine` と `PlayerEngine`、本物の `@moq/net`（moq-lite のやり取り）を、
+`pnpm dst`（`tests/dst`）は、本物の `GmEngine` と `PlayerEngine`、本物の `@moq/net`（MoQ Transport draft-18 のやり取り）を、
 ネットワークを使わずに 1 つのプロセスの中で動かし、1 ゲームを通す。ブラウザの e2e（`tests/e2e`、`docs/browser-tests.md`）は
 そのまま残し、DST はその横に足したもの。
 

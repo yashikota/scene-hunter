@@ -29,6 +29,8 @@ macOS runner の Safari 本体を SafariDriver で操作し、本番の Cloudfla
 WebTransport 接続、双方向ストリーム、MoQ 接続、130 秒の送受信と 60 秒ごとの交換を確認した後、3 人・3 ラウンドのゲームを通す。
 ゲームのカメラ入力だけを canvas の MediaStream に置き換え、アップロード・AI・採点は本番を使う。
 部屋と Relay を作り、AI を呼ぶので通常の PR CI から自動実行しない。
+同じ workflow の `chromium` は、Linux の Chromium から本物の Relay につなぎ、配信・購読・後からの購読を確かめる（`scripts/check-relay.ts`）。
+つなぐ draft は手元の `src/server/relay.ts` に合わせるので、draft を切り替える変更をデプロイの前に試せる。`safari` を外すと、これだけを動かす。
 
 失敗時はスクリーンショット、進行ログ、ブラウザ/OS 別の成果物を GitHub Actions から取得する。
 Safari と Playwright WebKit は別の実行環境として扱う。

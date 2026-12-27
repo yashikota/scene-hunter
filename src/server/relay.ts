@@ -17,7 +17,7 @@ interface CfEnvelope<T> {
 }
 
 export function moqUrl(token: string): string {
-  return `https://draft-16.cloudflare.mediaoverquic.com/${token}`;
+  return `https://draft-18.cloudflare.mediaoverquic.com/${token}`;
 }
 
 export function createRelayApi(opts: {

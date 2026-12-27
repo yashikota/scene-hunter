@@ -27,7 +27,7 @@ const e2eDev = process.env.SH_E2E === "1" && command === "dev";
  * dev では付けない。Vite が差し込むインラインのスクリプト（React の HMR の準備）を CSP が止め、画面が出なくなるため。
  */
 const R2_ORIGIN = "https://4723b654d7c87a32f3a5b3e260da5eec.r2.cloudflarestorage.com";
-const MOQ_HOST = "draft-16.cloudflare.mediaoverquic.com";
+const MOQ_HOST = "draft-18.cloudflare.mediaoverquic.com";
 const SECURITY_HEADERS = [
   `Content-Security-Policy: ${[
     "default-src 'self'",

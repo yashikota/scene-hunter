@@ -35,7 +35,7 @@
   },
   "devDependencies": {
     "@inlang/paraglide-js": "^3.5.1",
-    "@moq/net": "0.4.8",
+    "@moq/net": "0.22.3",
     "@playwright/test": "1.66.1",
     "@tanstack/react-router": "^1.170.46",
     "@tanstack/router-plugin": "^1.170.0",

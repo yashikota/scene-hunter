@@ -1,5 +1,5 @@
 // メモリの中だけで動く WebTransport の組（クライアント側とサーバー側）。@moq/net の connect と accept に渡すと、
-// 本番と同じ moq-lite のやり取りが、ネットワークを使わずに 1 つのプロセスの中で流れる。
+// 本番の Relay と同じ MoQ Transport draft-18 のやり取りが、ネットワークを使わずに 1 つのプロセスの中で流れる。
 // 各ストリームのバイトはそのまま相手に渡さず、deliver を通す。DST ではスケジューラーが、
 // ストリームごとの順番は守りつつ、ストリームどうしの届く順番をシードで決まるように並べ替える。
 
@@ -192,7 +192,7 @@ export class MemTransport implements WebTransport {
 export function memTransportPair(
   name: string,
   deliver: Deliver,
-  protocol = "moq-lite-06",
+  protocol = "moqt-18",
   meter?: Meter,
 ): { client: MemTransport; server: MemTransport } {
   const client = new MemTransport(`${name}/c`, protocol, deliver, meter);
