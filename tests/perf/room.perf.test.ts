@@ -2,7 +2,9 @@ import { CLOSING_GRACE_MS } from "../../src/shared/scoring";
 import { appendFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 import { createPresigner, photoKey } from "../../src/server/presign";
-import { LoadRoom, ROOM, type Traffic } from "./loadRoom";
+import { ROOM } from "./device";
+import { LoadRoom } from "./loadRoom";
+import type { Traffic } from "./messages";
 
 // 大人数の部屋の負荷テスト（pnpm perf）。本物の GmEngine と PlayerEngine と @moq/net を、メモリの Relay で実時間につなぎ、
 // 全員が同時に入る → ゲームを始める → 全員が同時に出す → 写真の一覧 → 最終結果、を 1 ゲーム通す。
@@ -50,13 +52,14 @@ describe(`負荷：${PLAYERS} 人の部屋`, () => {
 
   /** 段階を 1 つ測る：act の後、done が成り立つまでの時間と、その間のやり取りを記録する。 */
   async function phase(name: string, act: () => void | Promise<void>, done: () => boolean) {
-    room.resetTraffic();
+    await room.resetTraffic();
     await act();
     const ms = await room.until(done, name, BUDGET.ms);
     // 遅れて届く分（スナップショットの定期送信など）も少し待ってから数える
     await new Promise((r) => setTimeout(r, 200));
-    const maxDown = Math.max(0, ...pids.map((pid) => sum(room.traffic.get(pid)).down));
-    const gm = sum(room.traffic.get("gm"));
+    const traffic = await room.traffic();
+    const maxDown = Math.max(0, ...pids.map((pid) => sum(traffic.get(pid)).down));
+    const gm = sum(traffic.get("gm"));
     const row = {
       phase: name,
       ms,
@@ -75,13 +78,13 @@ describe(`負荷：${PLAYERS} 人の部屋`, () => {
 
   const everyone = (ok: (pid: string) => boolean) => pids.every(ok);
   const view = (pid: string) => {
-    const p = room.players.get(pid);
-    if (!p) throw new Error(`${pid} の端末が無い`);
-    return p.view;
+    const v = room.views.get(pid);
+    if (!v) throw new Error(`${pid} の端末が無い`);
+    return v;
   };
 
-  afterAll(() => {
-    room.close();
+  afterAll(async () => {
+    await room.close();
     const kb = (n: number) => `${(n / 1024).toFixed(1)} KiB`;
     const table = [
       `負荷テスト：${PLAYERS} 人`,
@@ -102,12 +105,10 @@ describe(`負荷：${PLAYERS} 人の部屋`, () => {
     pids = await room.setup(PLAYERS);
     await phase(
       "入室",
-      () => {
-        for (const pid of pids) room.join(pid);
-      },
+      () => room.joinAll(),
       () =>
         Object.keys(room.gm.state.players).length === PLAYERS &&
-        everyone((pid) => view(pid).phase === "lobby" && view(pid).players.length === PLAYERS),
+        everyone((pid) => view(pid).phase === "lobby" && view(pid).players === PLAYERS),
     );
   });
 
@@ -134,7 +135,7 @@ describe(`負荷：${PLAYERS} 人の部屋`, () => {
         });
         room.gm.dispatch({ type: "beginHunt", at: Date.now() });
       },
-      () => everyone((pid) => view(pid).phase === "playerTurn" && view(pid).hints.length > 0),
+      () => everyone((pid) => view(pid).phase === "playerTurn" && view(pid).hints > 0),
     );
   });
 
@@ -143,16 +144,18 @@ describe(`負荷：${PLAYERS} 人の部屋`, () => {
     await phase(
       "提出",
       () => {
-        for (const pid of pids) {
-          const p = room.players.get(pid);
-          const key = photoKey({ code: ROOM, gameId, round: 1, pid, rand: "1".repeat(16) });
-          p?.send({ type: "shutter", round: 1, hash: "f".repeat(64) });
-          p?.send({ type: "submit", round: 1, key });
-        }
+        room.sendAll((pid) => [
+          { type: "shutter", round: 1, hash: "f".repeat(64) },
+          {
+            type: "submit",
+            round: 1,
+            key: photoKey({ code: ROOM, gameId, round: 1, pid, rand: "1".repeat(16) }),
+          },
+        ]);
       },
       () =>
         Object.keys(room.gm.state.submissions).length === PLAYERS &&
-        everyone((pid) => view(pid).submitted.length === PLAYERS),
+        everyone((pid) => view(pid).submitted === PLAYERS),
     );
     // 締め切りの猶予（CLOSING_GRACE_MS）は決まった待ち時間なので、段階の時間には入れない
     await room.until(
@@ -179,7 +182,7 @@ describe(`負荷：${PLAYERS} 人の部屋`, () => {
         for (const pid of pids) room.gm.dispatch({ type: "photoChecked", pid, valid: true });
         room.gm.dispatch({ type: "resultsReady", gmPhotoUrl: photos[0]?.url ?? "", photos });
       },
-      () => everyone((pid) => view(pid).results?.photos.length === PLAYERS),
+      () => everyone((pid) => view(pid).photos === PLAYERS),
     );
     await phase(
       "発表",
@@ -192,7 +195,7 @@ describe(`負荷：${PLAYERS} 人の部屋`, () => {
     await phase(
       "最終結果",
       () => room.gm.dispatch({ type: "nextRound" }),
-      () => everyone((pid) => view(pid).phase === "final" && view(pid).final?.length === PLAYERS),
+      () => everyone((pid) => view(pid).phase === "final" && view(pid).final === PLAYERS),
     );
   });
 });

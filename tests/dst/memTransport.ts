@@ -5,8 +5,6 @@
 
 /** バイトや終わりの知らせを、相手に届ける。channel ごとに入れた順に届けること。 */
 export type Deliver = (channel: string, fn: () => void) => void;
-/** ストリームに書かれたバイト数を数える（負荷テストで使う）。channel は deliver と同じ名前。 */
-export type Meter = (channel: string, bytes: number) => void;
 
 interface Pipe {
   readable: ReadableStream<Uint8Array>;
@@ -18,7 +16,7 @@ interface OwnedPipe extends Pipe {
   kill(reason: unknown): void;
 }
 
-function pipe(deliver: Deliver, channel: string, meter?: Meter): OwnedPipe {
+function pipe(deliver: Deliver, channel: string): OwnedPipe {
   let rc!: ReadableStreamDefaultController<Uint8Array>;
   let wc!: WritableStreamDefaultController;
   let done = false;
@@ -46,7 +44,6 @@ function pipe(deliver: Deliver, channel: string, meter?: Meter): OwnedPipe {
     },
     write(chunk) {
       const copy = chunk.slice();
-      meter?.(channel, copy.byteLength);
       deliver(channel, () => finish(() => rc.enqueue(copy)));
     },
     close() {
@@ -107,12 +104,10 @@ export class MemTransport implements WebTransport {
 
   readonly name: string;
   readonly #deliver: Deliver;
-  readonly #meter: Meter | undefined;
 
-  constructor(name: string, protocol: string, deliver: Deliver, meter?: Meter) {
+  constructor(name: string, protocol: string, deliver: Deliver) {
     this.name = name;
     this.#deliver = deliver;
-    this.#meter = meter;
     this.protocol = protocol;
     this.closed = new Promise((r) => (this.#resolveClosed = r));
     this.incomingBidirectionalStreams = new ReadableStream({ start: (c) => void (this.#bi = c) });
@@ -128,8 +123,8 @@ export class MemTransport implements WebTransport {
   async createBidirectionalStream(): Promise<Pipe> {
     if (this.#isClosed) throw new Error("transport closed");
     const id = this.#streams++;
-    const up = pipe(this.#deliver, `${this.name}>${id}`, this.#meter);
-    const down = pipe(this.#deliver, `${this.name}<${id}`, this.#meter);
+    const up = pipe(this.#deliver, `${this.name}>${id}`);
+    const down = pipe(this.#deliver, `${this.name}<${id}`);
     this.pipes.push(up, down);
     this.peer.pipes.push(up, down);
     this.#deliver(`${this.name}:open`, () =>
@@ -142,7 +137,7 @@ export class MemTransport implements WebTransport {
 
   async createUnidirectionalStream(): Promise<WritableStream<Uint8Array>> {
     if (this.#isClosed) throw new Error("transport closed");
-    const p = pipe(this.#deliver, `${this.name}>${this.#streams++}`, this.#meter);
+    const p = pipe(this.#deliver, `${this.name}>${this.#streams++}`);
     this.pipes.push(p);
     this.peer.pipes.push(p);
     this.#deliver(`${this.name}:open`, () =>
@@ -193,10 +188,9 @@ export function memTransportPair(
   name: string,
   deliver: Deliver,
   protocol = "moqt-18",
-  meter?: Meter,
 ): { client: MemTransport; server: MemTransport } {
-  const client = new MemTransport(`${name}/c`, protocol, deliver, meter);
-  const server = new MemTransport(`${name}/s`, protocol, deliver, meter);
+  const client = new MemTransport(`${name}/c`, protocol, deliver);
+  const server = new MemTransport(`${name}/s`, protocol, deliver);
   client.peer = server;
   server.peer = client;
   return { client, server };
