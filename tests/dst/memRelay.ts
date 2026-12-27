@@ -1,6 +1,6 @@
 import * as Moq from "@moq/net";
 import { createMoqNetConnector, type MoqConnector } from "../../src/client/moq/session";
-import { memTransportPair, type Deliver, type MemTransport, type Meter } from "./memTransport";
+import { memTransportPair, type Deliver, type MemTransport } from "./memTransport";
 
 // メモリの中の MoQ Relay。@moq/net の accept（サーバー側のハンドシェイク）で各接続を受ける。
 // - ingress：全接続が announce したものが入る経路表（accept の consume）
@@ -17,11 +17,9 @@ export class MemRelay {
   #stopped = false;
 
   readonly #deliver: Deliver;
-  readonly #meter: Meter | undefined;
 
-  constructor(deliver: Deliver, meter?: Meter) {
+  constructor(deliver: Deliver) {
     this.#deliver = deliver;
-    this.#meter = meter;
     void this.#mirror();
   }
 
@@ -56,14 +54,15 @@ export class MemRelay {
   }
 
   /** createMoqNetConnector に渡す transport を作り、サーバー側で accept する。 */
-  #open = (url: string, label?: string): WebTransport => {
-    const { client, server } = memTransportPair(
-      label === undefined ? `c${this.#n++}` : `${label}#${this.#n++}`,
-      this.#deliver,
-      undefined,
-      this.#meter,
-    );
+  #open = (url: string): WebTransport => {
+    const { client, server } = memTransportPair(`c${this.#n++}`, this.#deliver);
     this.links.push(client);
+    this.accept(server, url);
+    return client;
+  };
+
+  /** 接続のサーバー側を受ける。負荷テストは、別のスレッドの端末につながる transport を渡す。 */
+  accept(server: WebTransport, url = "https://relay.test/"): void {
     void Moq.Connection.accept({
       transport: server,
       url: new URL(url),
@@ -73,15 +72,9 @@ export class MemRelay {
       (conn) => void server.closed.then(() => conn.abort()),
       () => server.close(),
     );
-    return client;
-  };
+  }
 
   readonly connector: MoqConnector = createMoqNetConnector({ transport: (url) => this.#open(url) });
-
-  /** 接続の名前を label から始める connector（負荷テストで、どの端末の接続かをバイト数の集計に使う）。 */
-  connectorFor(label: string): MoqConnector {
-    return createMoqNetConnector({ transport: (url) => this.#open(url, label) });
-  }
 
   close(): void {
     this.#stopped = true;
