@@ -17,6 +17,8 @@ import { encodeFrame, keepStarting } from "./wire";
 /** 送るイベントの本体（pid と seq は送るときに付ける）。 */
 export type PlayerEventBody = WithoutHeader<PlayerEvent>;
 type WithoutHeader<E> = E extends unknown ? Omit<E, "pid" | "seq"> : never;
+/** Admin が GM に頼む操作の本体。 */
+export type AdminControlBody = Extract<PlayerEventBody, { type: "admin_control" }>;
 
 /** resync を送る最短の間隔。 */
 const RESYNC_MIN_MS = 3000;
@@ -40,6 +42,13 @@ export const TRANSFER_GRACE_MS = 45_000;
 export const GM_GONE_GRACE_MS = 10_000;
 /** 生きている知らせ（ping）を送る間隔。GM は PRESENCE_TIMEOUT_MS（20 秒）届かなければ away にする。 */
 const PING_EVERY_MS = 5000;
+/**
+ * Admin の操作（admin_control）は、GM の状態が変わったのが見えるまでこの間隔で送り直す。GM が gm/{epoch} を張り直した
+ * 直後（WebKit の GM は 60 秒ごと）に押すと、前の epoch を付けて送ってしまい、GM に捨てられるため。
+ * CONTROL_RETRY_MAX_MS を過ぎたらあきらめる（ずっと後になって急に進まないように。画面のボタンは押し直せる）。
+ */
+export const CONTROL_RETRY_MS = 2000;
+export const CONTROL_RETRY_MAX_MS = 15_000;
 /**
  * p/{pid} の events は、このフレーム数かこの時間を超えたら、次の ping の直前で新しいグループに切り替える。
  * 新しく購読した GM（再読み込み、交代、張り直し）には最新のグループがまるごと届き、1 フレームずつ署名を確かめるので、
@@ -103,6 +112,7 @@ export class PlayerEngine {
   #stopFollow?: () => void;
   #rejoinTimer?: ReturnType<typeof setInterval>;
   #pingTimer?: ReturnType<typeof setInterval>;
+  #controlTimer?: ReturnType<typeof setInterval>;
   #unlisten?: () => void;
   #unlistedSince: number | null = null;
   #rejoinAfterMs = REJOIN_AFTER_MS;
@@ -199,6 +209,23 @@ export class PlayerEngine {
     this.#write(body, now);
   }
 
+  /**
+   * Admin の操作を GM に頼む。頼んだときの phase・round・gameId のままの間は、今の epoch を付けて送り直す。
+   * GM は自分の状態と合うものだけを受け付けるので、2 回届いても 2 回は進まない。次の操作を頼んだら、前のものは送り直さない。
+   */
+  requestControl(body: AdminControlBody): void {
+    if (this.#stopped) return;
+    clearInterval(this.#controlTimer);
+    this.send(body);
+    const until = this.#deps.now() + CONTROL_RETRY_MAX_MS;
+    this.#controlTimer = setInterval(() => {
+      const { phase, round, gameId } = this.view;
+      const waiting = phase === body.phase && round === body.round && gameId === body.gameId;
+      if (!waiting || this.#deps.now() > until) return clearInterval(this.#controlTimer);
+      this.send({ ...body, epoch: this.epoch });
+    }, CONTROL_RETRY_MS);
+  }
+
   #write(body: PlayerEventBody, now: number): void {
     if (this.#groupFrames === 0) this.#groupStartedAt = now;
     this.#groupFrames++;
@@ -272,6 +299,7 @@ export class PlayerEngine {
     this.#stopped = true;
     clearInterval(this.#rejoinTimer);
     clearInterval(this.#pingTimer);
+    clearInterval(this.#controlTimer);
     clearTimeout(this.#goneTimer);
     this.#link.close();
     this.#unlisten?.();
