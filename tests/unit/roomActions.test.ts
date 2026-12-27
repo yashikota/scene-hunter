@@ -64,6 +64,7 @@ function fakePlayer(view: PlayerView, epoch = 4) {
     view,
     epoch,
     send: vi.fn<PlayerEngine["send"]>(),
+    requestControl: vi.fn<PlayerEngine["requestControl"]>(),
     flush: vi.fn(async () => {}),
     leave: vi.fn(),
     rename: vi.fn(),
@@ -441,7 +442,7 @@ describe("createRoomActions：管理者（GM ではない）", () => {
     const a = createRoomActions(deps({ me, player }).d);
     a.start();
     a.pickToggle("x");
-    expect(player.send.mock.calls.map((c) => c[0])).toEqual([
+    expect(player.requestControl.mock.calls.map((c) => c[0])).toEqual([
       {
         type: "admin_control",
         epoch: 9,
@@ -469,7 +470,9 @@ describe("createRoomActions：管理者（GM ではない）", () => {
     const player = fakePlayer(viewOf({ phase: "reveal", round: 1, gameId: "g" }));
     const { d, log } = deps({ me, player });
     await createRoomActions(d).dissolve();
-    expect(player.send).toHaveBeenCalledWith(expect.objectContaining({ command: "dissolve" }));
+    expect(player.requestControl).toHaveBeenCalledWith(
+      expect.objectContaining({ command: "dissolve" }),
+    );
     expect(player.flush).toHaveBeenCalled();
     expect(log).toEqual([`sleep ${DISSOLVE_LINGER_MS}`, "closeRoom", "exit"]);
     expect(d.forgetGm).not.toHaveBeenCalled();
