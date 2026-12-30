@@ -295,11 +295,11 @@ function forward(s: GmState, now: number): GmAction | null {
 }
 
 describe("ゲームの流れ（PBT）", { timeout: 600_000 }, () => {
-  it("どんな操作の列でも：入力を書き換えず、不変条件が保たれ、流すイベントとスナップショットは受け手の検証を通り、イベントで作った画面はスナップショットと一致する", () => {
+  it("どんな操作の列でも：入力を書き換えず、不変条件が保たれ、流すイベントとスナップショットは受け手の検証を通り、イベントで作った画面はスナップショットと一致する", async () => {
     const phases = new Set<string>();
     const events = new Set<string>();
-    fc.assert(
-      fc.property(room, cmds(120), (r, cmds) => {
+    await fc.assert(
+      fc.asyncProperty(room, cmds(120), (r, cmds) => {
         let s = setup(r);
         let now = 0;
         let seq = 0;
@@ -372,9 +372,9 @@ describe("ゲームの流れ（PBT）", { timeout: 600_000 }, () => {
     expect([...events].toSorted()).toEqual([...EVENT_TYPES].toSorted());
   });
 
-  it("どんな状態からでも、GM が前へ進める操作だけを続ければ最終結果まで行ける（行き止まりが無い）", () => {
-    fc.assert(
-      fc.property(room, cmds(120), (r, cmds) => {
+  it("どんな状態からでも、GM が前へ進める操作だけを続ければ最終結果まで行ける（行き止まりが無い）", async () => {
+    await fc.assert(
+      fc.asyncProperty(room, cmds(120), (r, cmds) => {
         let s = setup(r);
         let now = 0;
         for (const c of cmds) {
@@ -395,9 +395,9 @@ describe("ゲームの流れ（PBT）", { timeout: 600_000 }, () => {
     );
   });
 
-  it("同じ知らせが二度届いても、古い知らせが後から届いても、画面は変わらない", () => {
-    fc.assert(
-      fc.property(room, cmds(80), fc.nat(), (r, cmds, pick) => {
+  it("同じ知らせが二度届いても、古い知らせが後から届いても、画面は変わらない", async () => {
+    await fc.assert(
+      fc.asyncProperty(room, cmds(80), fc.nat(), (r, cmds, pick) => {
         let s = setup(r);
         let now = 0;
         const events: GmEvent[] = [];
@@ -441,9 +441,9 @@ describe("採点（PBT）", { timeout: 600_000 }, () => {
     )
     .map((x) => ({ ...x, tMs: { ...Object.fromEntries(x.picks.map((p) => [p, 0])), ...x.tMs } }));
 
-  it("選ばれた人だけが順位どおりの点を得て、点は 0 以上・基本点以下、選ばれなければ連続も切れる", () => {
-    fc.assert(
-      fc.property(input, (x) => {
+  it("選ばれた人だけが順位どおりの点を得て、点は 0 以上・基本点以下、選ばれなければ連続も切れる", async () => {
+    await fc.assert(
+      fc.asyncProperty(input, (x) => {
         const scores = scoreRound(x);
         expect(scores.map((sc) => sc.pid)).toEqual(x.participants);
         for (const sc of scores) {
@@ -469,9 +469,9 @@ describe("採点（PBT）", { timeout: 600_000 }, () => {
     );
   });
 
-  it("速いほど、出し直しが少ないほど点は下がらない", () => {
-    fc.assert(
-      fc.property(
+  it("速いほど、出し直しが少ないほど点は下がらない", async () => {
+    await fc.assert(
+      fc.asyncProperty(
         input,
         fc.integer({ min: 0, max: 200_000 }),
         fc.nat({ max: 3 }),
@@ -495,9 +495,9 @@ describe("採点（PBT）", { timeout: 600_000 }, () => {
     );
   });
 
-  it("順位：合計の降順で、同点は同じ順位、順位は自分より上の人数 + 1", () => {
-    fc.assert(
-      fc.property(room, cmds(150), (r, cmds) => {
+  it("順位：合計の降順で、同点は同じ順位、順位は自分より上の人数 + 1", async () => {
+    await fc.assert(
+      fc.asyncProperty(room, cmds(150), (r, cmds) => {
         let s = setup(r);
         let now = 0;
         for (const c of cmds) {
