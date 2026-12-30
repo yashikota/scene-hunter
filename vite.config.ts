@@ -18,7 +18,6 @@ const prerenderLp = (): Plugin => ({
   name: "sh-prerender-lp",
   apply: "build",
   closeBundle: {
-    sequential: true,
     order: "post",
     handler() {
       if (this.environment?.name !== "client") return;
@@ -254,7 +253,7 @@ export default defineConfig({
     // 画面のテスト（happy-dom）で Google Fonts の CSS を取りに行かない
     environmentOptions: {
       happyDOM: {
-        settings: { disableCSSFileLoading: true, handleDisabledFileLoadingAsSuccess: true },
+        settings: { enableCSSFileLoading: false, handleDisabledFileLoadingAsSuccess: true },
       },
     },
   },
