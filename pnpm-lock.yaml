@@ -258,8 +258,8 @@ importers:
         specifier: ^21.0.4
         version: 21.0.4
       hono:
-        specifier: 4.13.28
-        version: 4.13.28
+        specifier: 5.0.7
+        version: 5.0.7
       knip:
         specifier: ^6.51.0
         version: 6.58.0
@@ -289,7 +289,7 @@ importers:
         version: 1.9.0(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(playwright@1.66.1)(tsx@4.23.15)(typescript@7.1.2)(yaml@2.9.1)
       void:
         specifier: ^1.13.0
-        version: 1.20.1(@types/node@26.6.12)(@types/react@19.3.4)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsrs@7.1.0)(tsx@4.23.15)(typescript@7.1.2)(yaml@2.9.1))(arktype@2.2.8)(hono@4.13.28)(kysely@0.29.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(valibot@1.6.0(typescript@7.1.2))(vitest@5.1.2)(workerd@1.20261217.1)(zod@4.6.7)
+        version: 1.20.1(@types/node@26.6.12)(@types/react@19.3.4)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsrs@7.1.0)(tsx@4.23.15)(typescript@7.1.2)(yaml@2.9.1))(arktype@2.2.8)(hono@5.0.7)(kysely@0.29.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(valibot@1.6.0(typescript@7.1.2))(vitest@5.1.2)(workerd@1.20261217.1)(zod@4.6.7)
 
 packages:
 
@@ -3196,9 +3196,9 @@ packages:
     resolution: {integrity: sha512-CsNUt5x9LUdx6hnk/E2SZLsDyvfqANZSUq4+D3D8RzDJ2M+HDTIkF60ibS1vHaK55vzgiZw1bEPFG9yH7l33wA==}
     engines: {node: '>=12'}
 
-  hono@4.13.28:
-    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
-    engines: {node: '>=16.9.0'}
+  hono@5.0.7:
+    resolution: {integrity: sha512-YZ0M/t5liB3gN9ik2qzVucEixBVRT/Yv3RL4WrQH+LHD1Bkxk3GKaHJ+eAj+4LtLq+2rA1Ce2tsaO2pNW3e5nQ==}
+    engines: {node: '>=22.12.0'}
 
   html-escaper@3.0.3:
     resolution: {integrity: sha512-RuMffC89BOWQoY0WKGpIhn5gX3iI54O6nRA0yC124NYVtzjmFWBIiFd8M0x+ZdX0P9R4lADg1mgP8C7PxGOWuQ==}
@@ -4628,13 +4628,13 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@hono/bun@1.0.3(hono@4.13.28)':
+  '@hono/bun@1.0.3(hono@5.0.7)':
     dependencies:
-      hono: 4.13.28
+      hono: 5.0.7
 
-  '@hono/deno@1.0.6(hono@4.13.28)':
+  '@hono/deno@1.0.6(hono@5.0.7)':
     dependencies:
-      hono: 4.13.28
+      hono: 5.0.7
 
   '@img/colour@1.1.0': {}
 
@@ -6125,7 +6125,7 @@ snapshots:
 
   has-flag@5.0.1: {}
 
-  hono@4.13.28: {}
+  hono@5.0.7: {}
 
   html-escaper@3.0.3: {}
 
@@ -6874,7 +6874,7 @@ snapshots:
     transitivePeerDependencies:
       - msw
 
-  void@1.20.1(@types/node@26.6.12)(@types/react@19.3.4)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsrs@7.1.0)(tsx@4.23.15)(typescript@7.1.2)(yaml@2.9.1))(arktype@2.2.8)(hono@4.13.28)(kysely@0.29.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(valibot@1.6.0(typescript@7.1.2))(vitest@5.1.2)(workerd@1.20261217.1)(zod@4.6.7):
+  void@1.20.1(@types/node@26.6.12)(@types/react@19.3.4)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsrs@7.1.0)(tsx@4.23.15)(typescript@7.1.2)(yaml@2.9.1))(arktype@2.2.8)(hono@5.0.7)(kysely@0.29.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(valibot@1.6.0(typescript@7.1.2))(vitest@5.1.2)(workerd@1.20261217.1)(zod@4.6.7):
     dependencies:
       '@cloudflare/build-output-utils': 1.0.5
       '@cloudflare/config': 1.3.1
@@ -6885,8 +6885,8 @@ snapshots:
       '@cloudflare/workers-auth': 0.20.4(vitest@5.1.2)
       '@cloudflare/workers-types': 5.20261223.1
       '@cloudflare/workers-utils': 0.67.1(vitest@5.1.2)
-      '@hono/bun': 1.0.3(hono@4.13.28)
-      '@hono/deno': 1.0.6(hono@4.13.28)
+      '@hono/bun': 1.0.3(hono@5.0.7)
+      '@hono/deno': 1.0.6(hono@5.0.7)
       '@napi-rs/keyring': 2.1.3
       '@void/deploy-cloudflare': 1.20.1
       '@void/deploy-core': 1.20.1
@@ -6906,7 +6906,7 @@ snapshots:
       esbuild: 0.28.2
       get-tsconfig: 4.14.8
       gray-matter: 4.0.3
-      hono: 4.13.28
+      hono: 5.0.7
       ignore: 7.0.18
       jiti: 2.7.0
       jose: 6.3.1
