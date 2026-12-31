@@ -50,7 +50,7 @@
     "axe-core": "4.14.1",
     "fast-check": "^4.11.1",
     "happy-dom": "^21.0.4",
-    "hono": "4.13.28",
+    "hono": "5.0.7",
     "knip": "^6.51.0",
     "modern-web-guidance": "1.0.5",
     "react": "^19.3.1",
